@@ -274,7 +274,7 @@ def compile_fact_contract(
         "notes", "date_field", "bounded_date_fields", "alternate_date_field",
         "alternate_date_label", "alternate_filter_fields", "default_metrics",
         "default_dimensions", "require_bounded_date", "max_date_span_days",
-        "field_labels", "value_aliases", "cues", "secondary_cues",
+        "field_labels", "value_aliases", "named_filters", "cues", "secondary_cues", "grain_cues", "retrieval_role",
     ):
         if opt_key in fact and fact[opt_key] is not None:
             contract[opt_key] = copy.deepcopy(fact[opt_key])

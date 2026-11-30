@@ -1,7 +1,7 @@
 # Danh mục ánh xạ toàn bộ 66 bảng tra cứu ERP/MES với Database
 
-> Bản đặc tả kỹ thuật và ánh xạ vật lý phục vụ tra cứu nội bộ bằng AI trên Open WebUI.
-> Dữ liệu nguồn: PostgreSQL `3SERP_HTMP_DATA` (Host `10.0.6.2:5410`, User `read_htmp`).
+> Bản đặc tả ánh xạ bảng gốc 3SERP & MES phục vụ tra cứu tham khảo.
+> Cấu hình thực thi hiện hành của trợ lý ERP/MES nằm tại [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) và [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json) (biên dịch 66 hợp đồng semantic + 20 báo cáo, đọc PostgreSQL `3SERP_HTMP_DATA` ở chế độ chỉ đọc).
 
 ## 1. Tổng quan phân bổ theo phân hệ
 

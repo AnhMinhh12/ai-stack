@@ -24,6 +24,17 @@ _ENTITY_LABEL_PREFIX_RE = (
     r"|day\s*chuyen|chuyen|line|so\s*chung\s*tu|so\s*phieu|chung\s*tu)\s*[:#-]?\s*)?"
 )
 _ELLIPTICAL_CONTINUATION_TOKENS = frozenset({"con", "thi", "nhu", "tren", "vay", "the", "nua"})
+_CONTINUATION_CUE_RE = re.compile(
+    r"\b(?:con|the con|vay|thi sao|nhu vay|nhu the|nhu tren|nua|tiep|nay|do|ay|kia|no|ho|vua roi|truoc do|ben tren|o tren|khong phai|y toi la|y la|chi tinh|chi xem|loc them|bo qua|cong them)\b",
+    re.I,
+)
+_ACCENTED_CORRECTION_MA_RE = re.compile(r"\bmà\b", re.I)
+_STANDALONE_QUERY_RE = re.compile(
+    r"\b(?:liet ke|danh sach|cho xem|thong ke|tong hop|bao cao|dem|so sanh|tim|tra|top\s+\d+|bao nhieu|la gi|nhung\s+\S+\s+nao|co nhung)\b",
+    re.I,
+)
+_ALL_SCOPE_RESET_RE = re.compile(r"\b(?:tat ca|toan bo|moi)\b", re.I)
+_UPPER_CODE_RE = re.compile(r"\b[A-Z0-9]+(?:[-_/][A-Z0-9]+)+\b")
 
 
 def _has_cue(text: str, cue: str) -> bool:
@@ -78,6 +89,54 @@ def score_datasets(
     return rank_datasets(question, history=history, datasets=datasets, contracts=contracts)
 
 
+def _analyze_turn_signal(text: str, prev_user_text: str = "") -> tuple[dict[str, str], dict[str, str], bool]:
+    """Return (entities_all, non_date_entities, starts_fresh_topic)."""
+    q_str = text or ""
+    entities_all = extract_entities(q_str)
+    non_date = {k: v for k, v in entities_all.items() if v and k != "ngay_ct"}
+    q_norm = normalize_text(q_str)
+    stripped_norm = q_norm
+    for ent_val in sorted({str(v) for v in entities_all.values() if v}, key=len, reverse=True):
+        val_norm = normalize_text(ent_val)
+        if val_norm:
+            stripped_norm = re.sub(_ENTITY_LABEL_PREFIX_RE + re.escape(val_norm), " ", stripped_norm)
+    for pat in (_DMY_DATE, _ISO_DATE, _MONTH):
+        stripped_norm = pat.sub(" ", stripped_norm)
+    predicate_tokens = [
+        tok
+        for tok in _tokenize(stripped_norm, include_bigrams=False, drop_stopwords=True)
+        if tok not in _ELLIPTICAL_CONTINUATION_TOKENS
+    ]
+    has_followup_cue = bool(_CONTINUATION_CUE_RE.search(q_norm) or _ACCENTED_CORRECTION_MA_RE.search(q_str))
+    has_standalone_query = bool(_STANDALONE_QUERY_RE.search(q_norm))
+    q_dates, q_months = _extract_dates_from_text(q_str)
+
+    # Check if the immediately prior user message was only a bare entity fragment (e.g. "mã TEST-A")
+    # and the current turn expands on that exact same unextracted code without starting an unrelated topic.
+    completes_bare_entity = False
+    if prev_user_text and not non_date and not q_dates and not q_months and not has_standalone_query:
+        prev_codes = set(_UPPER_CODE_RE.findall(prev_user_text))
+        cur_codes = set(_UPPER_CODE_RE.findall(q_str))
+        if prev_codes and (prev_codes & cur_codes):
+            prev_ents = extract_entities(prev_user_text)
+            prev_stripped = normalize_text(prev_user_text)
+            for v in prev_ents.values():
+                if v:
+                    prev_stripped = re.sub(_ENTITY_LABEL_PREFIX_RE + re.escape(normalize_text(v)), " ", prev_stripped)
+            if not _tokenize(prev_stripped, include_bigrams=False, drop_stopwords=True):
+                completes_bare_entity = True
+
+    if non_date and len(predicate_tokens) > 0 and not has_followup_cue:
+        starts_fresh = True
+    elif not non_date and not has_followup_cue and not completes_bare_entity and (
+        has_standalone_query or bool(q_dates) or bool(q_months) or len(predicate_tokens) >= 3
+    ):
+        starts_fresh = True
+    else:
+        starts_fresh = False
+    return entities_all, non_date, starts_fresh
+
+
 def resolve_turn_context(
     question: str,
     history: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
@@ -89,41 +148,45 @@ def resolve_turn_context(
         if isinstance(m, dict) and m.get("role") == "user" and isinstance(m.get("content"), str)
     ][-3:]
     q_str = question or ""
-    cur_entities_all = extract_entities(q_str)
-    cur_non_date = {k: v for k, v in cur_entities_all.items() if v and k != "ngay_ct"}
+    prev_user = user_history[-1] if user_history else ""
+    cur_entities_all, _, starts_fresh = _analyze_turn_signal(q_str, prev_user_text=prev_user)
     q_dates, q_months = _extract_dates_from_text(q_str)
 
-    # Strip explicit entity mentions (optional classifier prefix + code) and dates
-    # before measuring whether the turn introduces its own domain predicate.
-    stripped_norm = normalize_text(q_str)
-    for ent_val in sorted({str(v) for v in cur_entities_all.values() if v}, key=len, reverse=True):
-        val_norm = normalize_text(ent_val)
-        if val_norm:
-            stripped_norm = re.sub(_ENTITY_LABEL_PREFIX_RE + re.escape(val_norm), " ", stripped_norm)
-    for pat in (_DMY_DATE, _ISO_DATE, _MONTH):
-        stripped_norm = pat.sub(" ", stripped_norm)
-    predicate_tokens = [
-        tok
-        for tok in _tokenize(stripped_norm, include_bigrams=False, drop_stopwords=True)
-        if tok not in _ELLIPTICAL_CONTINUATION_TOKENS
-    ]
-
-    # Inherit prior turn context only when current turn has no explicit non-date entity
-    # OR carries no new domain predicate beyond bare entity substitution/ellipsis.
-    inherits_prior = bool(user_history) and (
-        not cur_non_date or len(predicate_tokens) == 0
-    )
-
-    topic_history = list(user_history) if inherits_prior else []
-    merged_entities = dict(cur_entities_all)
+    # Inherit prior turn context only when current turn signals continuation (not a fresh standalone topic),
+    # and walk backwards only up to the root turn of the active topic.
+    inherits_prior = bool(user_history) and not starts_fresh
+    topic_history: list[str] = []
     if inherits_prior:
-        for prev in reversed(user_history):
-            merged_entities = merge_filters(merged_entities, extract_entities(prev))
+        for i in range(len(user_history) - 1, -1, -1):
+            prev = user_history[i]
+            topic_history.append(prev)
+            earlier = user_history[i - 1] if i > 0 else ""
+            _, _, prev_starts_fresh = _analyze_turn_signal(prev, prev_user_text=earlier)
+            if prev_starts_fresh:
+                break
+        topic_history.reverse()
+
+    merged_entities = dict(cur_entities_all)
+    q_norm = normalize_text(q_str)
+    reset_all_scope = bool(_ALL_SCOPE_RESET_RE.search(q_norm))
+    for prev in reversed(topic_history):
+        prev_ents = extract_entities(prev)
+        if reset_all_scope:
+            # Drop stale narrow location/filter entities when the follow-up explicitly asks for "all".
+            for reset_key, phrase_tokens in (
+                ("ma_kho", ("kho",)),
+                ("ma_may", ("may", "chuyen")),
+                ("ma_kh", ("khach",)),
+                ("ma_khuon", ("khuon",)),
+            ):
+                if any(re.search(rf"\b(?:tat ca|toan bo|moi)\s+(?:cac\s+)?{tok}\b", q_norm) for tok in phrase_tokens):
+                    prev_ents = dict(prev_ents, **{reset_key: ""})
+        merged_entities = merge_filters(merged_entities, prev_ents)
     detected_entities = {k: v for k, v in merged_entities.items() if v}
 
     dates_from_history = False
-    if inherits_prior and not q_dates and not q_months:
-        for prev in reversed(user_history):
+    if topic_history and not q_dates and not q_months:
+        for prev in reversed(topic_history):
             p_dates, p_months = _extract_dates_from_text(prev)
             if p_dates or p_months:
                 q_dates, q_months = p_dates, p_months
@@ -139,6 +202,31 @@ def resolve_turn_context(
         "detected_months": q_months,
         "dates_inherited_from_history": dates_from_history,
     }
+
+
+def select_active_history(
+    question: str,
+    history: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+    *,
+    max_messages: int = 6,
+) -> list[dict[str, str]]:
+    """Slice chat history to the active topic resolved by resolve_turn_context()."""
+    clean_history = [
+        {"role": item["role"], "content": item["content"]}
+        for item in list(history or ())[-max_messages:]
+        if isinstance(item, dict)
+        and item.get("role") in ("user", "assistant")
+        and isinstance(item.get("content"), str)
+    ]
+    if not clean_history:
+        return []
+    ctx = resolve_turn_context(question, clean_history)
+    all_user_indices = [i for i, item in enumerate(clean_history) if item["role"] == "user"]
+    if ctx["topic_history"]:
+        if len(all_user_indices) < len(ctx["topic_history"]):
+            return []
+        return clean_history[all_user_indices[-len(ctx["topic_history"])]:]
+    return []
 
 
 def extract_context_hints(

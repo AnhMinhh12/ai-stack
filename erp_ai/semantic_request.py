@@ -1,16 +1,322 @@
-"""Preserve explicit user constraints in the isolated semantic pilot.
-
-This is deliberately conservative: it does not infer business metrics or joins.
-Unsupported or multiple explicit months are rejected rather than broadened.
-"""
+"""Validate explicit requirements against normalized semantic plans."""
 from __future__ import annotations
 
 import calendar
 import re
 
-from .semantic_query import PlanError
+from .semantic_query import MAX_OR_BRANCHES, PlanError
+from .semantic_retriever import normalize_text
 
 _MONTH = re.compile(r'\b(?:tháng|thang)\s*(\d{1,2})\s*(?:/|[-.]|\s+(?:năm|nam)\s+|\s+)(\d{4})\b', re.I)
+_LIST_REQUEST = re.compile(r"\b(?:liet ke|danh sach|toan bo|tat ca)\b")
+_RANKED_LIST = re.compile(r"\b(?:top\s+\d+|(?:\d+|mot)\s+\w+(?:\s+\w+){0,4}\s+(?:cao|thap|nhieu|it|gan|moi) nhat)\b")
+_GROUP_START = re.compile(r"\btheo (?:tung )?")
+_GROUP_SEPARATOR = re.compile(r"\s*,\s*|\s+va\s+")
+_METRIC_VERBS = {"sum": "tong", "count": "dem", "count_distinct": "dem", "avg": "trung binh"}
+_ISO_OR_DMY = re.compile(r"^(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}/\d{4})$")
+_DOC_NUMBER_RE = re.compile(r"\b\d{3}-\d{4}-\d{6}\b")
+
+
+def _is_code_token(value: str) -> bool:
+    if not value or _ISO_OR_DMY.fullmatch(value):
+        return False
+    if re.search(r"[0-9]", value) and re.search(r"[a-z]", value):
+        return True
+    if re.fullmatch(r"\d+(?:[-/]\d+){2,}", value):
+        return True
+    if re.fullmatch(r"\d{5,}", value):
+        return True
+    return False
+
+
+class RequestPlanError(PlanError):
+    def __init__(self, code: str, hint: str):
+        super().__init__(code)
+        self.hint = hint
+
+
+def _field_names(field, contract, field_catalog):
+    metadata = field_catalog.get(field) or {}
+    names = [metadata.get("label"), (contract.get("field_labels") or {}).get(field)]
+    names.extend(metadata.get("request_aliases") or ())
+    return {normalize_text(name) for name in names if isinstance(name, str) and name.strip()}
+
+
+def _requested_groups(text, contracts, field_catalog):
+    labels = {}
+    for contract in contracts:
+        for field in contract.get("dimensions") or {}:
+            for name in _field_names(field, contract, field_catalog):
+                labels.setdefault(name, set()).add(field)
+
+    grouping_text = re.sub(r" (?:la )?bao nhieu$", "", text)
+    for start in _GROUP_START.finditer(grouping_text):
+        if start[0] == "theo " and not re.search(r"\b(?:tong|dem|thong ke|bao cao|nhom)\b", text[:start.start()]):
+            continue
+        names = _GROUP_SEPARATOR.split(grouping_text[start.end():])
+        fields = [labels.get(name, set()) for name in names]
+        if fields and all(len(options) == 1 for options in fields):
+            return set().union(*fields)
+    return set()
+
+
+def _requested_metrics(text, contracts, field_catalog):
+    phrases = {}
+    for contract in contracts:
+        for field, metric in (contract.get("metrics") or {}).items():
+            verb = _METRIC_VERBS.get(metric.get("aggregate"))
+            if verb:
+                for name in _field_names(field, contract, field_catalog):
+                    phrases.setdefault(f"{verb} {name}", set()).add(field)
+    if not phrases:
+        return set()
+    # Prefer the full name when one metric phrase is a prefix of another.
+    pattern = "|".join(re.escape(phrase) for phrase in sorted(phrases, key=len, reverse=True))
+    return {
+        next(iter(fields))
+        for match in re.finditer(rf"\b(?:{pattern})\b", text)
+        if len(fields := phrases[match[0]]) == 1
+    }
+
+
+def explicit_code_filters(question: str, contract: dict, field_catalog: dict) -> dict[str, set[str]]:
+    """Extract explicit role -> code mappings declared by field_catalog labels/aliases in question."""
+    text = normalize_text(question).rstrip("?.!").rstrip()
+    if not text or re.search(r"\b(?:hoac|khong|tru|ngoai)\b", text):
+        return {}
+    filter_defs = contract.get("filters") or {}
+    labels: dict[str, set[str]] = {}
+    for field, definition in filter_defs.items():
+        if not isinstance(definition, dict):
+            continue
+        if definition.get("type") == "text" and "eq" in definition.get("ops", ()):
+            for name in _field_names(field, contract, field_catalog):
+                if len(name) >= 3 and name not in ("ma", "so"):
+                    labels.setdefault(name, set()).add(field)
+    out: dict[str, set[str]] = {}
+    for name, fields in labels.items():
+        if len(fields) != 1:
+            continue
+        field = next(iter(fields))
+        pattern = rf"\b{re.escape(name)}(?:\s+(?:ma|so|la))?(?:\s*[:=#-]\s*|\s+)([a-z0-9]+(?:[-_./][a-z0-9]+)*)\b"
+        values = {value for value in re.findall(pattern, text) if _is_code_token(value)}
+        if len(values) == 1:
+            out.setdefault(field, set()).update(values)
+    doc_matches = {m.lower() for m in _DOC_NUMBER_RE.findall(text)}
+    if len(doc_matches) == 1:
+        doc_fields = [f for f in ("doc_no", "pr_no", "so_no", "po_no") if f in filter_defs and "eq" in (filter_defs[f].get("ops") or ())]
+        if len(doc_fields) == 1 and doc_fields[0] not in out:
+            out[doc_fields[0]] = doc_matches
+    return out
+
+
+def _plan_matches_code(filters: list, field: str, values: set[str]) -> bool:
+    for item in filters or ():
+        if not isinstance(item, dict) or item.get("field") != field:
+            continue
+        op, val = item.get("op"), item.get("value")
+        if op == "eq" and isinstance(val, str) and normalize_text(val) in values:
+            return True
+        if op == "in" and isinstance(val, (list, tuple)) and any(isinstance(v, str) and normalize_text(v) in values for v in val):
+            return True
+    return False
+
+
+def _require_explicit_codes(text, plan, contract, field_catalog):
+    expected = explicit_code_filters(text, contract, field_catalog)
+    if not expected:
+        return
+    filters = plan.get("filters") or []
+    for field, values in expected.items():
+        if not _plan_matches_code(filters, field, values):
+            raise RequestPlanError(
+                "requested_code_not_preserved",
+                f"Giữ đúng mã người dùng ghi rõ bằng bộ lọc eq trên trường {field}.",
+            )
+
+
+def requested_turn_metrics(question: str, candidate_contracts: list[tuple[str, dict]], field_catalog: dict) -> dict[str, set[str]]:
+    """Identify metrics explicitly requested by verb phrase or metric request_aliases across candidate contracts."""
+    text = normalize_text(question).rstrip("?.!").rstrip()
+    if not text or not candidate_contracts:
+        return {}
+    contracts_only = [c for _, c in candidate_contracts]
+    verb_metrics = _requested_metrics(text, contracts_only, field_catalog)
+
+    alias_phrases: dict[str, set[str]] = {}
+    metric_to_datasets: dict[str, set[str]] = {}
+    for ds_id, contract in candidate_contracts:
+        for field, metric in (contract.get("metrics") or {}).items():
+            if not isinstance(metric, dict):
+                continue
+            metric_to_datasets.setdefault(field, set()).add(ds_id)
+            meta = field_catalog.get(field) or {}
+            for alias in meta.get("request_aliases") or ():
+                if isinstance(alias, str) and alias.strip():
+                    norm_alias = normalize_text(alias)
+                    if norm_alias:
+                        alias_phrases.setdefault(norm_alias, set()).add(field)
+
+    matched_metrics = set(verb_metrics)
+    if alias_phrases:
+        pattern = "|".join(re.escape(p) for p in sorted(alias_phrases, key=len, reverse=True))
+        for match in re.finditer(rf"\b(?:{pattern})\b", text):
+            fields = alias_phrases[match[0]]
+            if len(fields) == 1:
+                matched_metrics.add(next(iter(fields)))
+    return {m: metric_to_datasets[m] for m in matched_metrics if m in metric_to_datasets}
+
+
+def missing_turn_metrics(
+    question: str,
+    verified: list[dict],
+    candidate_dataset_ids: list[str] | tuple[str, ...],
+    config: dict | None,
+) -> list[dict]:
+    """Detect requested semantic metrics/datasets that were omitted across all verified calls in a turn."""
+    if not config or not verified or not candidate_dataset_ids:
+        return []
+    semantic_calls = [v for v in verified if v.get("tool") in ("query_semantic_plan", "query_semantic_join")]
+    if not semantic_calls:
+        return []
+    contracts = config.get("semantic_contracts") or {}
+    catalog = config.get("field_catalog") or {}
+    candidate_contracts = [
+        (ds_id, contracts[ds_id])
+        for ds_id in candidate_dataset_ids
+        if isinstance(contracts.get(ds_id), dict)
+    ]
+    requested = requested_turn_metrics(question, candidate_contracts, catalog)
+    if not requested:
+        return []
+
+    queried_metrics: set[str] = set()
+    queried_datasets: set[str] = set()
+    for item in semantic_calls:
+        args = item.get("arguments") or {}
+        if item.get("tool") == "query_semantic_plan":
+            plan = args.get("plan_json") if "plan_json" in args else args
+            if isinstance(plan, str):
+                try:
+                    import json
+                    plan = json.loads(plan)
+                except ValueError:
+                    plan = {}
+            if isinstance(plan, dict):
+                if isinstance(plan.get("dataset"), str):
+                    queried_datasets.add(plan["dataset"])
+                queried_metrics.update(m for m in (plan.get("metrics") or ()) if isinstance(m, str))
+        elif item.get("tool") == "query_semantic_join":
+            legs = [args.get("left"), args.get("right"), *(args.get("extra_legs") or ())]
+            for leg in legs:
+                if isinstance(leg, dict):
+                    if isinstance(leg.get("dataset"), str):
+                        queried_datasets.add(leg["dataset"])
+                    queried_metrics.update(m for m in (leg.get("metrics") or ()) if isinstance(m, str))
+        res_cid = (item.get("result") or {}).get("contract_id") or ""
+        for ds in res_cid.split("+"):
+            if ds:
+                queried_datasets.add(ds)
+
+    missing = []
+    for metric, ds_set in sorted(requested.items()):
+        if metric in queried_metrics:
+            continue
+        if ds_set & queried_datasets:
+            target_ds = sorted(ds_set & queried_datasets)
+        elif len(requested) >= 2:
+            target_ds = sorted(ds_set)
+        else:
+            continue
+        label = (catalog.get(metric) or {}).get("label") or metric
+        missing.append({"metric": metric, "label": label, "datasets": target_ds})
+    return missing
+
+
+def requested_projection(question: str, contracts: list[dict], catalog: dict) -> tuple[set[str], set[str]]:
+    text = normalize_text(question).rstrip("?.!").rstrip()
+    return _requested_groups(text, contracts, catalog), _requested_metrics(text, contracts, catalog)
+
+
+def require_semantic_request(question: str, plans: list[dict], config: dict, *, joined: bool = False) -> None:
+    """Check recognized requirements after normalization and before DB execution."""
+    contracts = [config.get("semantic_contracts", {}).get(plan.get("dataset"), {}) for plan in plans]
+    catalog = config.get("field_catalog") or {}
+    for plan, contract in zip(plans, contracts):
+        if not joined or contract.get("require_bounded_date", True):
+            date_fields = {field for field, meta in (contract.get("filters") or {}).items() if meta.get("type") == "date"}
+            require_explicit_month(question, plan, date_fields)
+
+    groups, metrics = requested_projection(question, contracts, catalog)
+    selected_dims = {field for plan in plans for field in plan.get("dimensions", []) if isinstance(field, str)}
+    selected_metrics = {field for plan in plans for field in plan.get("metrics", []) if isinstance(field, str)}
+    missing_groups = groups - selected_dims
+    missing_metrics = metrics - selected_metrics
+    extra_groups = set()
+    if groups and not joined:
+        metric_defs = contracts[0].get("metrics") or {}
+        dim_defs = contracts[0].get("dimensions") or {}
+        allowed_units = {(metric_defs.get(field) or {}).get("unit_dimension") for field in (metrics or selected_metrics)}
+        fixed = {
+            item.get("field") for item in plans[0].get("filters", [])
+            if isinstance(item, dict) and item.get("op") == "eq" and isinstance(item.get("field"), str)
+        }
+        allowed_pair_names = {
+            cand
+            for g in groups
+            for cand in (
+                f"{g}_name",
+                f"{g}_name_en",
+                "employee_name" if g == "employee_code" else "",
+                "status_name" if g == "status" else "",
+                "price_list_name" if g == "price_list_id" else "",
+            )
+            if cand and cand in dim_defs
+        }
+        extra_groups = selected_dims - groups - allowed_units - fixed - allowed_pair_names
+    hints = []
+    for fields, label in (
+        (missing_groups, "Thêm đúng chiều nhóm vào dimensions"),
+        (extra_groups, "Bỏ chiều nhóm ngoài yêu cầu khỏi dimensions"),
+        (missing_metrics, "Thêm đúng chỉ tiêu vào metrics"),
+    ):
+        if fields:
+            hints.append(f"{label}: {', '.join(sorted(fields))}.")
+    if hints:
+        raise RequestPlanError("requested_projection_not_preserved", " ".join(hints))
+    if not joined:
+        _require_explicit_codes(normalize_text(question), plans[0], contracts[0], catalog)
+
+
+def requests_full_list(question: str) -> bool:
+    text = normalize_text(question)
+    return bool(_LIST_REQUEST.search(text) and not _RANKED_LIST.search(text))
+
+
+def explicit_named_filter_group(question: str, contract: dict) -> list[dict] | None:
+    """Bind simple list requests whose entire predicate is named in the contract."""
+    named = contract.get("named_filters") or {}
+    subject = named.get("subject")
+    predicates = {normalize_text(phrase): predicate for phrase, predicate in (named.get("predicates") or {}).items()}
+    if not subject or len(predicates) < 2:
+        return None
+    text = normalize_text(question).rstrip("?.!").rstrip()
+    subject_pattern = re.escape(normalize_text(subject))
+    prefix = (
+        r"(?:(?:liet ke|danh sach|cho xem) )?"
+        rf"(?:(?:cac |nhung )?{subject_pattern} (?:nao )?la |(?:cac |nhung ))?"
+    )
+    atoms = "|".join(re.escape(phrase) for phrase in sorted(predicates, key=len, reverse=True))
+    match = re.fullmatch(
+        rf"{prefix}(?P<expression>(?:{atoms})(?: hoac (?:{atoms})){{1,{MAX_OR_BRANCHES - 1}}})(?: trong he thong)?",
+        text,
+    )
+    if not match:
+        return None
+    leaves = [dict(predicates[phrase]) for phrase in match["expression"].split(" hoac ")]
+    if len({leaf["field"] for leaf in leaves}) != len(leaves):
+        return None
+    return [{"any": leaves}]
 
 
 def require_explicit_month(question: str, plan: dict, date_fields: set[str]) -> None:

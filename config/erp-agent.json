@@ -1231,6 +1231,8 @@
       "cues": [
         "truy xuat tem",
         "truy xuat serial",
+        "thong tin tem",
+        "ma qr",
         "qrcode",
         "id_tem",
         "serial_tem_sp",
@@ -1575,12 +1577,16 @@
       "scope": "curated_scoped_subquery",
       "version": "2026-11-25-v1",
       "title": "Tổng hợp xuất kho bán hàng (HDA: ph81/ct81)",
+      "notes": "Phiếu xuất kho bán hàng HDA (ph81/ct81): số chứng từ, khách hàng, mã hàng/vật tư, kho, số lượng xuất bán và doanh thu.",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
         "doanh thu",
         "xuat ban",
         "xuat kho ban",
+        "xuat kho ban hang",
+        "phieu xuat kho ban hang",
+        "phieu xuat ban",
         "hda"
       ],
       "secondary_cues": [
@@ -7158,6 +7164,14 @@
         "the kho lo",
         "phat sinh kho lo"
       ],
+      "grain_cues": [
+        "vị trí kho",
+        "vị trí",
+        "số lô",
+        "mã nhập xuất",
+        "thẻ kho"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT c.ma_kho AS warehouse, coalesce((SELECT w.ten_kho FROM public.dmkho w WHERE w.ma_kho = c.ma_kho LIMIT 1), '') AS warehouse_name, coalesce(c.ma_vi_tri, '') AS location, coalesce(c.ma_lo, '') AS lot_no, coalesce(c.ma_nx, '') AS txn_code, coalesce(c.ma_kh, '') AS customer, coalesce((SELECT k.ten_kh FROM public.dmkh k WHERE k.ma_kh = c.ma_kh LIMIT 1), '') AS customer_name, c.ma_vt AS material, coalesce((SELECT v.ten_vt FROM public.dmvt v WHERE v.ma_vt = c.ma_vt LIMIT 1), '') AS material_name, coalesce(nullif(c.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = c.ma_vt LIMIT 1), '') AS unit, trim(coalesce(c.ma_ct, '')) AS doc_type, c.so_ct AS doc_no, c.ngay_ct AS day, coalesce(c.sl_nhap, 0) AS in_qty, coalesce(c.sl_xuat, 0) AS out_qty, coalesce(c.tien_nhap, 0) AS in_amount_vnd, coalesce(c.tien_xuat, 0) AS out_amount_vnd, (c.stt_rec || '|' || c.ln::text) AS row_key FROM public.ct70bsp c JOIN public.userinfo u ON u.user_id = %s WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))",
       "dimensions": {
@@ -7311,6 +7325,13 @@
         "thung tren pallet",
         "serial pallet"
       ],
+      "grain_cues": [
+        "pallet",
+        "thùng trên pallet",
+        "serial pallet",
+        "serial tem thùng"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT p.id_pallet AS pallet_id, coalesce(p.serial_tem, '') AS pallet_serial, coalesce(c.serial_carton, '') AS carton_serial, coalesce(c.ma_vt, '') AS material, coalesce((SELECT v.ten_vt FROM public.dmvt v WHERE v.ma_vt = c.ma_vt LIMIT 1), '') AS material_name, coalesce(nullif(c.ma_lo, ''), p.ma_lo, '') AS lot_no, coalesce(nullif(c.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = c.ma_vt LIMIT 1), 'PCS') AS unit, p.date0 AS day, p.ngay_sx AS mfg_date, p.ngay_hsd AS expiry_date, coalesce(c.so_luong, 0) AS packing_qty, (p.id_pallet || '|' || c.id_carton) AS row_key FROM public.pallet p JOIN public.palletct c ON c.id_pallet = p.id_pallet CROSS JOIN public.userinfo u WHERE coalesce(p.status::text, '') <> '15' AND u.user_id = %s",
       "dimensions": {
@@ -7433,6 +7454,13 @@
       "secondary_cues": [
         "xuat theo lo to2"
       ],
+      "grain_cues": [
+        "số lô",
+        "lô xuất",
+        "vị trí kho",
+        "chỉ thị lô"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT h.so_ct AS doc_no, h.ma_kh AS customer, coalesce((SELECT k.ten_kh FROM public.dmkh k WHERE k.ma_kh = h.ma_kh LIMIT 1), h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce((SELECT v.ten_vt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce((SELECT w.ten_kho FROM public.dmkho w WHERE w.ma_kho = d.ma_kho LIMIT 1), '') AS warehouse_name, coalesce(d.ma_vi_tri, '') AS location, coalesce(d.ma_lo, '') AS lot_no, coalesce(nullif(d.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), 'PCS') AS unit, h.ngay_ct AS day, coalesce(d.so_luong, 0) AS quantity, (h.stt_rec || '|' || d.ln_item::text || '|' || d.ln::text) AS row_key FROM public.ph96 h JOIN public.ct96lo d ON d.stt_rec = h.stt_rec JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(d.ma_kho, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -7548,6 +7576,13 @@
       "secondary_cues": [
         "tem ban hang"
       ],
+      "grain_cues": [
+        "serial",
+        "serial tem",
+        "tem serial",
+        "tem"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT h.so_ct AS doc_no, coalesce(d.so_ct_to2, '') AS order_no, h.ma_kh AS customer, coalesce((SELECT k.ten_kh FROM public.dmkh k WHERE k.ma_kh = h.ma_kh LIMIT 1), h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce((SELECT v.ten_vt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce((SELECT w.ten_kho FROM public.dmkho w WHERE w.ma_kho = d.ma_kho LIMIT 1), '') AS warehouse_name, coalesce(d.ma_vi_tri, '') AS location, coalesce(d.serial_tem, '') AS serial_tem, coalesce((SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), 'PCS') AS unit, h.ngay_ct AS day, CASE WHEN trim(coalesce(d.so_luong, '')) ~ '^[0-9]+(\\.[0-9]+)?$' THEN trim(d.so_luong)::numeric ELSE 0::numeric END AS quantity, (h.stt_rec || '|' || d.ln::text) AS row_key FROM public.ph81 h JOIN public.ct81tem d ON d.stt_rec = h.stt_rec JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(d.ma_kho, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -7666,6 +7701,13 @@
         "khay ccdc",
         "pallet kem giao hang"
       ],
+      "grain_cues": [
+        "ccdc",
+        "công cụ dụng cụ",
+        "khay",
+        "pallet"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT h.so_ct AS doc_no, h.ma_kh AS customer, coalesce(nullif(k.ten_kh, ''), h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(d.dvt, v.dvt, 'PCS') AS unit, h.ngay_ct AS day, coalesce(d.so_luong, 0) AS quantity, (h.stt_rec || '|' || d.ln::text) AS row_key FROM public.ph81 h JOIN public.ct81ccdc d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(d.ma_kho, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -8409,6 +8451,14 @@
         "nvl pd1",
         "quy trinh lsx"
       ],
+      "grain_cues": [
+        "công đoạn",
+        "nguyên công",
+        "nguyên vật liệu",
+        "nvl",
+        "định mức nvl"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT entry_type AS entry_type, doc_no AS doc_no, product_code AS product_code, material AS material, coalesce(v.ten_vt, '') AS material_name, step_code AS step_code, department AS department, warehouse AS warehouse, unit AS unit, day AS day, bom_qty AS bom_qty, planned_qty AS planned_qty, loss_pct AS loss_pct, row_key AS row_key FROM (SELECT 'NVL_LSX'::text AS entry_type, h.so_ct AS doc_no, coalesce(d.ma_sp, '') AS product_code, d.ma_vt AS material, coalesce(d.ma_cong_doan, '') AS step_code, coalesce(h.ma_bp, '') AS department, coalesce(d.ma_kho, '') AS warehouse, coalesce(d.dvt, 'PCS') AS unit, h.ngay_ct AS day, coalesce(d.so_luong_dm, 0) AS bom_qty, coalesce(d.so_luong, 0) AS planned_qty, coalesce(d.ty_le_hao_hut, 0) AS loss_pct, (h.stt_rec || '|VT|' || d.ma_sp || '|' || d.ln::text) AS row_key, h.ma_dvcs AS branch FROM public.phlsx h JOIN public.ctlsxvt d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15' UNION ALL SELECT 'CONG_DOAN_LSX'::text, h.so_ct, coalesce(q.ma_sp, ''), coalesce(q.ma_sp, ''), coalesce(q.ma_cong_doan, ''), coalesce(q.ma_bp, h.ma_bp, ''), ''::text, ''::text, h.ngay_ct, 0::numeric, coalesce(q.ty_le_ht, 0), 0::numeric, (h.stt_rec || '|QT|' || q.ma_cong_doan || '|' || q.ln::text), h.ma_dvcs FROM public.phlsx h JOIN public.ctlsxqt q ON q.stt_rec = h.stt_rec WHERE h.status::text <> '15') p LEFT JOIN public.dmvt v ON v.ma_vt = p.material JOIN public.userinfo u ON u.user_id = %s WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR p.branch = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
@@ -8629,6 +8679,13 @@
         "pause setup",
         "pause khuon"
       ],
+      "grain_cues": [
+        "cavity",
+        "đèn tháp",
+        "tạm dừng",
+        "đổi cavity"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT event_type AS event_type, machine AS machine, station AS station, mold AS mold, material AS material, defect_code AS defect_code, employee_code AS employee_code, day AS day, cavity AS cavity, cycle_sec AS cycle_sec, row_key AS row_key FROM (SELECT 'DOI_CAVITY'::text AS event_type, ''::text AS machine, ''::text AS station, coalesce(ma_khuon, '') AS mold, coalesce(ma_sp, '') AS material, ''::text AS defect_code, ''::text AS employee_code, date0 AS day, coalesce(cavity, 0) AS cavity, coalesce(chu_ky, 0) AS cycle_sec, ('DC|' || id_oi || '|' || id_change_cavity || '|' || ma_khuon || '|' || ma_sp || '|' || date0::text || '|' || time0::text) AS row_key FROM public.mes_oi_change_cativity UNION ALL SELECT 'TAT_DEN_THAP'::text, coalesce(machine_code, ''), ''::text, ''::text, ''::text, coalesce(ghi_chu, ''), coalesce(ma_nv, ''), date0, 0::numeric, 0::numeric, ('TL|' || id_oi || '|' || date0::text || '|' || time0::text) FROM public.mes_oi_towerlightoff UNION ALL SELECT 'TAM_DUNG_SETUP'::text, coalesce(machine_code, ''), coalesce(station_code, ''), coalesce(ma_khuon, ''), coalesce(ma_sp, ''), coalesce(error_code, ''), coalesce(employee_code, ''), create_date, 0::numeric, coalesce(chu_ky_tt, 0), ('SP|' || id_pause) FROM public.mes_oi_setup_may_pause UNION ALL SELECT 'TAM_DUNG_KHUON'::text, coalesce(machine_code, ''), coalesce(station_code, ''), ''::text, ''::text, coalesce(error_code, ''), coalesce(ma_nv_xu_ly, ''), create_date, 0::numeric, 0::numeric, ('KP|' || id_pause) FROM public.mes_oi_van_hanh_khuon_pause UNION ALL SELECT 'TRANG_THAI_MAY'::text, coalesce(machine_code, ''), coalesce(station_code, ''), coalesce(mold_code, ''), ''::text, coalesce(error_code, ''), coalesce(employee_code, ''), create_date, 0::numeric, 0::numeric, ('MC|' || id) FROM public.mes_oi_machine WHERE create_date BETWEEN '2020-01-01' AND CURRENT_DATE + 1) l CROSS JOIN public.userinfo u WHERE u.user_id = %s",
       "dimensions": {
@@ -8835,6 +8892,13 @@
       "secondary_cues": [
         "tieu chi do luong qc"
       ],
+      "grain_cues": [
+        "chỉ tiêu",
+        "đo kiểm",
+        "giá trị đo",
+        "đánh giá chỉ tiêu"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT c.qc_doc_type AS qc_doc_type, c.doc_no AS doc_no, c.material AS material, coalesce(v.ten_vt, '') AS material_name, c.criterion_code AS criterion_code, coalesce(q.ten_chi_tieu, '') AS criterion_name, c.eval_result AS eval_result, c.cavity AS cavity, c.day AS day, c.row_key AS row_key FROM (SELECT 'IQC'::text AS qc_doc_type, h.so_ct AS doc_no, h.ma_vt AS material, coalesce(d.ma_chi_tieu, '') AS criterion_code, coalesce(nullif(d.kq_danh_gia, ''), d.ket_qua, '') AS eval_result, ''::text AS cavity, d.ngay_ct AS day, ('IQ|' || d.stt_rec || '|' || d.ln::text) AS row_key, coalesce(h.ma_dvcs, '001') AS branch FROM public.phiqc h JOIN public.ctiqc d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15' UNION ALL SELECT 'PQC'::text, h.so_ct, coalesce(h.ma_sp, h.ma_vt, ''), coalesce(d.ma_chi_tieu, ''), coalesce(nullif(d.kq_danh_gia, ''), d.ket_qua, ''), coalesce(d.cavity, ''), d.ngay_ct, ('PQ|' || d.stt_rec || '|' || d.ln::text), coalesce(h.ma_dvcs, '001') FROM public.phpqc h JOIN public.ctpqc d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15') c LEFT JOIN public.dmvt v ON v.ma_vt = c.material LEFT JOIN public.qcdmchitieu q ON q.ma_chi_tieu = c.criterion_code JOIN public.userinfo u ON u.user_id = %s WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR c.branch = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
@@ -8933,6 +8997,12 @@
       "secondary_cues": [
         "san luong tem eero"
       ],
+      "grain_cues": [
+        "eero",
+        "in tem",
+        "mã bản vẽ"
+      ],
+      "retrieval_role": "specialized",
       "user_param_count": 1,
       "source_sql": "SELECT coalesce(e.ma_kh, '') AS customer, coalesce(e.ma_vt, '') AS material, coalesce(e.ten_vt, '') AS material_name, coalesce(e.ma_ban_ve, '') AS drawing_code, coalesce(e.mold, '') AS mold, coalesce(e.dvt, 'PCS') AS unit, coalesce(e.cavity, 0) AS cavity, e.ngay_sx AS mfg_date, e.qrcode AS row_key FROM public.intemeerolog e CROSS JOIN public.userinfo u WHERE e.ngay_sx IS NOT NULL AND u.user_id = %s",
       "dimensions": {
@@ -9209,6 +9279,26 @@
           "no": "Không",
           "0": "Không",
           "false": "Không"
+        }
+      },
+      "named_filters": {
+        "subject": "kho",
+        "predicates": {
+          "kho QC": {
+            "field": "qc_flag",
+            "op": "eq",
+            "value": "Có"
+          },
+          "kho chờ QC": {
+            "field": "qc_flag",
+            "op": "eq",
+            "value": "Có"
+          },
+          "kho NG": {
+            "field": "ng_flag",
+            "op": "eq",
+            "value": "Có"
+          }
         }
       },
       "cues": [
@@ -9542,7 +9632,11 @@
   "field_catalog": {
     "customer": {
       "label": "Mã KH",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "khách hàng",
+        "mã khách hàng"
+      ]
     },
     "customer_name": {
       "label": "Tên khách hàng",
@@ -9550,7 +9644,11 @@
     },
     "supplier": {
       "label": "Mã NCC",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "nhà cung cấp",
+        "mã nhà cung cấp"
+      ]
     },
     "supplier_name": {
       "label": "Tên nhà cung cấp",
@@ -9570,7 +9668,10 @@
     },
     "requester": {
       "label": "Mã người đề nghị",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "người đề nghị"
+      ]
     },
     "requester_name": {
       "label": "Người đề nghị",
@@ -9598,7 +9699,11 @@
     },
     "material": {
       "label": "Mã vật tư",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "vật tư",
+        "mã hàng"
+      ]
     },
     "material_name": {
       "label": "Tên vật tư",
@@ -9614,7 +9719,10 @@
     },
     "warehouse": {
       "label": "Mã kho",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "kho"
+      ]
     },
     "warehouse_name": {
       "label": "Tên kho",
@@ -9622,7 +9730,10 @@
     },
     "machine": {
       "label": "Mã máy",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "máy"
+      ]
     },
     "line_group": {
       "label": "Nhóm máy",
@@ -9642,7 +9753,10 @@
     },
     "mold": {
       "label": "Mã khuôn",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "khuôn"
+      ]
     },
     "mold_name": {
       "label": "Tên khuôn",
@@ -9726,6 +9840,9 @@
     },
     "qc_result": {
       "label": "Kết quả IQC",
+      "request_aliases": [
+        "Kết quả QC"
+      ],
       "type": "text"
     },
     "doc_type": {
@@ -9738,6 +9855,9 @@
     },
     "unit": {
       "label": "ĐVT",
+      "request_aliases": [
+        "Đơn vị tính"
+      ],
       "type": "text"
     },
     "day": {
@@ -9818,7 +9938,11 @@
     },
     "stop_minutes": {
       "label": "Thời gian dừng (phút)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "thời gian dừng máy",
+        "dừng lâu nhất"
+      ]
     },
     "avg_stop_minutes": {
       "label": "TB dừng (phút)",
@@ -9838,6 +9962,9 @@
     },
     "inspection_count": {
       "label": "Số lượt kiểm tra",
+      "request_aliases": [
+        "Số phiếu kiểm tra IQC"
+      ],
       "type": "number"
     },
     "lot_qty": {
@@ -9850,11 +9977,18 @@
     },
     "planned_qty": {
       "label": "SL kế hoạch",
+      "request_aliases": [
+        "Số lượng kế hoạch"
+      ],
       "type": "number"
     },
     "complete_qty": {
       "label": "SL hoàn thành",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "sản lượng hoàn thành",
+        "số lượng hoàn thành"
+      ]
     },
     "packing_qty": {
       "label": "SL đóng gói",
@@ -9902,19 +10036,31 @@
     },
     "availability_pct": {
       "label": "Khả dụng A (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "khả dụng"
+      ]
     },
     "performance_pct": {
       "label": "Hiệu suất P (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "hiệu suất P"
+      ]
     },
     "quality_pct": {
       "label": "Chất lượng Q (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "chất lượng Q"
+      ]
     },
     "oee_pct": {
       "label": "OEE (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "OEE"
+      ]
     },
     "line_days": {
       "label": "Số ngày máy",
@@ -9986,7 +10132,11 @@
     },
     "doc_no": {
       "label": "Số chứng từ",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "số phiếu",
+        "phiếu số"
+      ]
     },
     "status_name": {
       "label": "Trạng thái",
@@ -10026,7 +10176,10 @@
     },
     "lot_no": {
       "label": "Số lô",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "mã lô"
+      ]
     },
     "location": {
       "label": "Vị trí kho",
@@ -10050,6 +10203,9 @@
     },
     "transfer_qty": {
       "label": "SL điều chuyển",
+      "request_aliases": [
+        "Số lượng điều chuyển"
+      ],
       "type": "number"
     },
     "pending_qty": {
@@ -10214,7 +10370,11 @@
     },
     "serial_tem": {
       "label": "Serial tem",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "serial",
+        "tem serial"
+      ]
     },
     "label_count": {
       "label": "Số tem/serial",

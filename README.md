@@ -1,10 +1,10 @@
 # LOCAL AI STACK TRÊN NVIDIA GB10
 
-> Cập nhật: **2026-09-25**
+> Cập nhật: **2026-11-30**
 >
 > Phạm vi: `/home/admin/ai-stack`
 >
-> Trạng thái: **lab/pilot đang hoạt động; chưa đạt production readiness cho toàn công ty**
+> Trạng thái: **lab/pilot đang hoạt động; luồng ERP/MES dùng Pipe `htmp-erp-agent-staging` (66 hợp đồng semantic + 20 báo cáo); chưa đạt production readiness cho toàn công ty**
 
 Một tích hợp CAD đang hoạt động ngoài repository: FreeCAD chạy trên máy local của
 người dùng, được Open WebUI kết nối qua MCP bridge trên mạng Tailscale. Tích hợp này
@@ -20,22 +20,23 @@ Dự án cung cấp nền tảng AI nội bộ chạy tại chỗ: nhân viên c
 liệu và truy vấn tri thức doanh nghiệp qua RAG. Runtime hiện dùng một model
 Qwen2.5-14B trên NVIDIA GB10, phục vụ bởi vLLM và truy cập qua Open WebUI.
 
-Ba tài liệu chuẩn của repository là:
+Các tài liệu chuẩn của repository gồm:
 
 - `README.md` (file này): bối cảnh, kiến trúc, hiện trạng và quyết định mở rộng.
-- [`docs/PROJECT_MAP.md`](./docs/PROJECT_MAP.md): **Bản đồ cấu trúc dự án** — tóm tắt chức năng và nội dung chi tiết của từng file/thư mục cho thành viên mới.
-- [`docs/TONG_QUAN_KHAO_SAT_ERP_MES_VA_HUONG_CHATBOT.md`](./docs/TONG_QUAN_KHAO_SAT_ERP_MES_VA_HUONG_CHATBOT.md): kế hoạch master và kiến trúc ERP/MES chatbot (cập nhật 07/11/2026).
-- [`docs/DANH_SACH_CAU_HOI_TEST_ERP_VA_BAO_CAO.md`](./docs/DANH_SACH_CAU_HOI_TEST_ERP_VA_BAO_CAO.md): bộ câu hỏi kiểm thử và tổng hợp báo cáo.
-- [`docs/PLAN.md`](./docs/PLAN.md): trạng thái gate, blocker, evidence và lộ trình triển khai.
+- [`AGENTS.md`](./AGENTS.md): quy tắc làm việc, ranh giới sửa ERP/GPT và các lệnh kiểm thử chuẩn.
 - [`RUNBOOK.md`](./RUNBOOK.md): triển khai, kiểm thử, vận hành và production gate.
+- [`docs/PROJECT_MAP.md`](./docs/PROJECT_MAP.md): **Bản đồ cấu trúc dự án** — tóm tắt chức năng từng file/thư mục hiện hành.
+- [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md): ma trận độ phủ 66 hợp đồng semantic, 20 báo cáo và kiểm kê đối soát.
+- [`docs/ERP_CHANGE_CHECKLIST.md`](./docs/ERP_CHANGE_CHECKLIST.md): quy trình kiểm tra khi thay đổi nghiệp vụ ERP/MES.
+- [`docs/PLAN.md`](./docs/PLAN.md): trạng thái blocker hạ tầng, lộ trình rollout và nhật ký các mốc kiến trúc.
 
-Tài liệu khác chỉ là artifact:
+Tài liệu tham khảo/khảo sát lịch sử (không dùng làm nguồn đặc tả runtime hiện hành):
 
-- [`docs/evidence/vllm_benchmark_2026-09-04.md`](./docs/evidence/vllm_benchmark_2026-09-04.md): kết quả benchmark lịch sử, không phải bằng chứng SLO hợp lệ.
-- [`docs/archive/DESIGN-claude.md`](./docs/archive/DESIGN-claude.md): tham chiếu UI cũ, không được source code hiện tại sử dụng.
+- [`docs/TONG_QUAN_KHAO_SAT_ERP_MES_VA_HUONG_CHATBOT.md`](./docs/TONG_QUAN_KHAO_SAT_ERP_MES_VA_HUONG_CHATBOT.md): khảo sát màn hình, menu và phân quyền ERP/MES.
+- [`docs/DANH_SACH_CAU_HOI_TEST_ERP_VA_BAO_CAO.md`](./docs/DANH_SACH_CAU_HOI_TEST_ERP_VA_BAO_CAO.md): bộ câu hỏi kiểm thử nghiệp vụ tham chiếu trên 8 phân hệ.
 
 Khi thông tin mâu thuẫn, ưu tiên: runtime đã kiểm tra, Compose hiện tại, secret
-manager/`.env`, ba tài liệu chuẩn, sau cùng là tài liệu nhà cung cấp đúng với
+manager/`.env`, `README.md`/`RUNBOOK.md`/`AGENTS.md`, sau cùng là tài liệu nhà cung cấp đúng với
 version đã pin.
 
 ## Kiểm tra nhanh tài nguyên server
@@ -73,19 +74,25 @@ revision, hardware, workload và SLO.
 ```mermaid
 flowchart LR
     U["Người dùng"] -->|"HTTPS :443"| N["Nginx"]
-    N --> W["Open WebUI<br/>custom LibreOffice"]
+    N --> W["Open WebUI<br/>custom LibreOffice + Pipe/Patches"]
     W -->|"OpenAI-compatible API"| V["vLLM<br/>Qwen2.5-14B"]
+    W -->|"htmp-erp-agent-staging<br/>erp_ai semantic layer (read-only)"| E["PostgreSQL ERP/MES<br/>3SERP_HTMP_DATA"]
+    W -->|"RAG / semantic catalog BGE-M3"| Q["Qdrant"]
     W -->|"document extraction"| T["Apache Tika"]
-    W -->|"RAG"| Q["Qdrant"]
     W -->|"state/WebSocket"| R["Redis"]
+    W -->|"gpt-5.6-luna Responses API"| O["OpenAI API"]
     W -->|"MCP qua tailnet"| M["FreeCAD MCP bridge\n(máy local, ngoài repo)"]
     M --> F["FreeCAD GUI\n(máy local)"]
     L["Langfuse v2"] --> P["PostgreSQL 15"]
     W -. "chưa có instrumentation trong repo" .-> L
 ```
 
-Luồng chat: người dùng đi qua Nginx, Open WebUI gọi API tương thích OpenAI của
-vLLM, vLLM lập lịch request và sinh token trên GPU.
+Luồng chat ERP/MES: model profile duy nhất `htmp-erp-agent-staging` đi qua Pipe
+trực tiếp [`functions/htmp_erp_agent_pipe.py`](./functions/htmp_erp_agent_pipe.py), dùng `erp_ai/`
+(66 hợp đồng semantic + 20 báo cáo, 7 role phòng ban) truy hồi ứng viên từ BM25 + metadata
+3SERP + Qdrant (`htmp_erp_semantic_catalog`, embedding `BAAI/bge-m3`), gọi `vLLM` lập plan JSON
+có tham số và thực thi qua adapter PostgreSQL chỉ đọc trước khi dựng Rich UI / bảng xác định.
+Xem chi tiết tại [`docs/PROJECT_MAP.md`](./docs/PROJECT_MAP.md) và [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md).
 
 Luồng RAG dự kiến: Open WebUI nhận file, dùng LibreOffice khi cần chuyển đổi,
 gọi Tika bóc tách text, tạo embedding bằng `BAAI/bge-m3`, lưu/tìm vector ở

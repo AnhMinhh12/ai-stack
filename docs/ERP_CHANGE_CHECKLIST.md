@@ -21,6 +21,9 @@ Không kết luận hoàn tất nếu mới sửa file trên đĩa hoặc mới 
 - Ghi rõ bảng header, bảng detail, khóa nối và hạt dữ liệu (dòng chứng từ, chứng từ, ngày, máy, vật tư).
 - Kiểm tra điều kiện phân quyền `userinfo.is_super`, `userinfo.ds_branchs` và `userinfo.ds_stocks` ngay trong SQL tham số hóa hoặc `curated_scoped_subquery`.
 - Phân biệt rõ **trạng thái rỗng (`empty`)**, **số `0`**, **thiếu giá trị (`missing` / `NULL`)**, **cắt dòng (`partial` + `total_rows`)** và **lỗi (`error`)**.
+- Với DSL semantic, các phần tử trong `filters` ghép bằng AND. Dùng `in` cho nhiều giá trị cùng trường hoặc `{"any": [...]}` cho 2–8 điều kiện HOẶC đơn trên trường văn bản. Kiểm thử cả nhóm không hợp lệ và xác nhận nhóm đó bị từ chối trước khi truy vấn.
+- Có thể khai báo `named_filters` trên Fact để ánh xạ cụm nghiệp vụ sang điều kiện đã duyệt. Backend chỉ dựng nhóm HOẶC khi khớp toàn bộ câu liệt kê đơn giản. Kiểm thử cách diễn đạt khác và câu có phạm vi bổ sung để phát hiện ánh xạ nhầm.
+- Khi bổ sung tên nghiệp vụ cho trường dùng chung, khai báo `request_aliases` trong `field_catalog`. Agent đối chiếu chiều nhóm, chỉ tiêu nhận diện rõ, kỳ tháng và mã ghi kèm nhãn trước khi gọi DB. Kiểm thử plan sai bị từ chối và plan đã sửa vẫn chạy được ở nhiều phân hệ.
 - Nếu câu hỏi đòi hỏi phép tính tổng hợp/ước lượng liên phân hệ mà chưa có công thức backend, **không để LLM tự chia nhẩm từ các dòng mẫu**; hoặc bổ sung công thức xác định ở backend, hoặc chỉ trả các bảng số liệu đã xác minh.
 
 ## 3. Cập nhật artifact đúng chỗ (không vá đặc thù theo dataset)
@@ -41,17 +44,27 @@ Không nhồi thêm luật đặc thù câu chat đơn lẻ vào `SYSTEM` prompt
 Chạy từ `/home/admin/ai-stack`:
 
 ```bash
-python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch
-python3 -B scripts/eval_erp_golden.py --dry-run
+python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture
+python3 scripts/generate_erp_grants.py --check
+python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0
 bash scripts/test_erp_agent_postgres.sh
+```
+
+Khi cập nhật danh mục dataset/contract, đồng bộ `config/erp-semantic-model.json` sang `config/erp-agent.json` và tái lập chỉ mục Qdrant `htmp_erp_semantic_catalog` (cũng copy script vào `/tmp/` vì `scripts/` không bind-mount):
+
+```bash
+docker cp scripts/sync_semantic_qdrant.py open-webui:/tmp/sync_semantic_qdrant.py
+docker exec -e HTMP_AGENT_ROOT=/app/backend open-webui python3 -B /tmp/sync_semantic_qdrant.py --recreate
+docker exec open-webui rm -f /tmp/sync_semantic_qdrant.py
 ```
 
 Khi được phép kiểm tra live trên vLLM + ERP DB chỉ đọc:
 
 ```bash
 docker cp scripts/eval_erp_golden.py open-webui:/tmp/eval_erp_golden.py
-docker exec open-webui env HTMP_AGENT_ROOT=/app/backend python3 -B /tmp/eval_erp_golden.py --live --model-url http://vllm:8000/v1/ --min-pass-rate 0.90
-docker exec open-webui rm -f /tmp/eval_erp_golden.py
+docker cp scripts/generate_erp_grants.py open-webui:/tmp/generate_erp_grants.py
+docker exec open-webui env HTMP_AGENT_ROOT=/app/backend python3 -B /tmp/eval_erp_golden.py --suite all --live --model-url http://vllm:8000/v1/
+docker exec open-webui rm -f /tmp/eval_erp_golden.py /tmp/generate_erp_grants.py
 ```
 
 ## 5. Triển khai lên Open WebUI & bắt buộc restart khi đổi code Python/config
@@ -65,6 +78,8 @@ So sánh cùng điều kiện trên màn 3SERP:
 - cùng khoảng ngày và **cùng loại ngày** (ngày chứng từ vs ngày nhận hàng/giao hàng);
 - cùng mã hàng, đối tượng, kho, ĐVCS, trạng thái chứng từ và đơn vị tính;
 - cùng quyền người dùng.
+
+Với Golden Eval đối soát danh sách, kiểm tra đủ khóa dòng theo cấp dữ liệu yêu cầu và các số lượng cần đối chiếu. Ca danh sách đầy đủ phải phát hiện dòng sai, thiếu, thừa và kết quả bị cắt.
 
 ## 7. Mẫu báo cáo hoàn tất
 

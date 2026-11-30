@@ -10,11 +10,13 @@ from pathlib import Path
 from typing import Any
 from .validator import validate_inventory_balance_result
 from .context_hints import _norm as _norm_hint_text, extract_context_hints, resolve_turn_context, score_datasets
+from .semantic_catalog import CANONICAL_JOIN_ENTITIES
 from .semantic_executor import execute_joined_plan, execute_plan
 from .semantic_model import load_erp_config
-from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan, parse_plan_arguments
-from .semantic_query import PlanError, _VN_DST, _VN_SRC, identifier
-from .semantic_retriever import has_word_cue, normalize_text, rank_datasets
+from .semantic_normalizer import _iter_leaf_filters, normalize_joined_plan, normalize_semantic_plan, parse_plan_arguments
+from .semantic_query import MAX_OR_BRANCHES, MIN_OR_BRANCHES, PlanError, _VN_DST, _VN_SRC, compile_filter_clauses, identifier
+from .semantic_request import explicit_code_filters, explicit_named_filter_group, requested_projection
+from .semantic_retriever import _tokenize, has_word_cue, normalize_text, rank_datasets
 
 
 def tokens(value):
@@ -39,6 +41,41 @@ def spec(name, description, fields, optional=()):
     }
 
 
+def _semantic_filters_schema() -> dict:
+    leaf = {
+        "type": "object",
+        "properties": {
+            "field": {"type": "string"},
+            "op": {"type": "string", "enum": ["eq", "gte", "lte", "contains", "in"]},
+            "value": {"description": "Giá trị lọc (với op='in', dùng chuỗi ngăn cách bởi dấu phẩy hoặc mảng)."},
+        },
+        "required": ["field", "op", "value"],
+        "additionalProperties": False,
+    }
+    return {
+        "type": "array",
+        "description": (
+            "Danh sách điều kiện lọc ghép AND; nếu cần điều kiện HOẶC giữa các trường/giá trị, "
+            "dùng phần tử {\"any\": [{\"field\":\"...\",\"op\":\"eq\",\"value\":\"...\"}, ...]}."
+        ),
+        "items": {
+            "type": "object",
+            "properties": {
+                "field": {"type": "string"},
+                "op": {"type": "string", "enum": ["eq", "gte", "lte", "contains", "in"]},
+                "value": {"description": "Giá trị lọc (với op='in', dùng chuỗi ngăn cách bởi dấu phẩy hoặc mảng)."},
+                "any": {
+                    "type": "array",
+                    "items": leaf,
+                    "minItems": MIN_OR_BRANCHES,
+                    "maxItems": MAX_OR_BRANCHES,
+                    "description": "Nhóm HOẶC chỉ chứa điều kiện đơn trên trường văn bản.",
+                },
+            },
+        },
+    }
+
+
 STRUCTURED_SEMANTIC_SPEC = {
     "type": "function",
     "function": {
@@ -53,18 +90,7 @@ STRUCTURED_SEMANTIC_SPEC = {
                 "dataset": {"type": "string"},
                 "dimensions": {"type": "array", "items": {"type": "string"}},
                 "metrics": {"type": "array", "items": {"type": "string"}},
-                "filters": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "field": {"type": "string"},
-                            "op": {"type": "string", "enum": ["eq", "gte", "lte", "contains", "in"]},
-                            "value": {"description": "Giá trị lọc (với op='in', dùng chuỗi ngăn cách bởi dấu phẩy hoặc mảng)."},
-                        },
-                        "required": ["field", "op", "value"],
-                    },
-                },
+                "filters": _semantic_filters_schema(),
                 "order_by": {
                     "type": "array",
                     "items": {
@@ -92,18 +118,7 @@ def _semantic_leg_schema() -> dict:
             "dataset": {"type": "string"},
             "dimensions": {"type": "array", "items": {"type": "string"}},
             "metrics": {"type": "array", "items": {"type": "string"}},
-            "filters": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "field": {"type": "string"},
-                        "op": {"type": "string", "enum": ["eq", "gte", "lte", "contains", "in"]},
-                        "value": {"description": "Giá trị lọc (với op='in', dùng chuỗi ngăn cách bởi dấu phẩy hoặc mảng)."},
-                    },
-                    "required": ["field", "op", "value"],
-                },
-            },
+            "filters": _semantic_filters_schema(),
             "order_by": {
                 "type": "array",
                 "items": {
@@ -361,6 +376,10 @@ class ReportBackend:
                     item["cues"] = contract["cues"]
                 if contract.get("secondary_cues"):
                     item["secondary_cues"] = contract["secondary_cues"]
+                if contract.get("grain_cues"):
+                    item["grain_cues"] = contract["grain_cues"]
+                if contract.get("retrieval_role"):
+                    item["retrieval_role"] = contract["retrieval_role"]
             datasets.append(item)
         return datasets
 
@@ -389,21 +408,30 @@ class ReportBackend:
         semantic_datasets = self.semantic_datasets_for(user, include_cues=False)
         scoring_datasets = self.semantic_datasets_for(user, include_cues=True)
         contracts = self.config.get("semantic_contracts", {})
+        named_filters = {
+            ds["id"]: filters
+            for ds in semantic_datasets
+            if (filters := explicit_named_filter_group(query, contracts[ds["id"]]))
+        }
         hints = extract_context_hints(
             query,
-            history=history,
+            history=() if named_filters else history,
             datasets=scoring_datasets,
             person_cues=self.config.get("person_cues"),
             person_lookup_tool=self.person_lookup_tool(),
             contracts=contracts,
         )
+        if named_filters:
+            hints["requested_filters_by_dataset"] = named_filters
         if hints:
             result["context_hints"] = hints
         if semantic_datasets:
             if len(semantic_datasets) <= 16:
                 result["semantic_datasets"] = semantic_datasets
             else:
-                rec_ids = [d["id"] for d in (hints or {}).get("recommended_datasets", []) if isinstance(d, dict) and d.get("id")]
+                rec_ids = list(named_filters)
+                rec_ids.extend(d["id"] for d in hints.get("recommended_datasets", []) if d["id"] not in named_filters)
+                rec_ids = rec_ids[:6]
                 ds_by_id = {ds["id"]: ds for ds in semantic_datasets}
                 if rec_ids:
                     result["semantic_datasets"] = [ds_by_id[i] for i in rec_ids if i in ds_by_id]
@@ -412,6 +440,14 @@ class ReportBackend:
                     for ds in semantic_datasets
                     if ds["id"] not in rec_ids
                 ]
+        contract_projections = {}
+        for dataset in result.get("semantic_datasets", []):
+            key = dataset["id"]
+            dimensions, metrics = requested_projection(query, [contracts[key]], self.config.get("field_catalog") or {})
+            if dimensions or metrics:
+                contract_projections[key] = {"dimensions": sorted(dimensions), "metrics": sorted(metrics)}
+        if contract_projections:
+            hints["requested_projection_by_dataset"] = contract_projections
         return result
 
     def _wants_cross_dataset_join(self, question: str, history=(), user=None) -> bool:
@@ -447,6 +483,10 @@ class ReportBackend:
         detected_keys = set(turn_ctx["detected_entities"])
         selected_lookups = set()
 
+        q_tokens_all = _tokenize(question or "", include_bigrams=True, drop_stopwords=True)
+        q_uni = {t for t in q_tokens_all if "_" not in t}
+        q_bi = {t for t in q_tokens_all if "_" in t}
+
         for report in self.reports.values():
             tool_name = report.get("tool_name")
             if not tool_name:
@@ -468,6 +508,15 @@ class ReportBackend:
                 has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
                 for cue in exclude_cues
             )
+            if not matched_cue and not excluded and not report.get("retired_when_semantic") and q_uni:
+                meta_text = f"{report.get('title', '')} {report.get('tool_description', '')}"
+                r_tokens_all = _tokenize(meta_text, include_bigrams=True, drop_stopwords=True)
+                r_uni = {t for t in r_tokens_all if "_" not in t}
+                r_bi = {t for t in r_tokens_all if "_" in t}
+                shared_uni = q_uni & r_uni
+                shared_bi = q_bi & r_bi
+                if len(shared_uni) >= 2 and (len(shared_bi) >= 1 or len(shared_uni) >= 3):
+                    matched_cue = True
             if matched_cue and not excluded:
                 selected_lookups.add(tool_name)
 
@@ -547,8 +596,8 @@ class ReportBackend:
             if not 0 <= (end - start).days <= max_span:
                 raise ValueError("filters")
 
-    async def _probe_distinct_filter_values(self, contract: dict, plan: dict, erp_user_id: int, limits) -> str:
-        """Probe actual distinct values in DB under RLS when a text filter returns 0 rows."""
+    async def _probe_distinct_filter_values(self, contract: dict, plan: dict, erp_user_id: int, limits, *, question: str = "") -> str:
+        """Probe actual distinct values in DB under RLS and active business filters when a text filter returns 0 rows."""
         if not isinstance(contract, dict) or contract.get("scope") != "curated_scoped_subquery":
             return ""
         source_sql = contract.get("source_sql")
@@ -560,66 +609,144 @@ class ReportBackend:
         if not isinstance(plan_filters, list):
             return ""
 
-        text_target = None
-        date_where: list[str] = []
-        date_params: list = []
-        op_map = {"eq": "=", "gte": ">=", "lte": "<="}
+        text_candidates: list[tuple[str, str, str]] = []
+        used_fields: set[str] = {
+            f.get("field")
+            for f in _iter_leaf_filters(plan_filters)
+            if isinstance(f.get("field"), str)
+        }
         for item in plan_filters:
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or "field" not in item:
                 continue
-            fname, op, val = item.get("field"), item.get("op"), item.get("value")
+            fname, val = item.get("field"), item.get("value")
             fdef = fdefs.get(fname)
-            if not isinstance(fdef, dict):
-                continue
-            if fdef.get("type") == "date" and op in op_map and isinstance(val, str):
-                date_where.append(f"{identifier(fdef['column'])} {op_map[op]} %s")
-                date_params.append(val)
-            elif fdef.get("type") == "text" and text_target is None and isinstance(val, str) and val.strip():
-                text_target = (fname, fdef["column"], val.strip())
+            if isinstance(fdef, dict) and fdef.get("type") == "text" and isinstance(val, str) and val.strip():
+                text_candidates.append((fname, fdef["column"], val.strip()))
 
-        if text_target is None:
-            return ""
-        if contract.get("require_bounded_date", True) and not date_where:
+        ordered_candidates = [c for c in text_candidates if c[0] not in ("unit", "currency")]
+        if not ordered_candidates and text_candidates:
+            ordered_candidates = text_candidates[:1]
+        if not ordered_candidates:
             return ""
 
-        fname, col_name, fval = text_target
-        col_ident = identifier(col_name)
-        norm_val = normalize_text(fval)
-        where_parts = [*date_where, f"nullif(trim(coalesce({col_ident}::text, '')), '') IS NOT NULL"]
-        params: list = [erp_user_id] * user_param_count + date_params
-        if norm_val:
-            order_expr = (
-                f"(CASE WHEN strpos(lower(translate(coalesce({col_ident}::text, ''), '{_VN_SRC}', '{_VN_DST}')), %s) > 0 "
-                f"THEN 0 ELSE 1 END), 1"
-            )
-            params.append(norm_val)
-        else:
-            order_expr = "1"
-        probe_sql = (
-            f"SELECT {col_ident} AS val FROM ({source_sql}) AS _probe "
-            f"WHERE {' AND '.join(where_parts)} GROUP BY {col_ident} ORDER BY {order_expr} LIMIT 12"
-        )
-        try:
-            rows = await self.db(probe_sql, tuple(params), limits)
-        except Exception:
-            return ""
-        if not isinstance(rows, list):
-            return ""
-        vals: list[str] = []
-        seen = set()
-        for r in rows:
-            if not isinstance(r, dict) or r.get("val") in (None, ""):
+        field_catalog = self.config.get("field_catalog") or {}
+        explicit_roles = explicit_code_filters(question, contract, field_catalog) if question else {}
+        fallback_hint = ""
+        for fname, col_name, fval in ordered_candidates[:3]:
+            other_filters = [
+                item for item in plan_filters
+                if isinstance(item, dict) and (
+                    ("field" in item and item.get("field") != fname)
+                    or (isinstance(item.get("any"), list) and all(
+                        isinstance(b, dict) and b.get("field") != fname for b in item["any"]
+                    ))
+                )
+            ]
+            try:
+                scope_where, scope_params, date_bounds = compile_filter_clauses(other_filters, fdefs)
+            except PlanError:
                 continue
-            v = str(r["val"]).strip()
-            if v and v not in seen:
-                seen.add(v)
-                vals.append(v)
-        if not vals:
-            return ""
-        return (
-            f"Không có dữ liệu khớp '{fname}={fval}'. Giá trị thực tế hiện có cho '{fname}' trong phạm vi này: "
-            f"{', '.join(vals[:12])}. Hãy gọi lại query_semantic_plan với giá trị khớp chính xác hoặc bỏ bộ lọc '{fname}' nếu muốn xem toàn bộ."
-        )
+            if contract.get("require_bounded_date", True) and not date_bounds:
+                return ""
+
+            col_ident = identifier(col_name)
+            norm_val = normalize_text(fval)
+            order_params: list = []
+            if norm_val:
+                order_expr = (
+                    f"(CASE WHEN strpos(lower(translate(coalesce({col_ident}::text, ''), '{_VN_SRC}', '{_VN_DST}')), %s) > 0 "
+                    f"THEN 0 ELSE 1 END), 1"
+                )
+                order_params.append(norm_val)
+            else:
+                order_expr = "1"
+
+            # Never suggest switching away from an entity column whose role was explicitly stated in the question.
+            cand_fields = [] if fname in explicit_roles else [
+                (cand_name, fdefs[cand_name]["column"])
+                for cand_name in CANONICAL_JOIN_ENTITIES
+                if cand_name != fname
+                and cand_name not in used_fields
+                and isinstance(fdefs.get(cand_name), dict)
+                and fdefs[cand_name].get("type") == "text"
+                and "eq" in (fdefs[cand_name].get("ops") or ())
+                and isinstance(fdefs[cand_name].get("column"), str)
+                and fdefs[cand_name]["column"] != col_name
+            ]
+            scope_clause = f"WHERE {' AND '.join(scope_where)}" if scope_where else ""
+            if cand_fields:
+                cand_idents = [identifier(c_col) for _, c_col in cand_fields]
+                scoped_cols = ", ".join(dict.fromkeys([col_ident, *cand_idents]))
+                cross_branches = []
+                cross_params: list = []
+                for c_name, c_col in cand_fields:
+                    c_ident = identifier(c_col)
+                    cross_branches.append(
+                        f"SELECT %s AS field_name, "
+                        f"(SELECT trim({c_ident}::text) FROM _scoped WHERE lower(trim({c_ident}::text)) = lower(%s) LIMIT 1) AS matched_val"
+                    )
+                    cross_params.extend((c_name, fval))
+                probe_sql = (
+                    f"WITH _scoped AS ("
+                    f"SELECT {scoped_cols} FROM ({source_sql}) AS _probe {scope_clause}"
+                    f") "
+                    f"SELECT NULL::text AS val, field_name AS matched_field, matched_val "
+                    f"FROM ({' UNION ALL '.join(cross_branches)}) AS _cross "
+                    f"WHERE matched_val IS NOT NULL "
+                    f"UNION ALL "
+                    f"(SELECT {col_ident}::text AS val, NULL::text AS matched_field, NULL::text AS matched_val FROM _scoped "
+                    f"WHERE nullif(trim(coalesce({col_ident}::text, '')), '') IS NOT NULL "
+                    f"GROUP BY {col_ident} ORDER BY {order_expr} LIMIT 12)"
+                )
+                params = [erp_user_id] * user_param_count + scope_params + cross_params + order_params
+            else:
+                where_parts = [*scope_where, f"nullif(trim(coalesce({col_ident}::text, '')), '') IS NOT NULL"]
+                probe_sql = (
+                    f"SELECT {col_ident} AS val FROM ({source_sql}) AS _probe "
+                    f"WHERE {' AND '.join(where_parts)} GROUP BY {col_ident} ORDER BY {order_expr} LIMIT 12"
+                )
+                params = [erp_user_id] * user_param_count + scope_params + order_params
+            try:
+                rows = await self.db(probe_sql, tuple(params), limits)
+            except Exception:
+                continue
+            if not isinstance(rows, list):
+                continue
+            cross_matches: list[tuple[str, str]] = []
+            vals: list[str] = []
+            seen = set()
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                m_field, m_val = r.get("matched_field"), r.get("matched_val")
+                if isinstance(m_field, str) and m_field and isinstance(m_val, str) and m_val:
+                    cross_matches.append((m_field, m_val))
+                    continue
+                if r.get("val") in (None, ""):
+                    continue
+                v = str(r["val"]).strip()
+                if v and v not in seen:
+                    seen.add(v)
+                    vals.append(v)
+            if len(cross_matches) >= 2:
+                matched_desc = ", ".join(f"{mf}={mv}" for mf, mv in cross_matches)
+                return (
+                    f"Không có dữ liệu khớp '{fname}={fval}' trong phạm vi bộ lọc hiện tại, "
+                    f"nhưng mã này xuất hiện ở nhiều trường khác ({matched_desc}). "
+                    f"KHÔNG tự đoán hoặc đổi bộ lọc; giữ trạng thái rỗng/mơ hồ và hỏi lại người dùng muốn tra theo trường nào."
+                )
+            if len(cross_matches) == 1:
+                best_field, best_val = cross_matches[0]
+                return (
+                    f"Không có dữ liệu khớp '{fname}={fval}', nhưng tìm thấy dữ liệu khớp '{best_field}={best_val}' trong phạm vi này! "
+                    f"HÃY GỌI LẠI NGAY query_semantic_plan, thay bộ lọc '{fname}' bằng '{best_field}' với op='eq' và value='{best_val}' (giữ nguyên các bộ lọc còn lại)."
+                )
+            if vals and not fallback_hint and fval.lower() not in {v.lower() for v in vals}:
+                fallback_hint = (
+                    f"Không có dữ liệu khớp '{fname}={fval}'. Giá trị thực tế hiện có cho '{fname}' trong phạm vi này: "
+                    f"{', '.join(vals[:12])}. Hãy gọi lại query_semantic_plan với giá trị khớp chính xác hoặc bỏ bộ lọc '{fname}' nếu muốn xem toàn bộ."
+                )
+        return fallback_hint
 
     def _suggest_datasets_for_error(
         self,
@@ -636,8 +763,8 @@ class ReportBackend:
                 vals = parsed_plan.get(k)
                 if isinstance(vals, list):
                     parts.extend(str(v).replace("_", " ") for v in vals)
-            for f in parsed_plan.get("filters") or ():
-                if isinstance(f, dict) and f.get("field"):
+            for f in _iter_leaf_filters(parsed_plan.get("filters") or ()):
+                if f.get("field"):
                     parts.append(str(f["field"]).replace("_", " "))
         query_text = " ".join(p for p in parts if p).strip() or "tong hop erp mes"
         ranked = rank_datasets(
@@ -690,7 +817,7 @@ class ReportBackend:
         )
         return suggestions, hint
 
-    async def execute(self, name, args, user, limits):
+    async def execute(self, name, args, user, limits, *, question: str = ""):
         if not self.authorized(user):
             return {"error": "forbidden"}
         self.validate(name, args)
@@ -808,7 +935,7 @@ class ReportBackend:
                                 break
                     if "hint" not in res:
                         probe_hint = await self._probe_distinct_filter_values(
-                            contract_meta, plan, self.grant(user)["erp_user_id"], limits
+                            contract_meta, plan, self.grant(user)["erp_user_id"], limits, question=question
                         )
                         if probe_hint:
                             res["hint"] = probe_hint
@@ -862,9 +989,7 @@ class ReportBackend:
                         f_meta = c_meta.get("filters") or {}
                         bad_fields = []
                         bad_ops = []
-                        for f in parsed_plan.get("filters") or ():
-                            if not isinstance(f, dict):
-                                continue
+                        for f in _iter_leaf_filters(parsed_plan.get("filters") or ()):
                             fname, fop = f.get("field"), f.get("op")
                             if fname not in f_meta:
                                 bad_fields.append(str(fname))

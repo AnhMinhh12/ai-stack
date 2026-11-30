@@ -712,12 +712,35 @@ def _semantic_field_info(field_key, *, custom_labels=None, config=None, sample_v
     return get_column_caption(field_key), inferred_type
 
 
+def _format_semantic_filter_term(f, *, config=None):
+    field, val = f.get("field"), f.get("value")
+    if not field or val in (None, ""):
+        return ""
+    label, _ = _semantic_field_info(field, config=config)
+    if isinstance(val, (list, tuple)):
+        preview = ", ".join(str(x) for x in val[:5])
+        val_str = f"{preview} (+{len(val) - 5})" if len(val) > 5 else preview
+    else:
+        val_str = str(val)
+    return f"{label}={val_str}"
+
+
 def _semantic_scope_suffix(applied_filters, *, config=None):
     """Format applied semantic filters concisely for display headers."""
     day_from = day_to = day_eq = None
     extras = []
     for f in applied_filters or ():
         if not isinstance(f, dict):
+            continue
+        if isinstance(f.get("any"), list):
+            or_parts = [
+                term for b in f["any"]
+                if isinstance(b, dict)
+                for term in (_format_semantic_filter_term(b, config=config),)
+                if term
+            ]
+            if or_parts:
+                extras.append("(" + " hoặc ".join(or_parts) + ")")
             continue
         field, op, val = f.get("field"), f.get("op"), f.get("value")
         if field == "day":
@@ -727,14 +750,10 @@ def _semantic_scope_suffix(applied_filters, *, config=None):
                 day_to = val
             elif op == "eq":
                 day_eq = val
-        elif field and val not in (None, ""):
-            label, _ = _semantic_field_info(field, config=config)
-            if isinstance(val, (list, tuple)):
-                preview = ", ".join(str(x) for x in val[:5])
-                val_str = f"{preview} (+{len(val) - 5})" if len(val) > 5 else preview
-            else:
-                val_str = str(val)
-            extras.append(f"{label}={val_str}")
+        else:
+            term = _format_semantic_filter_term(f, config=config)
+            if term:
+                extras.append(term)
     parts = []
     if day_eq:
         parts.append(f"ngày {day_eq}")

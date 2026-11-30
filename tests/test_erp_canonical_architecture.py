@@ -342,7 +342,9 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("query_price_list", names_buy)
         self.assertNotIn("query_sales_order_price_gaps", names_buy)
 
-    async def test_in_operator_merges_duplicate_eq_and_unknown_tool_redirect(self):
+    async def test_in_operator_rejects_duplicate_eq_and_unknown_tool_redirect(self):
+        from erp_ai.semantic_query import PlanError
+
         contracts = CONFIG["semantic_contracts"]
         # Comma-separated 'in' filter compiles to = ANY(%s) with list parameter.
         norm_in = normalize_semantic_plan(
@@ -363,8 +365,7 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('"machine" = ANY(%s)', cq.sql)
         self.assertIn(["DUC-0065", "DUC-0069"], cq.parameters)
 
-        # Repeated 'eq' filters on same text field auto-merge into 'in'.
-        norm_merged = normalize_semantic_plan(
+        norm_repeated = normalize_semantic_plan(
             {
                 "dataset": "mes_machine_logs_and_cavity",
                 "dimensions": ["event_type"],
@@ -379,7 +380,9 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
             contracts,
             max_rows=50,
         )
-        self.assertEqual(norm_merged["filters"][0], {"field": "event_type", "op": "in", "value": ["DOI_CAVITY", "TAT_DEN_THAP"]})
+        self.assertEqual([f["op"] for f in norm_repeated["filters"][:2]], ["eq", "eq"])
+        with self.assertRaisesRegex(PlanError, "duplicate_filter"):
+            compile_query(norm_repeated, contracts, {"mes_machine_logs_and_cavity"}, 11)
 
         # Unknown tool named query_<dataset_id> returns actionable redirect hint.
         async def mock_db(*_):
@@ -753,6 +756,351 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
                 11,
             )
             self.assertEqual(compiled.sql.count("u.user_id = %s"), contract.get("user_param_count", 1))
+
+    async def test_cross_field_identifier_probe_recovery(self):
+        loaded = load_erp_config(ROOT)
+        q = "Liệt kê các dòng phiếu xuất kho bán hàng mã QM4-6017-000 từ 2026-09-01 đến 2026-09-15"
+        probe_queries: list[tuple[str, tuple]] = []
+
+        async def recovery_db(sql, params, limits):
+            if "AS _probe" in sql:
+                probe_queries.append((sql, params))
+                return [{"val": None, "matched_field": "material", "matched_val": "QM4-6017-000"}]
+            if '"material" = %s' in sql:
+                return [{
+                    "doc_no": "001-2609-000027",
+                    "day": "2026-09-03",
+                    "material": "QM4-6017-000",
+                    "unit": "SET",
+                    "quantity": 180,
+                    "__total_rows": 1,
+                }]
+            return []
+
+        backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["sales_delivery_lines"]}},
+            recovery_db,
+        )
+        round_num = 0
+
+        async def recovery_model(messages, specs):
+            nonlocal round_num
+            round_num += 1
+            if round_num == 1:
+                return {
+                    "tool_calls": [{
+                        "id": "c1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "sales_delivery_lines",
+                                "dimensions": ["doc_no", "day", "material", "unit"],
+                                "metrics": ["quantity"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-09-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-09-15"},
+                                    {"field": "doc_no", "op": "eq", "value": "QM4-6017-000"},
+                                ],
+                                "order_by": [{"field": "day", "direction": "asc"}],
+                            }),
+                        },
+                    }]
+                }
+            if round_num == 2:
+                tool_payload = json.loads(messages[-1]["content"])
+                self.assertIn("material=QM4-6017-000", tool_payload.get("hint", ""))
+                return {
+                    "tool_calls": [{
+                        "id": "c2",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "sales_delivery_lines",
+                                "dimensions": ["doc_no", "day", "material", "unit"],
+                                "metrics": ["quantity"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-09-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-09-15"},
+                                    {"field": "material", "op": "eq", "value": "QM4-6017-000"},
+                                ],
+                                "order_by": [{"field": "day", "direction": "asc"}],
+                            }),
+                        },
+                    }]
+                }
+            res = json.loads(messages[-1]["content"])
+            return {"content": json.dumps({"answer": "Đã tìm thấy phiếu xuất bán của mã QM4-6017-000.", "source_ids": [res["sources"][0]["id"]]})}
+
+        result = await run_agent(q, user={"id": "u"}, model=recovery_model, backend=backend)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(len(probe_queries), 1)
+        self.assertIn("WITH _scoped AS (", probe_queries[0][0])
+        self.assertEqual(result["verified_results"][-1]["result"]["rows"][0]["doc_no"], "001-2609-000027")
+
+    async def test_inline_bare_tool_call_multipart_direct_render_and_cues(self):
+        from erp_ai.agent_runtime import _extract_inline_tool_calls
+        from erp_ai.semantic_retriever import rank_datasets
+
+        loaded = load_erp_config(ROOT)
+        tools = [{"type": "function", "function": {"name": "query_semantic_plan", "parameters": {}}}]
+        bare_msg = {
+            "role": "assistant",
+            "content": '{\n  "name": "query_semantic_plan",\n  "arguments": {"dataset": "material_master", "dimensions": ["material_name", "unit"], "metrics": [], "filters": [{"field": "material", "op": "eq", "value": "646804020"}]}\n}',
+        }
+        recovered = _extract_inline_tool_calls(bare_msg, tools)
+        self.assertIsNone(recovered["content"])
+        self.assertEqual(recovered["tool_calls"][0]["function"]["name"], "query_semantic_plan")
+
+        async def mock_db(*_):
+            return [{"ma_vt": "QC6-3108-000", "ma_kho": "KHOTP01", "ten_kho": "Kho TP01", "so_luong_ton": 100, "dvt": "PCS", "packs": 50}]
+
+        backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 11, "reports": [r["id"] for r in loaded["reports"]], "semantic_datasets": list(loaded["semantic_contracts"])}},
+            mock_db,
+        )
+        qr_specs = [s["function"]["name"] for s in backend.model_specs("Truy xuất thông tin tem có mã QR 20220403000007445110", user={"id": "u"})]
+        self.assertIn("query_label_serial_trace", qr_specs)
+
+        scored = rank_datasets(
+            "Phiếu xuất kho bán hàng số 001-2611-002083 ngày 2026-11-26 xuất những mã hàng nào",
+            datasets=backend.semantic_datasets_for({"id": "u"}, include_cues=True),
+            contracts=loaded["semantic_contracts"],
+        )
+        self.assertEqual(scored[0][1]["id"], "sales_delivery_lines")
+
+        rounds = 0
+
+        async def multi_model(messages, specs):
+            nonlocal rounds
+            rounds += 1
+            if rounds == 1:
+                return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_inventory_by_warehouse", "arguments": json.dumps({"material": "QC6-3108-000", "date_as_of": "2026-11-27"})}}]}
+            if rounds == 2:
+                return {"tool_calls": [{"id": "c2", "type": "function", "function": {"name": "query_packaging_spec", "arguments": json.dumps({"material": "QC6-3108-000"})}}]}
+            return {"content": json.dumps({"answer": "Đã kiểm tra đủ tồn kho và quy cách đóng thùng.", "source_ids": [s["id"] for s in json.loads(messages[-1]["content"])["sources"]]})}
+
+        res = await run_agent(
+            "Tồn kho hiện tại theo từng kho của mã QC6-3108-000 là bao nhiêu và quy cách đóng thùng thế nào?",
+            user={"id": "u"},
+            model=multi_model,
+            backend=backend,
+        )
+        self.assertEqual(res["status"], "answered")
+        self.assertEqual([v["tool"] for v in res["verified_results"]], ["query_inventory_by_warehouse", "query_packaging_spec"])
+
+        seen_msgs = []
+
+        async def check_hist_model(messages, specs):
+            seen_msgs.append(messages)
+            if messages[-1]["role"] != "tool":
+                return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps({"dataset": "material_master", "dimensions": ["material", "material_name", "unit"], "metrics": ["material_count"], "filters": [{"field": "material", "op": "eq", "value": "646804020"}]})}}]}
+            return {"content": json.dumps({"answer": "OK.", "source_ids": [json.loads(messages[-1]["content"])["sources"][0]["id"]]})}
+
+        bom_hist = [
+            {"role": "user", "content": "Cho xem cấu trúc BOM của sản phẩm DB2-F174B-10-00-80TG hiệu lực ngày 2026-11-25"},
+            {"role": "assistant", "content": "Sản phẩm DB2-F174B-10-00-80TG có cấu trúc BOM..."},
+        ]
+        await run_agent("mã 646804020 có tên vật tư và đơn vị tính là gì", user={"id": "u"}, model=check_hist_model, backend=backend, history=bom_hist)
+        self.assertFalse(any("DB2-F174B" in (m.get("content") or "") for m in seen_msgs[0]))
+
+        # Turn 3 elliptical follow-up inherits Turn 2 (646804020) without crossing back into Turn 1 BOM/date.
+        from erp_ai.context_hints import resolve_turn_context
+        chain_hist = [
+            *bom_hist,
+            {"role": "user", "content": "mã 646804020 có tên vật tư và đơn vị tính là gì"},
+            {"role": "assistant", "content": "Danh mục vật tư & sản phẩm gốc (dmvt) (Mã vật tư=646804020): tổng hợp được 1 dòng dữ liệu đã xác minh."},
+        ]
+        ctx_t3 = resolve_turn_context("thế còn mã 120800002?", chain_hist)
+        self.assertTrue(ctx_t3["inherits_prior_topic"])
+        self.assertEqual(ctx_t3["topic_history"], ["mã 646804020 có tên vật tư và đơn vị tính là gì"])
+        self.assertEqual(ctx_t3["detected_dates_iso"], [])
+        seen_msgs.clear()
+        await run_agent("thế còn mã 120800002?", user={"id": "u"}, model=check_hist_model, backend=backend, history=chain_hist)
+        self.assertFalse(any("DB2-F174B" in (m.get("content") or "") for m in seen_msgs[0]))
+        self.assertTrue(any("646804020" in (m.get("content") or "") for m in seen_msgs[0]))
+
+    async def test_or_filters_grain_ranking_multi_probe_and_same_entity_isolation(self):
+        from erp_ai.context_hints import select_active_history
+        from erp_ai.presentation import receipt_blocks
+        from erp_ai.semantic_normalizer import normalize_joined_plan, normalize_semantic_plan
+        from erp_ai.semantic_query import PlanError, compile_joined_query, compile_query
+        from erp_ai.semantic_retriever import rank_datasets
+
+        loaded = load_erp_config(ROOT)
+        contracts = loaded["semantic_contracts"]
+
+        # 1. OR filter + contract-level value_aliases ('1'/'true' -> 'Có') + presentation formatting.
+        norm_or = normalize_semantic_plan(
+            {
+                "dataset": "warehouse_master",
+                "dimensions": ["warehouse", "warehouse_name", "qc_flag", "ng_flag"],
+                "metrics": ["warehouse_count"],
+                "filters": [
+                    {"or": [
+                        {"field": "qc_flag", "op": "eq", "value": "1"},
+                        {"field": "ng_flag", "op": "eq", "value": "true"},
+                    ]}
+                ],
+            },
+            contracts,
+            max_rows=50,
+        )
+        compiled_or = compile_query(norm_or, contracts, {"warehouse_master"}, 11)
+        self.assertIn('("qc_flag" = %s OR "ng_flag" = %s)', compiled_or.sql)
+        self.assertEqual(compiled_or.parameters, (11, "Có", "Có", 51))
+
+        # Same-field OR keeps both branches; date inside OR is rejected.
+        norm_same = normalize_semantic_plan(
+            {
+                "dataset": "warehouse_master",
+                "dimensions": ["warehouse"],
+                "metrics": ["warehouse_count"],
+                "filters": [{"any": [
+                    {"field": "warehouse", "op": "eq", "value": "KHOTP01"},
+                    {"field": "warehouse", "op": "eq", "value": "KHOTP02"},
+                ]}],
+            },
+            contracts,
+            max_rows=50,
+        )
+        compiled_same = compile_query(norm_same, contracts, {"warehouse_master"}, 11)
+        self.assertIn('("warehouse" = %s OR "warehouse" = %s)', compiled_same.sql)
+        self.assertEqual(compiled_same.parameters, (11, "KHOTP01", "KHOTP02", 51))
+        with self.assertRaises(PlanError):
+            compile_query(
+                {
+                    "dataset": "sales_delivery_lines",
+                    "dimensions": ["doc_no"],
+                    "metrics": ["quantity"],
+                    "filters": [{"any": [
+                        {"field": "day", "op": "eq", "value": "2026-11-26"},
+                        {"field": "material", "op": "eq", "value": "X"},
+                    ]}],
+                    "order_by": [{"field": "doc_no", "direction": "asc"}],
+                },
+                contracts,
+                {"sales_delivery_lines"},
+                11,
+            )
+
+        # OR filter also works in query_semantic_join and renders cleanly in presentation.
+        norm_join_or = normalize_joined_plan(
+            {
+                "left": {
+                    "dataset": "warehouse_master",
+                    "dimensions": ["warehouse", "warehouse_name"],
+                    "metrics": ["warehouse_count"],
+                    "filters": [{"any": [
+                        {"field": "qc_flag", "op": "eq", "value": "1"},
+                        {"field": "ng_flag", "op": "eq", "value": "1"},
+                    ]}],
+                },
+                "right": {
+                    "dataset": "inventory_movements",
+                    "dimensions": ["warehouse", "unit"],
+                    "metrics": ["in_qty"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-11-01"},
+                        {"field": "day", "op": "lte", "value": "2026-11-30"},
+                    ],
+                },
+                "join_on": "warehouse",
+            },
+            contracts,
+            max_rows=50,
+        )
+        compiled_join_or = compile_joined_query(norm_join_or, contracts, {"warehouse_master", "inventory_movements"}, 11)
+        self.assertIn('("qc_flag" = %s OR "ng_flag" = %s)', compiled_join_or.sql)
+        blocks = receipt_blocks(
+            "Kho QC hoặc NG",
+            [{
+                "tool": "query_semantic_plan",
+                "arguments": norm_or,
+                "result": {
+                    "status": "complete",
+                    "contract_id": "warehouse_master",
+                    "applied_filters": norm_or["filters"],
+                    "rows": [{"warehouse": "KHOQC01", "warehouse_name": "Kho QC", "qc_flag": "Có", "ng_flag": "Không", "warehouse_count": 1}],
+                    "sources": [{"id": "records:or1"}],
+                },
+            }],
+            "answered",
+            config=loaded,
+        )
+        self.assertIn("hoặc", blocks[0]["text"])
+
+        # 2. Grain ranking keeps specialized child tables below primary line tables on paraphrases,
+        #    while still surfacing report tools via title/description tokens.
+        backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 11, "reports": [r["id"] for r in loaded["reports"]], "semantic_datasets": list(contracts)}},
+            lambda *_: [],
+        )
+        scoring = backend.semantic_datasets_for({"id": "u"}, include_cues=True)
+        paraphrase_ranked = [
+            ds["id"]
+            for _, ds in rank_datasets(
+                "Phiếu giao hàng bán số 001-2611-002083 ngày 2026-11-26 xuất những mã hàng nào",
+                datasets=scoring,
+                contracts=contracts,
+                vector_hits=(),
+            )[:4]
+        ]
+        self.assertIn("sales_delivery_lines", paraphrase_ranked)
+        self.assertLess(
+            paraphrase_ranked.index("sales_delivery_lines"),
+            [ds["id"] for _, ds in rank_datasets(
+                "Phiếu giao hàng bán số 001-2611-002083 ngày 2026-11-26 xuất những mã hàng nào",
+                datasets=scoring,
+                contracts=contracts,
+                vector_hits=(),
+            )].index("sales_delivery_tools"),
+        )
+        spec_carton = [s["function"]["name"] for s in backend.model_specs("Tra cứu serial thùng carton 12345", user={"id": "u"})]
+        self.assertIn("query_label_serial_trace", spec_carton)
+
+        # 3. Multi-filter cross-probe does not stop on the first filter when the second filter is the wrong column.
+        async def two_filter_db(sql, params, limits):
+            if "AS _probe" in sql:
+                if "warehouse" in params:
+                    return [{"val": "KHOTP01", "matched_field": None, "matched_val": None}]
+                if "doc_no" in params or "material" in params:
+                    return [{"val": None, "matched_field": "material", "matched_val": "QM4-6017-000"}]
+            return []
+
+        probe_backend = ReportBackend(ROOT, loaded, {"u": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["sales_delivery_lines"]}}, two_filter_db)
+        multi_hint = await probe_backend._probe_distinct_filter_values(
+            contracts["sales_delivery_lines"],
+            {
+                "dataset": "sales_delivery_lines",
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-09-01"},
+                    {"field": "day", "op": "lte", "value": "2026-09-15"},
+                    {"field": "warehouse", "op": "eq", "value": "KHOTP01"},
+                    {"field": "doc_no", "op": "eq", "value": "QM4-6017-000"},
+                ],
+            },
+            11,
+            Limits(),
+        )
+        self.assertIn("material=QM4-6017-000", multi_hint)
+
+        # 4. Same-entity new-intent turn must not leak prior turn's date/BOM into LLM active history.
+        same_ent_hist = [
+            {"role": "user", "content": "Cho xem cấu trúc BOM của sản phẩm DB2-F174B-10-00-80TG hiệu lực ngày 2026-11-25"},
+            {"role": "assistant", "content": "Sản phẩm DB2-F174B-10-00-80TG có cấu trúc BOM..."},
+        ]
+        self.assertEqual(
+            select_active_history("Giá chuẩn hiện tại của mã DB2-F174B-10-00-80TG là bao nhiêu?", same_ent_hist),
+            [],
+        )
 
 
 if __name__ == "__main__":

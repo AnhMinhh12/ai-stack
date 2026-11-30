@@ -165,7 +165,11 @@
   "field_catalog": {
     "customer": {
       "label": "Mã KH",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "khách hàng",
+        "mã khách hàng"
+      ]
     },
     "customer_name": {
       "label": "Tên khách hàng",
@@ -173,7 +177,11 @@
     },
     "supplier": {
       "label": "Mã NCC",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "nhà cung cấp",
+        "mã nhà cung cấp"
+      ]
     },
     "supplier_name": {
       "label": "Tên nhà cung cấp",
@@ -193,7 +201,10 @@
     },
     "requester": {
       "label": "Mã người đề nghị",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "người đề nghị"
+      ]
     },
     "requester_name": {
       "label": "Người đề nghị",
@@ -221,7 +232,11 @@
     },
     "material": {
       "label": "Mã vật tư",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "vật tư",
+        "mã hàng"
+      ]
     },
     "material_name": {
       "label": "Tên vật tư",
@@ -237,7 +252,10 @@
     },
     "warehouse": {
       "label": "Mã kho",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "kho"
+      ]
     },
     "warehouse_name": {
       "label": "Tên kho",
@@ -245,7 +263,10 @@
     },
     "machine": {
       "label": "Mã máy",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "máy"
+      ]
     },
     "line_group": {
       "label": "Nhóm máy",
@@ -265,7 +286,10 @@
     },
     "mold": {
       "label": "Mã khuôn",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "khuôn"
+      ]
     },
     "mold_name": {
       "label": "Tên khuôn",
@@ -349,6 +373,9 @@
     },
     "qc_result": {
       "label": "Kết quả IQC",
+      "request_aliases": [
+        "Kết quả QC"
+      ],
       "type": "text"
     },
     "doc_type": {
@@ -361,6 +388,9 @@
     },
     "unit": {
       "label": "ĐVT",
+      "request_aliases": [
+        "Đơn vị tính"
+      ],
       "type": "text"
     },
     "day": {
@@ -441,7 +471,11 @@
     },
     "stop_minutes": {
       "label": "Thời gian dừng (phút)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "thời gian dừng máy",
+        "dừng lâu nhất"
+      ]
     },
     "avg_stop_minutes": {
       "label": "TB dừng (phút)",
@@ -461,6 +495,9 @@
     },
     "inspection_count": {
       "label": "Số lượt kiểm tra",
+      "request_aliases": [
+        "Số phiếu kiểm tra IQC"
+      ],
       "type": "number"
     },
     "lot_qty": {
@@ -473,11 +510,18 @@
     },
     "planned_qty": {
       "label": "SL kế hoạch",
+      "request_aliases": [
+        "Số lượng kế hoạch"
+      ],
       "type": "number"
     },
     "complete_qty": {
       "label": "SL hoàn thành",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "sản lượng hoàn thành",
+        "số lượng hoàn thành"
+      ]
     },
     "packing_qty": {
       "label": "SL đóng gói",
@@ -525,19 +569,31 @@
     },
     "availability_pct": {
       "label": "Khả dụng A (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "khả dụng"
+      ]
     },
     "performance_pct": {
       "label": "Hiệu suất P (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "hiệu suất P"
+      ]
     },
     "quality_pct": {
       "label": "Chất lượng Q (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "chất lượng Q"
+      ]
     },
     "oee_pct": {
       "label": "OEE (%)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "OEE"
+      ]
     },
     "line_days": {
       "label": "Số ngày máy",
@@ -609,7 +665,11 @@
     },
     "doc_no": {
       "label": "Số chứng từ",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "số phiếu",
+        "phiếu số"
+      ]
     },
     "status_name": {
       "label": "Trạng thái",
@@ -649,7 +709,10 @@
     },
     "lot_no": {
       "label": "Số lô",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "mã lô"
+      ]
     },
     "location": {
       "label": "Vị trí kho",
@@ -673,6 +736,9 @@
     },
     "transfer_qty": {
       "label": "SL điều chuyển",
+      "request_aliases": [
+        "Số lượng điều chuyển"
+      ],
       "type": "number"
     },
     "pending_qty": {
@@ -837,7 +903,11 @@
     },
     "serial_tem": {
       "label": "Serial tem",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "serial",
+        "tem serial"
+      ]
     },
     "label_count": {
       "label": "Số tem/serial",
@@ -1217,12 +1287,16 @@
     "sales_delivery_lines": {
       "version": "2026-11-25-v1",
       "title": "Tổng hợp xuất kho bán hàng (HDA: ph81/ct81)",
+      "notes": "Phiếu xuất kho bán hàng HDA (ph81/ct81): số chứng từ, khách hàng, mã hàng/vật tư, kho, số lượng xuất bán và doanh thu.",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
         "doanh thu",
         "xuat ban",
         "xuat kho ban",
+        "xuat kho ban hang",
+        "phieu xuat kho ban hang",
+        "phieu xuat ban",
         "hda"
       ],
       "secondary_cues": [
@@ -7777,6 +7851,7 @@
     },
     "warehouse_stock_detail_ledger": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Sổ chi tiết nhập xuất kho theo vị trí, lô & mã NX (ct70bsp)",
       "notes": "Bảng phát sinh chi tiết kho theo vị trí (location), số lô (lot_no), mã nhập xuất (txn_code) và đối tác (ct70bsp).",
       "date_field": "day",
@@ -7942,10 +8017,18 @@
             "eq"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "vị trí kho",
+        "vị trí",
+        "số lô",
+        "mã nhập xuất",
+        "thẻ kho"
+      ]
     },
     "warehouse_pallet_packing": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Quản lý đóng Pallet & chi tiết thùng trên Pallet",
       "notes": "Liên kết pallet -> palletct theo id_pallet; day là ngày tạo pallet (date0), mfg_date là ngay_sx, expiry_date là ngay_hsd.",
       "date_field": "day",
@@ -8093,10 +8176,17 @@
             "eq"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "pallet",
+        "thùng trên pallet",
+        "serial pallet",
+        "serial tem thùng"
+      ]
     },
     "sales_delivery_lots": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Chỉ thị lô xuất & vị trí kho trên Lệnh giao hàng (TO2 / ct96lo)",
       "notes": "Chi tiết chỉ định số lô (lot_no), lô NCC và vị trí kho (location) gắn Lệnh giao hàng TO2 (ph96/ct96lo).",
       "date_field": "day",
@@ -8231,10 +8321,17 @@
             "eq"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "số lô",
+        "lô xuất",
+        "vị trí kho",
+        "chỉ thị lô"
+      ]
     },
     "sales_delivery_serials": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Chi tiết tem serial xuất kho bán hàng (HDA / ct81tem)",
       "notes": "Ghi nhận chi tiết serial tem gắn từng phiếu xuất kho bán hàng HDA (ph81/ct81tem) và số lệnh giao hàng TO2.",
       "date_field": "day",
@@ -8372,10 +8469,17 @@
             "eq"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "serial",
+        "serial tem",
+        "tem serial",
+        "tem"
+      ]
     },
     "sales_delivery_tools": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Công cụ dụng cụ, khay & pallet xuất kèm giao hàng (ct81ccdc)",
       "notes": "Ghi nhận số lượng CCDC/khay/pallet luân chuyển xuất kèm phiếu giao hàng bán HDA (ph81/ct81ccdc).",
       "date_field": "day",
@@ -8495,7 +8599,13 @@
             "eq"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "ccdc",
+        "công cụ dụng cụ",
+        "khay",
+        "pallet"
+      ]
     },
     "sales_quotation_costings": {
       "version": "2026-11-26-v1",
@@ -9557,6 +9667,7 @@
     },
     "production_order_materials_and_steps": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Định mức NVL & quy trình công đoạn theo Lệnh SX (ctlsxvt / ctlsxqt)",
       "notes": "Chi tiết vật tư cấp (ctlsxvt) và công đoạn sản xuất/nguồn lực (ctlsxqt) trên Lệnh sản xuất ERP (PD1).",
       "date_field": "day",
@@ -9738,7 +9849,14 @@
             "eq"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "công đoạn",
+        "nguyên công",
+        "nguyên vật liệu",
+        "nvl",
+        "định mức nvl"
+      ]
     },
     "mes_preproduction_prep": {
       "version": "2026-11-26-v1",
@@ -9909,6 +10027,7 @@
     },
     "mes_machine_logs_and_cavity": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Nhật ký đổi cavity, tắt đèn tháp & tạm dừng setup/khuôn MES",
       "notes": "Gộp thay đổi cavity (mes_oi_change_cativity), tắt đèn tháp (towerlightoff), tạm dừng setup (setup_may_pause), tạm dừng vận hành khuôn (van_hanh_khuon_pause) và trạng thái máy.",
       "date_field": "day",
@@ -10107,7 +10226,13 @@
             "contains"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "cavity",
+        "đèn tháp",
+        "tạm dừng",
+        "đổi cavity"
+      ]
     },
     "mes_material_ng_and_adjustments": {
       "version": "2026-11-26-v1",
@@ -10318,6 +10443,7 @@
     },
     "qc_inspection_criteria_lines": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Chi tiết chỉ tiêu đo kiểm chất lượng IQC / PQC (ctiqc / ctpqc)",
       "notes": "Chi tiết các tiêu chí đo lường và đánh giá trong phiếu kiểm tra IQC (ctiqc) và PQC (ctpqc).",
       "date_field": "day",
@@ -10472,10 +10598,17 @@
             "contains"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "chỉ tiêu",
+        "đo kiểm",
+        "giá trị đo",
+        "đánh giá chỉ tiêu"
+      ]
     },
     "label_eero_print_logs": {
       "version": "2026-11-26-v1",
+      "retrieval_role": "specialized",
       "title": "Nhật ký in tem serial EERO theo ngày SX (intemeerolog)",
       "notes": "Bảng nhật ký in tem EERO (>94 triệu dòng, chỉ mục theo ngay_sx). Bắt buộc lọc trường ngày SX (mfg_date) trong tối đa 14 ngày để đảm bảo tốc độ.",
       "date_field": "mfg_date",
@@ -10583,7 +10716,12 @@
             "contains"
           ]
         }
-      }
+      },
+      "grain_cues": [
+        "eero",
+        "in tem",
+        "mã bản vẽ"
+      ]
     },
     "material_master": {
       "version": "2026-11-27-v1",
@@ -10793,6 +10931,26 @@
         "branch"
       ],
       "notes": "Danh mục kho ERP (dmkho). Tra tên kho tiếng Việt/Anh (warehouse_name, warehouse_name_en), đơn vị cơ sở (branch), cờ kho NG (ng_flag), kho chờ QC (qc_flag), quản lý vị trí (location_managed); không cần lọc ngày.",
+      "named_filters": {
+        "subject": "kho",
+        "predicates": {
+          "kho QC": {
+            "field": "qc_flag",
+            "op": "eq",
+            "value": "Có"
+          },
+          "kho chờ QC": {
+            "field": "qc_flag",
+            "op": "eq",
+            "value": "Có"
+          },
+          "kho NG": {
+            "field": "ng_flag",
+            "op": "eq",
+            "value": "Có"
+          }
+        }
+      },
       "base_from": "public.dmkho k",
       "base_select": {
         "warehouse": "k.ma_kho",

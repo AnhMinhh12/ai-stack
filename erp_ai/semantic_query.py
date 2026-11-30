@@ -28,6 +28,10 @@ class PlanError(ValueError):
     pass
 
 
+MIN_OR_BRANCHES = 2
+MAX_OR_BRANCHES = 8
+
+
 def identifier(value):
     if not isinstance(value, str) or not IDENT.fullmatch(value):
         raise PlanError('invalid_identifier')
@@ -41,6 +45,108 @@ class CompiledQuery:
     contract_id: str
     contract_version: str
     output_columns: tuple[str, ...] = ()
+
+
+def _compile_leaf_filter(item, filter_defs, operators, *, allow_date=True):
+    """Validate and compile one leaf filter predicate into parameterized SQL."""
+    if not isinstance(item, dict) or set(item) != {'field', 'op', 'value'}:
+        raise PlanError('invalid_filter')
+    field, op, value = item['field'], item['op'], item['value']
+    if not isinstance(field, str) or field not in filter_defs or not isinstance(op, str) or op not in operators:
+        raise PlanError('filter_forbidden')
+    definition = filter_defs[field]
+    allowed_ops = definition.get('ops', []) if isinstance(definition, dict) else []
+    op_allowed = op in allowed_ops or (op == 'in' and definition.get('type') == 'text' and 'eq' in allowed_ops)
+    if not isinstance(definition, dict) or not op_allowed:
+        raise PlanError('filter_forbidden')
+    kind = definition.get('type')
+    col_ident = identifier(definition.get('column'))
+    if kind == 'text':
+        if op == 'in':
+            if not isinstance(value, (list, tuple)) or not 1 <= len(value) <= 50:
+                raise PlanError('invalid_filter_value')
+            cleaned_vals = []
+            for elem in value:
+                if not isinstance(elem, str) or not elem.strip() or len(elem) > 128:
+                    raise PlanError('invalid_filter_value')
+                cleaned_vals.append(elem.strip())
+            return f"{col_ident} = ANY(%s)", [cleaned_vals], field, op, kind, None
+        if not isinstance(value, str) or not value.strip() or len(value) > 128:
+            raise PlanError('invalid_filter_value')
+        if op == 'contains':
+            norm_val = _norm_text(value)
+            if not norm_val:
+                raise PlanError('invalid_filter_value')
+            return (
+                f"strpos(lower(translate(coalesce({col_ident}::text, ''), '{_VN_SRC}', '{_VN_DST}')), %s) > 0",
+                [norm_val],
+                field,
+                op,
+                kind,
+                None,
+            )
+        return f"{col_ident} {operators[op]} %s", [value], field, op, kind, None
+    if kind == 'date':
+        if not allow_date:
+            raise PlanError('invalid_filter')
+        try:
+            if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
+                raise ValueError()
+        except ValueError:
+            raise PlanError('invalid_filter_value') from None
+        return f"{col_ident} {operators[op]} %s", [value], field, op, kind, value
+    raise PlanError('invalid_filter_type')
+
+
+def compile_filter_clauses(filters, filter_defs):
+    """Compile validated AND filters and depth-1 'any' OR groups into parameterized SQL clauses."""
+    operators = {'eq': '=', 'gte': '>=', 'lte': '<=', 'contains': 'contains', 'in': 'in'}
+    where, params = [], []
+    seen_filters = set()
+    date_bounds = {}
+    leaf_count = 0
+    for item in filters or ():
+        if isinstance(item, dict) and set(item) == {'any'}:
+            branches = item.get('any')
+            if not isinstance(branches, list) or not MIN_OR_BRANCHES <= len(branches) <= MAX_OR_BRANCHES:
+                raise PlanError('invalid_filter')
+            or_sqls, or_seen = [], set()
+            for branch in branches:
+                leaf_count += 1
+                if leaf_count > 30:
+                    raise PlanError('invalid_plan')
+                sql_expr, b_params, field, op, _, _ = _compile_leaf_filter(
+                    branch, filter_defs, operators, allow_date=False
+                )
+                dedup_key = (field, op, repr(branch['value']))
+                if dedup_key in or_seen:
+                    raise PlanError('duplicate_filter')
+                or_seen.add(dedup_key)
+                or_sqls.append(sql_expr)
+                params.extend(b_params)
+            where.append('(' + ' OR '.join(or_sqls) + ')')
+            continue
+        leaf_count += 1
+        if leaf_count > 30:
+            raise PlanError('invalid_plan')
+        sql_expr, f_params, field, op, kind, date_val = _compile_leaf_filter(
+            item, filter_defs, operators, allow_date=True
+        )
+        key = (field, op)
+        if key in seen_filters:
+            raise PlanError('duplicate_filter')
+        seen_filters.add(key)
+        if kind == 'date' and date_val is not None:
+            date_bounds.setdefault(field, {})[op] = date_val
+        where.append(sql_expr)
+        params.extend(f_params)
+    for bounds in date_bounds.values():
+        if 'gte' in bounds and 'lte' in bounds and bounds['gte'] > bounds['lte']:
+            raise PlanError('invalid_date_range')
+        if 'eq' in bounds and ((bounds.get('gte') and bounds['eq'] < bounds['gte']) or
+                               (bounds.get('lte') and bounds['eq'] > bounds['lte'])):
+            raise PlanError('invalid_date_range')
+    return where, params, date_bounds
 
 
 def _compile_subplan(
@@ -117,68 +223,12 @@ def _compile_subplan(
                       else f"{aggregate.upper()}({identifier(metric.get('column'))})")
         select.append(f"{expression} AS {identifier(name)}")
     where, params = ([] if (scoped_source or curated_subquery) else [f'{scope} = %s']), [erp_user_id] * user_param_count
-    operators = {'eq': '=', 'gte': '>=', 'lte': '<=', 'contains': 'contains', 'in': 'in'}
-    seen_filters = set()
-    date_bounds = {}
-    for item in filters:
-        if not isinstance(item, dict) or set(item) != {'field', 'op', 'value'}:
-            raise PlanError('invalid_filter')
-        field, op, value = item['field'], item['op'], item['value']
-        if not isinstance(field, str) or field not in filter_defs or not isinstance(op, str) or op not in operators:
-            raise PlanError('filter_forbidden')
-        definition = filter_defs[field]
-        allowed_ops = definition.get('ops', []) if isinstance(definition, dict) else []
-        op_allowed = op in allowed_ops or (op == 'in' and definition.get('type') == 'text' and 'eq' in allowed_ops)
-        if not isinstance(definition, dict) or not op_allowed:
-            raise PlanError('filter_forbidden')
-        key = (field, op)
-        if key in seen_filters:
-            raise PlanError('duplicate_filter')
-        seen_filters.add(key)
-        kind = definition.get('type')
-        col_ident = identifier(definition.get('column'))
-        if kind == 'text':
-            if op == 'in':
-                if not isinstance(value, (list, tuple)) or not 1 <= len(value) <= 50:
-                    raise PlanError('invalid_filter_value')
-                cleaned_vals = []
-                for elem in value:
-                    if not isinstance(elem, str) or not elem.strip() or len(elem) > 128:
-                        raise PlanError('invalid_filter_value')
-                    cleaned_vals.append(elem.strip())
-                where.append(f"{col_ident} = ANY(%s)")
-                params.append(cleaned_vals)
-            elif not isinstance(value, str) or not value.strip() or len(value) > 128:
-                raise PlanError('invalid_filter_value')
-            elif op == 'contains':
-                norm_val = _norm_text(value)
-                if not norm_val:
-                    raise PlanError('invalid_filter_value')
-                where.append(f"strpos(lower(translate(coalesce({col_ident}::text, ''), '{_VN_SRC}', '{_VN_DST}')), %s) > 0")
-                params.append(norm_val)
-            else:
-                where.append(f"{col_ident} {operators[op]} %s")
-                params.append(value)
-        elif kind == 'date':
-            try:
-                if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
-                    raise ValueError()
-            except ValueError:
-                raise PlanError('invalid_filter_value') from None
-            date_bounds.setdefault(field, {})[op] = value
-            where.append(f"{col_ident} {operators[op]} %s")
-            params.append(value)
-        else:
-            raise PlanError('invalid_filter_type')
-    for bounds in date_bounds.values():
-        if 'gte' in bounds and 'lte' in bounds and bounds['gte'] > bounds['lte']:
-            raise PlanError('invalid_date_range')
-        if 'eq' in bounds and ((bounds.get('gte') and bounds['eq'] < bounds['gte']) or
-                               (bounds.get('lte') and bounds['eq'] > bounds['lte'])):
-            raise PlanError('invalid_date_range')
+    filter_where, filter_params, _ = compile_filter_clauses(filters, filter_defs)
+    where.extend(filter_where)
+    params.extend(filter_params)
     if scoped_source:
-        starts = [x['value'] for x in filters if x['field'] == 'day' and x['op'] == 'gte']
-        ends = [x['value'] for x in filters if x['field'] == 'day' and x['op'] == 'lte']
+        starts = [x['value'] for x in filters if isinstance(x, dict) and x.get('field') == 'day' and x.get('op') == 'gte']
+        ends = [x['value'] for x in filters if isinstance(x, dict) and x.get('field') == 'day' and x.get('op') == 'lte']
         if len(starts) != 1 or len(ends) != 1 or not 0 <= (date.fromisoformat(ends[0]) - date.fromisoformat(starts[0])).days <= 366:
             raise PlanError('bounded_date_range_required')
     elif curated_subquery and contract.get('require_bounded_date', True):
@@ -186,9 +236,9 @@ def _compile_subplan(
         max_span = int(contract.get('max_date_span_days', 366))
         has_bounded = False
         for date_field in date_fields:
-            eqs = [x['value'] for x in filters if x['field'] == date_field and x['op'] == 'eq']
-            starts = [x['value'] for x in filters if x['field'] == date_field and x['op'] == 'gte']
-            ends = [x['value'] for x in filters if x['field'] == date_field and x['op'] == 'lte']
+            eqs = [x['value'] for x in filters if isinstance(x, dict) and x.get('field') == date_field and x.get('op') == 'eq']
+            starts = [x['value'] for x in filters if isinstance(x, dict) and x.get('field') == date_field and x.get('op') == 'gte']
+            ends = [x['value'] for x in filters if isinstance(x, dict) and x.get('field') == date_field and x.get('op') == 'lte']
             valid_range = len(starts) == 1 and len(ends) == 1 and 0 <= (date.fromisoformat(ends[0]) - date.fromisoformat(starts[0])).days <= max_span
             if len(eqs) == 1 or valid_range:
                 has_bounded = True

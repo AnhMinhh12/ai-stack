@@ -1,7 +1,7 @@
 # THÔNG SỐ CẤU HÌNH MÁY CHỦ AI STACK (NVIDIA GB10)
 
 > **Vị trí file:** [`docs/THONG_SO_CAU_HINH_SERVER.md`](file:///home/admin/ai-stack/docs/THONG_SO_CAU_HINH_SERVER.md)  
-> **Cập nhật:** 11/2026 | **Máy chủ:** AI Edge Server chuyên dụng nội bộ HTMP
+> **Cập nhật:** 30/11/2026 | **Máy chủ:** AI Edge Server chuyên dụng nội bộ HTMP
 
 ---
 
@@ -35,13 +35,13 @@
 * **Mô hình AI:** `Qwen/Qwen2.5-14B-Instruct` (Lượng tử hóa **FP8**, nạp hết ~17 GiB RAM).
 * **Độ dài ngữ cảnh (Context Window):** **32,768 tokens** (~25.000 từ).
 * **Engine suy luận:** **vLLM 0.28** (`--gpu-memory-utilization 0.25`, KV-Cache ~11.2 GiB, FlashInfer, Prefix Caching).
-* **Cổng nghiệp vụ ERP:** **`query_htmp_erp`** truy vấn trực tiếp CSDL PostgreSQL Fast ERP 3S & MES (`10.0.6.2:5410`).
-* **Hạ tầng Docker (8 Containers):**
-  1. `nginx-gateway`: Reverse proxy, SSL, mở duy nhất cổng 80/443 ra mạng LAN.
-  2. `open-webui`: Giao diện người dùng HTMP Speed (Nhanh / Kỹ).
+* **Cổng nghiệp vụ ERP:** Profile **`htmp-erp-agent-staging`** qua Pipe [`functions/htmp_erp_agent_pipe.py`](../functions/htmp_erp_agent_pipe.py) và `erp_ai/` (66 hợp đồng semantic + 20 báo cáo) kết nối PostgreSQL ERP/MES ở chế độ chỉ đọc (`read-only`).
+* **Hạ tầng Docker:**
+  1. `nginx-gateway`: Reverse proxy, SSL, mở cổng 80/443 ra mạng LAN.
+  2. `open-webui`: Giao diện Open WebUI tùy biến LibreOffice (`htmp-erp-agent-staging` và luồng GPT).
   3. `vllm-engine`: LLM Inference Server nội bộ (port 8000).
-  4. `qdrant-vector-db`: Tìm kiếm ngữ nghĩa tài liệu kỹ thuật nội bộ (port 6333).
-  5. `redis-broker-cache`: Hàng đợi WebSocket & Celery cache (port 6379).
+  4. `qdrant-vector-db`: Vector DB cho tài liệu và chỉ mục semantic `htmp_erp_semantic_catalog` (`BAAI/bge-m3`, port 6333).
+  5. `redis-broker-cache`: Hàng đợi WebSocket & session/state Open WebUI (port 6379; không dùng Celery worker hay semantic response cache).
   6. `tika`: Trích xuất nội dung văn bản PDF, Word, Excel (port 9998).
   7. `langfuse-server` & `langfuse-db`: Giám sát và đo lường độ trễ câu trả lời AI.
 

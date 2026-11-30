@@ -1,6 +1,6 @@
 # RUNBOOK TRIỂN KHAI VÀ VẬN HÀNH LOCAL AI STACK
 
-> Cập nhật: **2026-09-09**
+> Cập nhật: **2026-11-30**
 >
 > Trạng thái: **P0 còn mở; chưa được phép qua production gate toàn công ty**
 >
@@ -380,9 +380,9 @@ Chỉ triển khai toàn công ty khi cùng một release candidate đáp ứng:
 - [ ] Data, Security, Legal, Operations và AI Quality phê duyệt.
 
 Review lại sau 24 giờ và 7 ngày mỗi rollout wave. Không mở wave tiếp theo nếu có
-P0 mới, SLO fail hoặc headroom thấp hơn ngưỡng đã duyệt. Dùng
-`scripts/rollout_wave_gate.py --wave-id <id>` trước khi mở traffic; gate không thay đổi
-traffic và phải pass cùng approval ngoài hệ thống.
+P0 mới, SLO fail hoặc headroom thấp hơn ngưỡng đã duyệt. Khi thay đổi mã nguồn
+hoặc cấu hình ERP/MES, tuân thủ [`docs/ERP_CHANGE_CHECKLIST.md`](./docs/ERP_CHANGE_CHECKLIST.md)
+(đồng bộ Qdrant `htmp_erp_semantic_catalog`, chạy `openwebui_bootstrap_runtime.py --check` nếu đổi pipe/profile và `docker compose restart open-webui`).
 
 ## 14. Tài liệu chính thức cần kiểm tra theo release
 
@@ -408,6 +408,7 @@ version/digest trong release manifest, vì nội dung trang và default có th�
 
 | Ngày | Thay đổi |
 | --- | --- |
+| 2026-11-30 | Bỏ tham chiếu `rollout_wave_gate.py` đã gỡ, gắn liên kết checklist triển khai ERP/MES (`docs/ERP_CHANGE_CHECKLIST.md`) |
 | 2026-09-09 | Gộp bối cảnh, tài liệu mở rộng, canonical runbook và kế hoạch chi tiết thành `README.md` + `RUNBOOK.md`; cập nhật runtime 8 service và Tika |
 | 2026-09-09 | Phân loại benchmark 2026-09-04 là historical evidence, không phải SLO proof; tách UI design reference khỏi tài liệu vận hành |
 | 2026-09-04 | Audit hạ trạng thái benchmark, RAG isolation và backup/restore về blocked |

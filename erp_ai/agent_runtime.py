@@ -10,35 +10,52 @@ from .semantic_model import load_erp_config
 
 
 def _extract_inline_tool_calls(message, tools):
-    """Recover Qwen <tool_call> blocks if vLLM left them in message content."""
+    """Recover Qwen <tool_call> or bare JSON tool blocks if vLLM left them in message content."""
     if not tools or message.get("tool_calls"):
         return message
     content = message.get("content")
-    if not isinstance(content, str) or "<tool_call>" not in content:
+    if not isinstance(content, str) or not content.strip():
         return message
     allowed = {t["function"]["name"] for t in tools if isinstance(t, dict) and isinstance(t.get("function"), dict)}
     decoder = json.JSONDecoder()
     recovered = []
-    for m in re.finditer(r"<tool_call>\s*", content):
-        start = m.end()
-        try:
-            obj, _ = decoder.raw_decode(content, start)
-        except ValueError:
-            end_tag = content.find("</tool_call>", start)
-            snippet = (content[start:end_tag] if end_tag != -1 else content[start:]).strip()
-            try:
-                obj, _ = decoder.raw_decode(snippet + "}", 0)
-            except ValueError:
-                continue
+
+    def _append_obj(obj):
         if not isinstance(obj, dict):
-            continue
+            return
         name = obj.get("name")
         arguments = obj.get("arguments")
         if not isinstance(name, str) or name not in allowed or arguments is None:
-            continue
+            return
         arg_str = json.dumps(arguments, ensure_ascii=False) if isinstance(arguments, dict) else str(arguments)
         recovered.append({"id": f"call_inline_{len(recovered)}", "type": "function",
                           "function": {"name": name, "arguments": arg_str}})
+
+    if "<tool_call>" in content:
+        for m in re.finditer(r"<tool_call>\s*", content):
+            start = m.end()
+            try:
+                obj, _ = decoder.raw_decode(content, start)
+            except ValueError:
+                end_tag = content.find("</tool_call>", start)
+                snippet = (content[start:end_tag] if end_tag != -1 else content[start:]).strip()
+                try:
+                    obj, _ = decoder.raw_decode(snippet + "}", 0)
+                except ValueError:
+                    continue
+            _append_obj(obj)
+    else:
+        stripped = content.strip()
+        if stripped.startswith("```"):
+            stripped = re.sub(r"^```[a-zA-Z0-9_-]*\s*|\s*```$", "", stripped).strip()
+        if stripped.startswith("{"):
+            try:
+                obj, end = decoder.raw_decode(stripped, 0)
+                if not stripped[end:].strip():
+                    _append_obj(obj)
+            except ValueError:
+                pass
+
     if recovered:
         message = dict(message, content=None, tool_calls=recovered)
     return message

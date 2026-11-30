@@ -6,10 +6,12 @@ import json
 import re
 from typing import Any
 
-from .semantic_query import PlanError
+from .semantic_query import MAX_OR_BRANCHES, MIN_OR_BRANCHES, PlanError
+from .semantic_request import explicit_named_filter_group
 from .semantic_retriever import normalize_text
 
 PLAN_FIELDS = ("dataset", "dimensions", "metrics", "filters", "order_by", "limit")
+_OR_KEYS = {"any", "or", "any_of"}
 _TOP_N = re.compile(r"\btop\s+(\d{1,3})\b", re.I)
 
 # Universal "unfiltered / all" sentinel literals that models sometimes hallucinate into text filters.
@@ -93,9 +95,15 @@ def parse_plan_arguments(args: dict[str, Any]) -> dict[str, Any]:
     raise PlanError("invalid_json")
 
 
-def _resolve_value_alias(value: Any, fdef: dict[str, Any]) -> Any:
-    aliases = fdef.get("value_aliases")
-    if not isinstance(aliases, dict) or not isinstance(value, (str, bool)):
+def _resolve_value_alias(
+    value: Any,
+    fdef: dict[str, Any],
+    contract_aliases: dict[str, Any] | None = None,
+) -> Any:
+    aliases = fdef.get("value_aliases") if isinstance(fdef, dict) else None
+    if not isinstance(aliases, dict) and isinstance(contract_aliases, dict):
+        aliases = contract_aliases
+    if not isinstance(aliases, dict) or not isinstance(value, (str, bool, int)):
         return value
     val_low = str(value).strip().lower()
     if val_low in aliases:
@@ -106,7 +114,93 @@ def _resolve_value_alias(value: Any, fdef: dict[str, Any]) -> Any:
     return value
 
 
-def _coerce_filters(filters: Any, filter_defs: dict[str, Any]) -> Any:
+def _coerce_leaf_filter(
+    item: Any,
+    filter_defs: dict[str, Any],
+    op_aliases: dict[str, str],
+    contract_value_aliases: dict[str, Any] | None = None,
+    *,
+    in_or_group: bool = False,
+) -> Any:
+    """Normalize a single leaf filter object; return None when wildcard/empty."""
+    if not isinstance(item, dict):
+        return item
+    norm = dict(item)
+    if "field" not in norm and "field_name" in norm:
+        norm["field"] = norm.pop("field_name")
+    if "op" not in norm and "operator" in norm:
+        norm["op"] = norm.pop("operator")
+    field = norm.get("field")
+    fdef = filter_defs.get(field) if isinstance(field, str) and isinstance(filter_defs.get(field), dict) else None
+    c_aliases = contract_value_aliases.get(field) if isinstance(field, str) and isinstance(contract_value_aliases, dict) else None
+    val = norm.get("value")
+    if in_or_group and set(norm) != {"field", "op", "value"}:
+        raise PlanError("invalid_filter")
+    if _is_wildcard_filter(val, fdef):
+        if in_or_group:
+            raise PlanError("invalid_filter_value")
+        return None
+    if isinstance(norm.get("op"), str):
+        raw_op = norm["op"].strip().lower()
+        norm["op"] = op_aliases.get(raw_op, raw_op)
+    op = norm.get("op")
+    if op == "in":
+        raw_vals = (
+            [p.strip() for p in val.split(",")] if isinstance(val, str)
+            else (list(val) if isinstance(val, (list, tuple)) else [])
+        )
+        if in_or_group:
+            if not raw_vals or any(
+                not isinstance(elem, (str, int)) or _is_wildcard_filter(elem, fdef)
+                for elem in raw_vals
+            ):
+                raise PlanError("invalid_filter_value")
+            norm["value"] = [
+                _resolve_value_alias(str(elem).strip(), fdef or {}, c_aliases) for elem in raw_vals
+            ]
+            return norm
+        cleaned_in = []
+        for elem in raw_vals:
+            if _is_wildcard_filter(elem, fdef):
+                continue
+            resolved = _resolve_value_alias(str(elem).strip(), fdef or {}, c_aliases)
+            if isinstance(resolved, str) and resolved and resolved not in cleaned_in:
+                cleaned_in.append(resolved)
+        if not cleaned_in:
+            return None
+        if len(cleaned_in) == 1:
+            norm["op"] = "eq"
+            norm["value"] = cleaned_in[0]
+        else:
+            norm["value"] = cleaned_in[:50]
+    elif fdef is not None:
+        allowed_ops = fdef.get("ops", [])
+        if not in_or_group and op == "eq" and "contains" in allowed_ops and ("eq" not in allowed_ops or str(field).endswith("_name")):
+            norm["op"] = "contains"
+        norm["value"] = _resolve_value_alias(norm.get("value"), fdef, c_aliases)
+    return norm
+
+
+def _iter_leaf_filters(filters: Any):
+    """Yield leaf filter dicts from both top-level AND filters and depth-1 'any' OR groups."""
+    if not isinstance(filters, list):
+        return
+    for item in filters:
+        if not isinstance(item, dict):
+            continue
+        if isinstance(item.get("any"), list):
+            for branch in item["any"]:
+                if isinstance(branch, dict):
+                    yield branch
+        else:
+            yield item
+
+
+def _coerce_filters(
+    filters: Any,
+    filter_defs: dict[str, Any],
+    contract_value_aliases: dict[str, Any] | None = None,
+) -> Any:
     if filters is None:
         return []
     op_aliases = {
@@ -116,94 +210,46 @@ def _coerce_filters(filters: Any, filter_defs: dict[str, Any]) -> Any:
         "like": "contains", "ilike": "contains", "substr": "contains",
     }
     if isinstance(filters, dict):
+        if _OR_KEYS.intersection(filters):
+            raise PlanError("invalid_filter")
         converted = []
         for field, val in filters.items():
             fdef = filter_defs.get(field) if isinstance(filter_defs.get(field), dict) else {}
+            c_aliases = contract_value_aliases.get(field) if isinstance(contract_value_aliases, dict) else None
             if isinstance(val, dict):
                 for raw_op, op_val in val.items():
                     if _is_wildcard_filter(op_val, fdef):
                         continue
                     op = op_aliases.get(str(raw_op).strip().lower(), str(raw_op).strip().lower())
-                    converted.append({"field": field, "op": op, "value": _resolve_value_alias(op_val, fdef)})
+                    converted.append({"field": field, "op": op, "value": _resolve_value_alias(op_val, fdef, c_aliases)})
             else:
                 if _is_wildcard_filter(val, fdef):
                     continue
                 allowed_ops = fdef.get("ops", [])
                 use_contains = "contains" in allowed_ops and ("eq" not in allowed_ops or str(field).endswith("_name"))
                 op = "contains" if use_contains else "eq"
-                converted.append({"field": field, "op": op, "value": _resolve_value_alias(val, fdef)})
+                converted.append({"field": field, "op": op, "value": _resolve_value_alias(val, fdef, c_aliases)})
         return converted
     if isinstance(filters, list):
         out = []
         for item in filters:
-            if not isinstance(item, dict):
-                out.append(item)
+            if isinstance(item, dict) and (group_keys := _OR_KEYS.intersection(item)):
+                if len(item) != 1:
+                    raise PlanError("invalid_filter")
+                branches = item[next(iter(group_keys))]
+                if not isinstance(branches, list) or not MIN_OR_BRANCHES <= len(branches) <= MAX_OR_BRANCHES:
+                    raise PlanError("invalid_filter")
+                out.append({"any": [
+                    _coerce_leaf_filter(
+                        branch, filter_defs, op_aliases, contract_value_aliases, in_or_group=True
+                    )
+                    for branch in branches
+                ]})
                 continue
-            norm = dict(item)
-            if "field" not in norm and "field_name" in norm:
-                norm["field"] = norm.pop("field_name")
-            if "op" not in norm and "operator" in norm:
-                norm["op"] = norm.pop("operator")
-            field = norm.get("field")
-            fdef = filter_defs.get(field) if isinstance(field, str) and isinstance(filter_defs.get(field), dict) else None
-            val = norm.get("value")
-            if _is_wildcard_filter(val, fdef):
-                continue
-            if isinstance(norm.get("op"), str):
-                raw_op = norm["op"].strip().lower()
-                norm["op"] = op_aliases.get(raw_op, raw_op)
-            op = norm.get("op")
-            if op == "in":
-                raw_vals = (
-                    [p.strip() for p in val.split(",")] if isinstance(val, str)
-                    else (list(val) if isinstance(val, (list, tuple)) else [])
-                )
-                cleaned_in = []
-                for elem in raw_vals:
-                    if _is_wildcard_filter(elem, fdef):
-                        continue
-                    resolved = _resolve_value_alias(str(elem).strip(), fdef or {})
-                    if isinstance(resolved, str) and resolved and resolved not in cleaned_in:
-                        cleaned_in.append(resolved)
-                if not cleaned_in:
-                    continue
-                if len(cleaned_in) == 1:
-                    norm["op"] = "eq"
-                    norm["value"] = cleaned_in[0]
-                else:
-                    norm["value"] = cleaned_in[:50]
-            elif fdef is not None:
-                allowed_ops = fdef.get("ops", [])
-                if op == "eq" and "contains" in allowed_ops and ("eq" not in allowed_ops or str(field).endswith("_name")):
-                    norm["op"] = "contains"
-                norm["value"] = _resolve_value_alias(norm.get("value"), fdef)
-            out.append(norm)
-        # Merge multiple eq filters on the same text field into a single 'in' filter.
-        merged = []
-        eq_buckets: dict[str, list[int]] = {}
-        for item in out:
-            if isinstance(item, dict) and item.get("op") == "eq" and isinstance(item.get("field"), str):
-                fld = item["field"]
-                fdef = filter_defs.get(fld) if isinstance(filter_defs.get(fld), dict) else {}
-                if fdef.get("type", "text") == "text" and isinstance(item.get("value"), str):
-                    eq_buckets.setdefault(fld, []).append(len(merged))
-            merged.append(item)
-        if any(len(idxs) > 1 for idxs in eq_buckets.values()):
-            drop_indices = set()
-            for fld, idxs in eq_buckets.items():
-                if len(idxs) <= 1:
-                    continue
-                vals = []
-                for idx in idxs:
-                    v = merged[idx].get("value")
-                    if isinstance(v, str) and v not in vals:
-                        vals.append(v)
-                if len(vals) > 1:
-                    merged[idxs[0]] = {"field": fld, "op": "in", "value": vals[:50]}
-                for idx in idxs[1:]:
-                    drop_indices.add(idx)
-            merged = [m for i, m in enumerate(merged) if i not in drop_indices]
-        return merged
+            norm = _coerce_leaf_filter(item, filter_defs, op_aliases, contract_value_aliases)
+            if norm is not None:
+                out.append(norm)
+        return out
     return filters
 
 
@@ -248,6 +294,7 @@ def normalize_semantic_plan(
     dim_defs = contract.get("dimensions", {}) if approved else {}
     metric_defs = contract.get("metrics", {}) if approved else {}
     filter_defs = contract.get("filters", {}) if approved else {}
+    contract_value_aliases = contract.get("value_aliases", {}) if approved and isinstance(contract.get("value_aliases"), dict) else None
 
     if "dimensions" in out:
         out["dimensions"] = _coerce_list_field(out["dimensions"])
@@ -258,7 +305,18 @@ def normalize_semantic_plan(
     else:
         out["metrics"] = []
 
-    out["filters"] = _coerce_filters(out.get("filters"), filter_defs)
+    out["filters"] = _coerce_filters(out.get("filters"), filter_defs, contract_value_aliases)
+    named_filters = explicit_named_filter_group(question, contract) if question and approved else None
+    if named_filters and isinstance(out["filters"], list):
+        named_fields = {leaf["field"] for leaf in _iter_leaf_filters(named_filters)}
+        if any(leaf.get("field") not in named_fields for leaf in _iter_leaf_filters(out["filters"])):
+            raise PlanError("requested_predicates_not_preserved")
+        out["filters"] = named_filters
+        if contract.get("default_dimensions"):
+            out["dimensions"] = list(contract["default_dimensions"])
+        out["metrics"] = []
+        out["order_by"] = []
+        out["limit"] = max_rows
     out["order_by"] = _coerce_order_by(out.get("order_by"))
 
     raw_limit = out.get("limit")
@@ -344,8 +402,8 @@ def normalize_semantic_plan(
         # Keep at most 10 dimensions (preserving unit, default, filtered, and ordered dims).
         if len(out["dimensions"]) > 10:
             filter_dims = [
-                f.get("field") for f in out["filters"]
-                if isinstance(f, dict) and isinstance(f.get("field"), str) and f.get("field") in dim_defs
+                f.get("field") for f in _iter_leaf_filters(out["filters"])
+                if isinstance(f.get("field"), str) and f.get("field") in dim_defs
             ]
             order_dims = [
                 o.get("field") for o in (out["order_by"] if isinstance(out["order_by"], list) else ())

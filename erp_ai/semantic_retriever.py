@@ -176,6 +176,7 @@ def _build_document_parts(
     notes = str(ds.get("notes") or c.get("notes") or "")
     cues = [str(x) for x in (ds.get("cues") or c.get("cues") or ()) if isinstance(x, str) and x]
     sec_cues = [str(x) for x in (ds.get("secondary_cues") or c.get("secondary_cues") or ()) if isinstance(x, str) and x]
+    grain_cues = [str(x) for x in (ds.get("grain_cues") or c.get("grain_cues") or ()) if isinstance(x, str) and x]
     cat = table_catalog if table_catalog is not None else build_3serp_table_catalog()
     enriched = enrich_contract_from_dictionary(c, cat) if c else {"tables": [], "report_titles": [], "captions": []}
 
@@ -197,6 +198,7 @@ def _build_document_parts(
         "notes": notes,
         "cues": cues,
         "sec_cues": sec_cues,
+        "grain_cues": grain_cues,
         "enriched": enriched,
         "field_parts": field_parts,
     }
@@ -227,6 +229,8 @@ def document_text_for_dataset(
         lines.append("Từ khóa chính: " + ", ".join(parts["cues"]))
     if parts["sec_cues"]:
         lines.append("Từ khóa phụ: " + ", ".join(parts["sec_cues"]))
+    if parts["grain_cues"]:
+        lines.append("Cấp dữ liệu: " + ", ".join(parts["grain_cues"]))
     if parts["field_parts"]:
         unique_fields = list(dict.fromkeys(parts["field_parts"]))
         lines.append("Trường dữ liệu & chỉ tiêu: " + ", ".join(unique_fields[:60]))
@@ -261,6 +265,7 @@ def catalog_documents_for_indexing(
             "filters": sorted(contract.get("filters") or ()),
             "cues": contract.get("cues") or (),
             "secondary_cues": contract.get("secondary_cues") or (),
+            "grain_cues": contract.get("grain_cues") or (),
             "field_labels": contract.get("field_labels") or {},
             "notes": contract.get("notes") or "",
         }
@@ -333,6 +338,7 @@ class HybridMetadataRetriever:
         notes = parts["notes"]
         cues = parts["cues"]
         sec_cues = parts["sec_cues"]
+        grain_cues = parts["grain_cues"]
         enriched = parts["enriched"]
         field_parts = parts["field_parts"]
 
@@ -340,7 +346,7 @@ class HybridMetadataRetriever:
         # title + 3SERP report titles (2x), cues + captions + fields (1-2x), notes + tables (1x).
         tokens: list[str] = []
         high_text = normalize_text(" ".join([ds_id.replace("_", " "), title, *enriched["report_titles"]]))
-        cue_text = normalize_text(" ".join(cues))
+        cue_text = normalize_text(" ".join([*cues, *grain_cues]))
         mid_text = normalize_text(" ".join([*field_parts, *enriched["captions"]]))
         sec_text = normalize_text(" ".join([*sec_cues, notes, *enriched["tables"]]))
 
@@ -353,10 +359,13 @@ class HybridMetadataRetriever:
         tokens.extend(mid_toks)
         tokens.extend(sec_toks)
 
+        c = self._contracts.get(str(ds["id"]))
         meta = {
-            "primary_cues": [normalize_text(c) for c in cues],
-            "secondary_cues": [normalize_text(c) for c in sec_cues],
+            "primary_cues": [normalize_text(c_item) for c_item in cues],
+            "secondary_cues": [normalize_text(c_item) for c_item in sec_cues],
+            "grain_cues": [normalize_text(g_item) for g_item in grain_cues],
             "title_norm": normalize_text(title),
+            "retrieval_role": str(ds.get("retrieval_role") or (c.get("retrieval_role") if isinstance(c, dict) else "") or "primary"),
         }
         return tokens, meta
 
@@ -394,21 +403,29 @@ class HybridMetadataRetriever:
             score += weight * idf * (f * (k1 + 1.0) / denom)
         return score
 
-    def _exact_cue_bonus(self, doc_idx: int, q_norm: str, combined_norm: str) -> float:
+    def _exact_cue_bonus(self, doc_idx: int, q_norm: str, combined_norm: str) -> tuple[float, bool]:
         meta = self._meta_cache[doc_idx]
         bonus = 0.0
+        matched_q_any = False
         for cue in meta["primary_cues"]:
             matched_q = has_word_cue(q_norm, cue) if len(cue) <= 4 else (has_word_cue(q_norm, cue) or (" " in cue and cue in q_norm))
             matched_ctx = has_word_cue(combined_norm, cue) if len(cue) <= 4 else (has_word_cue(combined_norm, cue) or (" " in cue and cue in combined_norm))
             if matched_q:
                 bonus += 3.0 + (1.5 if " " in cue else 0.0)
+                matched_q_any = True
             elif matched_ctx:
                 bonus += 1.5
         for cue in meta["secondary_cues"]:
             matched_q = has_word_cue(q_norm, cue) if len(cue) <= 4 else (has_word_cue(q_norm, cue) or (" " in cue and cue in q_norm))
             if matched_q:
                 bonus += 1.2
-        return bonus
+                matched_q_any = True
+        for gcue in meta.get("grain_cues", ()):
+            matched_g = has_word_cue(q_norm, gcue) if len(gcue) <= 4 else (has_word_cue(q_norm, gcue) or (" " in gcue and gcue in q_norm))
+            if matched_g:
+                bonus += 3.5 + (1.5 if " " in gcue else 0.0)
+                matched_q_any = True
+        return bonus, matched_q_any
 
     def rank(
         self,
@@ -446,13 +463,13 @@ class HybridMetadataRetriever:
                 if best_idx >= 0 and best_score > 0.5:
                     clause_winners[best_idx] = max(clause_winners.get(best_idx, 0.0), best_score * 0.65)
 
-        raw_scores: list[tuple[int, float]] = []
+        raw_scores: list[tuple[int, float, bool]] = []
         for idx in range(len(self.datasets)):
             bm25_q = self._bm25_score(idx, q_tokens)
             bm25_hist = 0.35 * self._bm25_score(idx, hist_tokens) if hist_tokens else 0.0
-            cue_bonus = self._exact_cue_bonus(idx, q_norm, combined_norm)
+            cue_bonus, matched_q_cue = self._exact_cue_bonus(idx, q_norm, combined_norm)
             clause_bonus = clause_winners.get(idx, 0.0)
-            raw_scores.append((idx, bm25_q + bm25_hist + cue_bonus + clause_bonus))
+            raw_scores.append((idx, bm25_q + bm25_hist + cue_bonus + clause_bonus, matched_q_cue))
 
         vec_ids = (
             [str(v) for v in vector_hits if v]
@@ -467,10 +484,15 @@ class HybridMetadataRetriever:
                 rrf_vec = fuse_rrf_scores([], filtered_vec_ids, k=60, bm25_weight=0.0, vector_weight=1.0)
 
         scored: list[tuple[float, dict[str, Any]]] = []
-        for idx, base_total in raw_scores:
+        for idx, base_total, matched_q_cue in raw_scores:
             ds = self.datasets[idx]
             vec_boost = 450.0 * rrf_vec.get(str(ds["id"]), 0.0) if rrf_vec else 0.0
-            scored.append((round(base_total + vec_boost, 4), ds))
+            total = base_total + vec_boost
+            # Keep sub-grain specialized contracts (serial/tem/pallet/detail logs) behind primary
+            # domain contracts unless the user explicitly mentions their specialized cues.
+            if self._meta_cache[idx].get("retrieval_role") == "specialized" and not matched_q_cue:
+                total *= 0.65
+            scored.append((round(total, 4), ds))
 
         scored.sort(key=lambda pair: (-pair[0], pair[1]["id"]))
         return scored
@@ -557,7 +579,7 @@ def rank_datasets(
     if not valid:
         return []
     cache_key = tuple(
-        f"{ds['id']}:{ds.get('version', '')}:{len(ds.get('cues') or ())}:{len(ds.get('dimensions') or ())}"
+        f"{ds['id']}:{ds.get('version', '')}:{ds.get('retrieval_role', '')}:{len(ds.get('cues') or ())}:{len(ds.get('grain_cues') or ())}:{len(ds.get('dimensions') or ())}"
         for ds in valid
     ) + (("has_contracts" if contracts else "no_contracts"),)
     retriever = _INDEX_CACHE.get(cache_key)

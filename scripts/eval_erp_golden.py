@@ -16,7 +16,9 @@ import math
 import os
 import sys
 import time
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 
@@ -27,6 +29,10 @@ from erp_ai.agent import Limits, run_agent
 from erp_ai.agent_backend import ReportBackend
 from erp_ai.agent_runtime import QwenClient
 from erp_ai.semantic_model import load_erp_config
+try:
+    from scripts.generate_erp_grants import compile_user_grants
+except ImportError:
+    from generate_erp_grants import compile_user_grants
 
 
 @dataclass(frozen=True)
@@ -38,10 +44,89 @@ class GoldenCase:
     expected_statuses: tuple[str, ...]
     expected_tools: tuple[str, ...] = ()
     expected_dataset: str = ""
+    expected_report: str = ""
     must_contain_any: tuple[str, ...] = ()
     must_not_contain: tuple[str, ...] = ()
     reconcile_sql: str = ""
     reconcile_check: Callable[[dict[str, Any], list[dict[str, Any]]], tuple[bool, str]] | None = None
+    reconcile_scoped: bool = False
+    dry_dimensions: tuple[str, ...] = ()
+    dry_metrics: tuple[str, ...] = ()
+    dry_equalities: tuple[tuple[str, str], ...] = ()
+    expected_join_datasets: tuple[str, ...] = ()
+    forbidden_datasets: tuple[str, ...] = ()
+    forbidden_tools: tuple[str, ...] = ()
+    role_scope: str = ""
+
+
+def _reference_kind(case: GoldenCase) -> str:
+    if not (case.reconcile_sql and case.reconcile_check):
+        return "no_sql_reference"
+    return "scoped_sql_reference" if case.reconcile_scoped else "legacy_sql_reference"
+
+
+def _coverage_inventory(cases: list[GoldenCase], cfg: dict[str, Any]) -> dict[str, Any]:
+    datasets = {key for key, contract in cfg["semantic_contracts"].items() if contract["status"] == "approved"}
+    reports = {report["id"] for report in cfg["reports"]}
+    reports_by_tool: dict[str, set[str]] = {}
+    for report in cfg["reports"]:
+        tool = report.get("tool_name")
+        if tool and tool != "query_allowed_records":
+            reports_by_tool.setdefault(tool, set()).add(report["id"])
+
+    dataset_cases = {dataset: set() for dataset in datasets}
+    report_cases = {report: set() for report in reports}
+    for case in cases:
+        kind = _reference_kind(case)
+        for dataset in (case.expected_dataset, *case.expected_join_datasets):
+            if dataset in dataset_cases:
+                dataset_cases[dataset].add(kind)
+        if case.expected_report in report_cases:
+            report_cases[case.expected_report].add(kind)
+        for tool in case.expected_tools:
+            attached_reports = reports_by_tool.get(tool, set())
+            if len(attached_reports) == 1:
+                report_cases[next(iter(attached_reports))].add(kind)
+
+    profiles_path = ROOT / "config/erp-grant-profiles.json"
+    role_names: list[str] = []
+    if profiles_path.is_file():
+        profiles = json.loads(profiles_path.read_text(encoding="utf-8"))
+        role_names = sorted((profiles.get("roles") or {}).keys())
+    role_coverage = {r: {"positive": 0, "isolation": 0} for r in role_names}
+    for case in cases:
+        rname = case.role_scope or (
+            str(case.user.get("id", "")).removeprefix("role:")
+            if str(case.user.get("id", "")).startswith("role:")
+            else ""
+        )
+        if rname in role_coverage:
+            if case.forbidden_datasets or case.forbidden_tools or "forbidden" in case.expected_statuses:
+                role_coverage[rname]["isolation"] += 1
+            else:
+                role_coverage[rname]["positive"] += 1
+
+    def summarize(assets):
+        return {
+            "total": len(assets),
+            "with_explicit_case": sum(bool(kinds) for kinds in assets.values()),
+            "with_scoped_sql_reference": sorted(
+                key for key, kinds in assets.items() if "scoped_sql_reference" in kinds
+            ),
+            "without_explicit_case": sorted(key for key, kinds in assets.items() if not kinds),
+        }
+
+    return {
+        "cases": len(cases),
+        "reference_kinds": dict(Counter(_reference_kind(case) for case in cases)),
+        "datasets": summarize(dataset_cases),
+        "reports": summarize(report_cases),
+        "roles": {
+            "total": len(role_names),
+            "fully_covered": sorted(r for r, c in role_coverage.items() if c["positive"] >= 1 and c["isolation"] >= 1),
+            "by_role": role_coverage,
+        },
+    }
 
 
 def _load_env_defaults() -> None:
@@ -94,6 +179,59 @@ def _check_ba_thanh_month(result: dict[str, Any], db_rows: list[dict[str, Any]])
     if not expected_prs:
         return len(pr_nos) == 0, "expected 0 PRs"
     return expected_prs.issubset(pr_nos), f"agent prs={len(pr_nos)} vs sql prs={len(expected_prs)}"
+
+
+def _exact_semantic_rows(dataset: str, *fields: str, fixed_fields: dict[str, str] | None = None):
+    def projection(rows):
+        def normalize(value):
+            if isinstance(value, str):
+                return value.strip()
+            return value.isoformat() if isinstance(value, date) else value
+
+        return Counter(tuple(normalize(row[field]) for field in fields) for row in rows)
+
+    def check(result, db_rows):
+        evidence = next(
+            (item["result"] for item in reversed(result.get("verified_results") or [])
+             if item.get("tool") == "query_semantic_plan" and item["result"].get("contract_id") == dataset),
+            None,
+        )
+        if evidence is None:
+            return False, "missing semantic result"
+        rows = evidence.get("rows") or []
+        if evidence.get("status") == "partial" or evidence.get("has_more"):
+            return False, f"truncated semantic result: returned={len(rows)}, reference={len(db_rows)}"
+        if evidence.get("status") not in ("complete", "empty"):
+            return False, "incomplete semantic result"
+        if evidence.get("total_rows") not in (None, len(rows)):
+            return False, "semantic total differs from returned row count"
+        # A fixed key omitted from the projection is still proven by a top-level equality.
+        proven_fields = {
+            item["field"]: item["value"]
+            for item in evidence.get("applied_filters") or ()
+            if item.get("op") == "eq" and item.get("field") in (fixed_fields or {})
+            and item["value"] == fixed_fields[item["field"]]
+        }
+        try:
+            actual = projection([proven_fields | row for row in rows])
+            expected = projection(db_rows)
+        except (KeyError, TypeError):
+            return False, "required reconciliation columns missing or invalid"
+        missing = sum((expected - actual).values())
+        extra = sum((actual - expected).values())
+        return missing == extra == 0, f"missing={missing}, extra={extra}"
+
+    return check
+
+
+_SALES_DELIVERY_FROM = "FROM public.ph81 h JOIN public.ct81 d ON d.stt_rec = h.stt_rec "
+_SALES_DELIVERY_SCOPE = (
+    "JOIN public.userinfo u ON u.user_id = %s "
+    "WHERE h.ma_gd <> 4 AND h.status::text IN ('1', '2') "
+    "AND (coalesce(u.is_super, 0) = 1 OR ("
+    "h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+    "AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(u.ds_stocks, ','))))) "
+)
 
 
 def build_golden_cases() -> list[GoldenCase]:
@@ -231,12 +369,23 @@ def build_golden_cases() -> list[GoldenCase]:
         ),
         GoldenCase(
             case_id="iqc_oct2026",
-            question="Thống kê kiểm tra IQC trong tháng 10/2026 theo kết quả QC",
+            question="Đếm số phiếu kiểm tra IQC trong tháng 10/2026 theo từng kết quả QC",
             history=(),
             user=user_ok,
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="qc_iqc_lines",
+            dry_dimensions=("qc_result",),
+            dry_metrics=("inspection_count",),
+            reconcile_sql=(
+                "SELECT coalesce(h.ket_qua::text, '') AS qc_result, count(DISTINCT h.stt_rec) AS inspection_count "
+                "FROM public.phiqc h JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR "
+                "h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("qc_iqc_lines", "qc_result", "inspection_count"),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="bom_qc7",
@@ -269,6 +418,7 @@ def build_golden_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="mold_cavity_specs",
+            dry_equalities=(("mold", "K_425-00107-V2"),),
         ),
         GoldenCase(
             case_id="gl_131_kh0034_oct2026",
@@ -313,6 +463,7 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial", "empty"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="sales_returns",
+            dry_dimensions=("customer",),
         ),
         GoldenCase(
             case_id="rand_bg0_supplier_quotes_oct2026",
@@ -322,6 +473,7 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="supplier_quotations",
+            dry_dimensions=("supplier",),
         ),
         GoldenCase(
             case_id="rand_purchase_price_top",
@@ -406,12 +558,27 @@ def build_random_cases() -> list[GoldenCase]:
         ),
         GoldenCase(
             case_id="rand_pd1_production_orders_oct2026",
-            question="Tổng hợp lệnh sản xuất ERP (PD1) tháng 10/2026 theo phân xưởng và tổng số lượng kế hoạch.",
+            question="Tổng số lượng kế hoạch trên lệnh sản xuất ERP (PD1) lập trong tháng 10/2026 theo từng phân xưởng và đơn vị tính là bao nhiêu?",
             history=(),
             user=user_ok,
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="production_orders",
+            dry_dimensions=("work_center", "unit"),
+            dry_metrics=("planned_qty",),
+            reconcile_sql=(
+                "SELECT coalesce(h.ma_phan_xuong, '') AS work_center, coalesce(d.dvt, v.dvt, '') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS planned_qty "
+                "FROM public.phlsx h JOIN public.ctlsx d ON d.stt_rec = h.stt_rec "
+                "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR "
+                "coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(u.ds_branchs, ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("production_orders", "work_center", "unit", "planned_qty"),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_bom_reverse_lookup",
@@ -493,6 +660,7 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="purchase_receipt_requests",
+            dry_dimensions=("supplier", "status_name"),
         ),
         GoldenCase(
             case_id="rand_pxc_purchase_returns",
@@ -502,6 +670,7 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="purchase_returns",
+            dry_dimensions=("supplier", "doc_no"),
         ),
         GoldenCase(
             case_id="rand_rq2_return_requests",
@@ -610,12 +779,315 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered",),
             expected_tools=("query_label_serial_trace",),
         ),
+        # Remaining semantic datasets to achieve 66/66 explicit dataset coverage.
+        GoldenCase(
+            case_id="rand_inventory_movements_oct2026",
+            question="Thống kê phát sinh nhập xuất kho trong tháng 10/2026 theo loại chứng từ và đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="inventory_movements",
+            dry_dimensions=("doc_type", "unit"),
+            dry_metrics=("in_qty", "out_qty"),
+        ),
+        GoldenCase(
+            case_id="rand_mes_material_usage_oct2026",
+            question="Thống kê cấp và tiêu hao nguyên vật liệu trên MES trong tháng 10/2026 theo máy và đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_material_usage",
+            dry_dimensions=("machine", "unit"),
+            dry_metrics=("used_qty",),
+        ),
+        GoldenCase(
+            case_id="rand_mes_shot_rejections_oct2026",
+            question="Thống kê bỏ shot và xả máy trên MES trong tháng 10/2026 theo máy.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_shot_rejections",
+            dry_dimensions=("machine",),
+            dry_metrics=("skip_shots",),
+        ),
+        GoldenCase(
+            case_id="rand_mes_work_orders_oct2026",
+            question="Thống kê tiến độ lệnh sản xuất WO trên MES trong tháng 10/2026 theo trạng thái WO.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_work_orders",
+            dry_dimensions=("wo_status",),
+            dry_metrics=("wo_count",),
+        ),
+        GoldenCase(
+            case_id="rand_planning_bom_alternatives",
+            question="Tra danh mục nhựa thay thế và tỷ lệ hao hụt BOM KHSX theo mã thành phẩm.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_bom_and_alternatives",
+            dry_dimensions=("product_code",),
+            dry_metrics=("bom_qty",),
+        ),
+        GoldenCase(
+            case_id="rand_planning_fc_headers",
+            question="Thống kê hồ sơ đợt Forecast khách hàng theo kiểu Forecast và khách hàng.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_customer_forecast_headers",
+            dry_dimensions=("fc_type", "customer"),
+            dry_metrics=("batch_count",),
+        ),
+        GoldenCase(
+            case_id="rand_planning_machine_resin_stock",
+            question="Thống kê tồn nhựa và linh kiện tại máy theo loại tồn kho và mã kho.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_machine_and_resin_stock",
+            dry_dimensions=("stock_type", "warehouse"),
+            dry_metrics=("stock_qty",),
+        ),
+        GoldenCase(
+            case_id="rand_production_forecast_demand",
+            question="Thống kê nhu cầu dự báo FCST giao hàng trong tháng 12/2026 theo loại nhu cầu và đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="production_forecast_demand",
+            dry_dimensions=("demand_type", "unit"),
+            dry_metrics=("quantity",),
+        ),
+        GoldenCase(
+            case_id="rand_pd1_materials_and_steps_oct2026",
+            question="Thống kê định mức nguyên vật liệu và công đoạn trên lệnh sản xuất PD1 tháng 10/2026 theo công đoạn và đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="production_order_materials_and_steps",
+            dry_dimensions=("step_code", "unit"),
+            dry_metrics=("planned_qty",),
+        ),
+        GoldenCase(
+            case_id="rand_purchase_receipt_lines_oct2026",
+            question="Tổng hợp phiếu nhập mua hàng (PR1) trong tháng 10/2026 theo kho và đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_receipt_lines",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("quantity",),
+        ),
+        GoldenCase(
+            case_id="rand_qc_criteria_lines_oct2026",
+            question="Thống kê chỉ tiêu đo kiểm chất lượng IQC/PQC trong tháng 10/2026 theo đánh giá chỉ tiêu.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="qc_inspection_criteria_lines",
+            dry_dimensions=("eval_result",),
+            dry_metrics=("check_count",),
+        ),
+        GoldenCase(
+            case_id="rand_sales_delivery_serials_nov2026",
+            question="Thống kê chi tiết serial tem xuất kho bán hàng HDA trong tháng 11/2026 theo kho và đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_serials",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("quantity",),
+        ),
+        GoldenCase(
+            case_id="rand_sales_delivery_tools_oct2026",
+            question="Thống kê công cụ dụng cụ khay pallet xuất kèm giao hàng bán trong tháng 10/2026 theo đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_tools",
+            dry_dimensions=("unit",),
+            dry_metrics=("quantity",),
+        ),
+        GoldenCase(
+            case_id="rand_sales_return_requests_oct2026",
+            question="Thống kê phiếu yêu cầu đổi trả hàng bán (RQ1) trong tháng 10/2026 theo khách hàng và đơn vị tính.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_return_requests",
+            dry_dimensions=("customer", "unit"),
+            dry_metrics=("return_qty",),
+        ),
+        # Operational lookup reports coverage (active + legacy retired-when-semantic reports).
+        GoldenCase(
+            case_id="rand_report_customer_master",
+            question="Tìm thông tin khách hàng Canon trong danh mục khách hàng.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_customer_info",),
+            expected_report="customer_master",
+        ),
+        GoldenCase(
+            case_id="rand_report_inventory_balance",
+            question="Tổng tồn kho của mã QC7-5146-000 tính đến ngày 2026-10-20 là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_inventory_balance",),
+            expected_report="inventory_balance",
+        ),
+        GoldenCase(
+            case_id="rand_report_receipt_lines",
+            question="Kiểm tra các phiếu nhập kho của mã QC7-5146-000 từ 2026-10-01 đến 2026-10-20.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty", "partial"),
+            expected_tools=("query_receipt_lines",),
+            expected_report="receipt_lines",
+        ),
+        GoldenCase(
+            case_id="rand_report_packaging_spec",
+            question="Quy cách đóng gói thùng và pallet của mã QC7-5146-000 là gì?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_packaging_spec",),
+            expected_report="packaging_spec",
+        ),
+        GoldenCase(
+            case_id="rand_report_mold_label_stock",
+            question="Tồn kho theo khuôn và die_no của mã QC7-5146-000 là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_mold_label_stock",),
+            expected_report="mold_label_stock",
+        ),
+        GoldenCase(
+            case_id="rand_report_qc_label_status",
+            question="Trạng thái tem QC và khóa lô của mã QC7-5146-000 hiện ra sao?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_qc_status",),
+            expected_report="qc_label_status",
+        ),
+        GoldenCase(
+            case_id="rand_report_lot_and_master_trace",
+            question="Truy xuất lô ctlo và quy đổi đơn vị tính của mã QC7-5146-000.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_lot_trace",),
+            expected_report="lot_and_master_trace",
+        ),
+        GoldenCase(
+            case_id="rand_report_sales_order_price_gaps",
+            question="Kiểm tra các dòng đơn hàng bán chưa link giá chuẩn của khách KH0015 từ 2026-10-01 đến 2026-10-20.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty", "partial"),
+            expected_tools=("query_sales_order_price_gaps",),
+            expected_report="sales_order_price_gaps",
+        ),
+        GoldenCase(
+            case_id="rand_legacy_report_sales_lines",
+            question="Liệt kê phiếu xuất kho bán hàng mã QC7-5146-000 từ 2026-10-01 đến 2026-10-20.",
+            history=(),
+            user={"id": "legacy-reports-only"},
+            expected_statuses=("answered", "empty", "partial"),
+            expected_tools=("query_allowed_records",),
+            expected_report="sales_lines",
+        ),
+        GoldenCase(
+            case_id="rand_legacy_report_material_customer",
+            question="Mã QC7-5146-000 thuộc khách hàng nào?",
+            history=(),
+            user={"id": "legacy-reports-only"},
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_material_customer",),
+            expected_report="material_customer",
+        ),
+        GoldenCase(
+            case_id="rand_legacy_report_forecast_po",
+            question="Xem dự báo đơn hàng PO của mã QC7-5146-000.",
+            history=(),
+            user={"id": "legacy-reports-only"},
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_forecast_po",),
+            expected_report="forecast_po",
+        ),
+        GoldenCase(
+            case_id="rand_legacy_report_mold_profile",
+            question="Hồ sơ khuôn của mã K_425-00107-V2 và sản phẩm 425-00107-2.",
+            history=(),
+            user={"id": "legacy-reports-only"},
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_mold_profile",),
+            expected_report="mold_profile",
+        ),
+        GoldenCase(
+            case_id="rand_legacy_report_delivery_order",
+            question="Trạng thái lệnh giao hàng số 001-2611-002083.",
+            history=(),
+            user={"id": "legacy-reports-only"},
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_delivery_order",),
+            expected_report="delivery_order",
+        ),
+        GoldenCase(
+            case_id="rand_legacy_report_replacement_orders",
+            question="Các đơn giao bù đổi trả hàng bán của mã QC7-5146-000 từ 2026-10-01 đến 2026-10-20.",
+            history=(),
+            user={"id": "legacy-reports-only"},
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_replacement_orders",),
+            expected_report="replacement_orders",
+        ),
     ]
 
 
 def build_holdout_cases() -> list[GoldenCase]:
     """Reconciled ad-hoc & cross-module holdout suite verifying real DB answers."""
     user_ok = {"id": "golden-eval"}
+    warehouse_or_case = GoldenCase(
+        case_id="holdout_warehouse_qc_or_ng",
+        question="Liệt kê các kho là kho QC hoặc kho NG trong hệ thống",
+        history=(),
+        user=user_ok,
+        expected_statuses=("answered", "empty"),
+        expected_tools=("query_semantic_plan",),
+        expected_dataset="warehouse_master",
+        reconcile_sql=(
+            "SELECT DISTINCT k.ma_kho AS warehouse FROM public.dmkho k "
+            "JOIN public.userinfo u ON u.user_id = %s "
+            "WHERE (k.qc_yn IS TRUE OR k.ng_yn IS TRUE) "
+            "AND (coalesce(u.is_super, 0) = 1 OR ("
+            "(coalesce(u.ds_branchs, '') = '' OR "
+            "string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, '001'), ',') "
+            "&& string_to_array(u.ds_branchs, ',')) "
+            "AND (coalesce(u.ds_stocks, '') = '' OR k.ma_kho = ANY(string_to_array(u.ds_stocks, ',')))))"
+        ),
+        reconcile_check=_exact_semantic_rows("warehouse_master", "warehouse"),
+        reconcile_scoped=True,
+    )
     return [
         GoldenCase(
             case_id="holdout_q1_canon_so1_oct2026",
@@ -624,6 +1096,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan", "query_sales_orders"),
+            expected_dataset="sales_order_lines",
             reconcile_sql=(
                 "SELECT count(DISTINCT h.stt_rec) AS orders, sum(d.so_luong) AS qty "
                 "FROM public.ph64 h JOIN public.ct64 d ON d.stt_rec = h.stt_rec "
@@ -645,6 +1118,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan", "query_semantic_join"),
+            expected_join_datasets=("purchase_prices_current", "purchase_order_lines"),
             reconcile_sql=(
                 "SELECT count(*) AS cnt, min(d.gia) AS min_gia "
                 "FROM public.dmgiamuact d WHERE d.status::text = '1' AND upper(trim(d.ma_vt)) = 'ABS014B'"
@@ -716,6 +1190,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_join", "query_semantic_plan"),
+            expected_join_datasets=("mes_downtime_lines", "mes_oee_daily"),
         ),
         GoldenCase(
             case_id="holdout_3serp_quotation_costings",
@@ -742,6 +1217,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_join", "query_semantic_plan"),
+            expected_join_datasets=("mes_downtime_lines", "mes_production_output", "mes_oee_daily"),
         ),
         GoldenCase(
             case_id="holdout_material_master_h131_after_bom_history",
@@ -800,16 +1276,19 @@ def build_holdout_cases() -> list[GoldenCase]:
             expected_statuses=("answered",),
             expected_tools=("query_semantic_plan",),
             expected_dataset="machine_master",
-            reconcile_sql="SELECT line_name, line_group_code3 FROM public.mflist_line WHERE line_code = 'DUC-0065'",
-            reconcile_check=lambda res, db_rows: (
-                bool(res.get("verified_results"))
-                and any(
-                    (not db_rows or str(db_rows[0]["line_group_code3"]) == str(r.get("line_group") or ""))
-                    for v in res["verified_results"]
-                    for r in (v.get("result", {}).get("rows") or [])
-                ),
-                "DUC-0065 line_group matches mflist_line.line_group_code3",
+            dry_equalities=(("machine", "DUC-0065"),),
+            reconcile_sql=(
+                "SELECT l.line_code AS machine, coalesce(l.line_name, '') AS machine_name, "
+                "coalesce(l.line_group_code3, '') AS line_group "
+                "FROM public.mflist_line l JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE l.line_code = 'DUC-0065' AND (coalesce(u.is_super, 0) = 1 OR "
+                "coalesce(u.ds_branchs, '') = '' OR coalesce(l.branch_code, '001') "
+                "= ANY(string_to_array(u.ds_branchs, ',')))"
             ),
+            reconcile_check=_exact_semantic_rows(
+                "machine_master", "machine", "machine_name", "line_group", fixed_fields={"machine": "DUC-0065"},
+            ),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="holdout_mes_defect_and_reason_catalog",
@@ -831,14 +1310,606 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "mes_defect_and_reason_catalog query executed and returned rows",
             ),
         ),
+        GoldenCase(
+            case_id="holdout_sales_delivery_qm4_6017",
+            question="Liệt kê các dòng phiếu xuất kho bán hàng mã QM4-6017-000 từ 2026-09-01 đến 2026-09-15",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty", "partial"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_lines",
+            reconcile_sql=(
+                "SELECT h.so_ct AS doc_no, h.ngay_ct AS day, d.ma_vt AS material, "
+                "d.ma_kho AS warehouse, coalesce(d.dvt, v.dvt, '') AS unit, sum(d.so_luong) AS quantity "
+                + _SALES_DELIVERY_FROM
+                + "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                + _SALES_DELIVERY_SCOPE
+                + "AND h.ngay_ct BETWEEN '2026-09-01' AND '2026-09-15' AND d.ma_vt = 'QM4-6017-000' "
+                "GROUP BY 1, 2, 3, 4, 5"
+            ),
+            reconcile_check=_exact_semantic_rows(
+                "sales_delivery_lines", "doc_no", "day", "material", "warehouse", "unit", "quantity",
+                fixed_fields={"material": "QM4-6017-000"},
+            ),
+            reconcile_scoped=True,
+        ),
+        warehouse_or_case,
+        replace(
+            warehouse_or_case, case_id="holdout_warehouse_ng_or_waiting_qc",
+            question="Danh sách những kho NG hoặc kho chờ QC?",
+        ),
+        GoldenCase(
+            case_id="holdout_purchase_requests_by_requester",
+            question="Liệt kê số phiếu đề nghị mua, theo ngày lập trong tháng 08/2026, có mã người đề nghị HP2843.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty", "partial"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_requests",
+            dry_equalities=(("requester", "HP2843"),),
+            reconcile_sql=(
+                "SELECT DISTINCT h.so_ct AS pr_no FROM public.ph91 h "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-08-01' AND h.ngay_ct < DATE '2026-09-01' "
+                "AND h.ma_nv = 'HP2843' AND h.status::text NOT IN ('0', '14', '15') "
+                "AND EXISTS (SELECT 1 FROM public.ct91 d WHERE d.stt_rec = h.stt_rec) "
+                "AND (coalesce(u.is_super, 0) = 1 OR "
+                "h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_requests", "pr_no"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_sales_delivery_paraphrase_doc",
+            question="Kiểm tra phiếu xuất bán số 001-2611-002083 ngày 2026-11-26 xuất những mã hàng nào",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_lines",
+            dry_equalities=(("doc_no", "001-2611-002083"),),
+            reconcile_sql=(
+                "SELECT DISTINCT h.so_ct AS doc_no, h.ngay_ct AS day, d.ma_vt AS material "
+                + _SALES_DELIVERY_FROM
+                + _SALES_DELIVERY_SCOPE
+                + "AND h.so_ct = '001-2611-002083' AND h.ngay_ct = '2026-11-26'"
+            ),
+            reconcile_check=_exact_semantic_rows(
+                "sales_delivery_lines", "doc_no", "day", "material",
+                fixed_fields={"doc_no": "001-2611-002083", "day": "2026-11-26"},
+            ),
+            reconcile_scoped=True,
+        ),
+        # Cross-module scoped SQL reconciliation cases covering SO, PO, IN, MF, MES, QC, GL, and Masters.
+        GoldenCase(
+            case_id="holdout_scoped_sales_order_lines",
+            question="Tổng số lượng đặt hàng bán (SO1) trong tháng 10/2026 theo loại tiền và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_order_lines",
+            dry_dimensions=("currency", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT trim(coalesce(h.ma_nt, '')) AS currency, coalesce(d.dvt, v.dvt, '') AS unit, "
+                "sum(d.so_luong) AS quantity "
+                "FROM public.ph64 h JOIN public.ct64 d ON d.stt_rec = h.stt_rec "
+                "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND h.status::text NOT IN ('14', '15') "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+                "AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(u.ds_stocks, ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_order_lines", "currency", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_delivery_orders",
+            question="Tổng số lượng trên lệnh giao hàng bán (TO2) trong tháng 10/2026 theo trạng thái và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_orders",
+            dry_dimensions=("status_name", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(tt.statusname, h.status::text, '') AS status_name, coalesce(d.dvt, v.dvt, '') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS quantity "
+                "FROM public.ph96 h JOIN public.ct96 d ON d.stt_rec = h.stt_rec "
+                "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'TO2' AND tt.status::text = h.status::text "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND h.status::text NOT IN ('14', '15') "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+                "AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(u.ds_stocks, ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_delivery_orders", "status_name", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_purchase_order_lines",
+            question="Tổng số lượng đặt mua trên đơn PO1 trong tháng 10/2026 theo loại tiền và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_order_lines",
+            dry_dimensions=("currency", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT trim(coalesce(h.ma_nt, '')) AS currency, coalesce(d.dvt, v.dvt, '') AS unit, "
+                "sum(d.so_luong) AS quantity "
+                "FROM public.ph94 h JOIN public.ct94 d ON d.stt_rec = h.stt_rec "
+                "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND h.status::text NOT IN ('0', '14', '15') "
+                "AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_order_lines", "currency", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_purchase_receipt_lines",
+            question="Tổng số lượng nhập mua hàng (PR1) trong tháng 10/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_receipt_lines",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT d.ma_kho AS warehouse, coalesce(d.dvt, v.dvt, '') AS unit, sum(d.so_luong) AS quantity "
+                "FROM public.ph77 h JOIN public.ct77 d ON d.stt_rec = h.stt_rec "
+                "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND h.status::text IN ('1', '11', '12') "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+                "AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(u.ds_stocks, ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_receipt_lines", "warehouse", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_inventory_movements",
+            question="Tổng số lượng nhập và xuất kho phát sinh từ 2026-10-01 đến 2026-10-10 theo loại chứng từ và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="inventory_movements",
+            dry_dimensions=("doc_type", "unit"),
+            dry_metrics=("in_qty", "out_qty"),
+            reconcile_sql=(
+                "SELECT trim(coalesce(c.ma_ct, '')) AS doc_type, coalesce(c.dvt, v.dvt, '') AS unit, "
+                "sum(c.sl_nhap) AS in_qty, sum(c.sl_xuat) AS out_qty "
+                "FROM public.ct70 c LEFT JOIN public.dmvt v ON v.ma_vt = c.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE c.ngay_ct BETWEEN '2026-10-01' AND '2026-10-10' "
+                "AND (c.ma_ct NOT IN ('PXB', 'PNF') OR NOT EXISTS (SELECT 1 FROM public.ph85 b WHERE c.so_ct = b.so_ct AND b.ma_kho = b.ma_khon)) "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(u.ds_stocks, ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("inventory_movements", "doc_type", "unit", "in_qty", "out_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_inventory_stock_lots",
+            question="Tổng số lượng tồn kho hiện hành tại kho KHOTP02 theo đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="inventory_stock_lots",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("stock_qty",),
+            dry_equalities=(("warehouse", "KHOTP02"),),
+            reconcile_sql=(
+                "SELECT c.ma_kho AS warehouse, coalesce(v.dvt, '') AS unit, sum(c.ton13) AS stock_qty "
+                "FROM public.cdvt13 c LEFT JOIN public.dmvt v ON v.ma_vt = c.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE c.ma_kho = 'KHOTP02' AND coalesce(c.ton13, 0) <> 0 "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(u.ds_stocks, ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("inventory_stock_lots", "warehouse", "unit", "stock_qty", fixed_fields={"warehouse": "KHOTP02"}),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_transfers",
+            question="Tổng hợp số lượng điều chuyển kho trong tháng 10/2026 theo loại chứng từ và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_transfers",
+            dry_dimensions=("doc_type", "unit"),
+            dry_metrics=("transfer_qty",),
+            reconcile_sql=(
+                "SELECT trim(coalesce(h.ma_ct, '')) AS doc_type, "
+                "coalesce(nullif(d.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), '') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS transfer_qty "
+                "FROM public.ph85 h JOIN public.ct85 d ON d.stt_rec = h.stt_rec "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' AND h.status::text <> '15' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+                "AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(u.ds_stocks, ',')) "
+                "OR coalesce(d.ma_khon, h.ma_khon) = ANY(string_to_array(u.ds_stocks, ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_transfers", "doc_type", "unit", "transfer_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_production_forecast_demand",
+            question="Tổng số lượng dự báo FCST giao hàng trong tháng 12/2026 theo loại nhu cầu và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="production_forecast_demand",
+            dry_dimensions=("demand_type", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(f.loai_du_lieu, '') AS demand_type, coalesce(v.dvt, 'PCS') AS unit, "
+                "sum(coalesce(f.so_luong, 0)) AS quantity "
+                "FROM public.mfkhsx_po_fc f LEFT JOIN public.dmvt v ON v.ma_vt = f.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE f.date0 = (SELECT max(date0) FROM public.mfkhsx_po_fc) "
+                "AND f.ngay_giao_hang >= DATE '2026-12-01' AND f.ngay_giao_hang < DATE '2027-01-01' "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("production_forecast_demand", "demand_type", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_production_output",
+            question="Tổng sản lượng hoàn thành MES trong tháng 10/2026 theo ca sản xuất và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_production_output",
+            dry_dimensions=("shift", "unit"),
+            dry_metrics=("complete_qty",),
+            reconcile_sql=(
+                "SELECT CASE WHEN a.create_time >= TIME '08:00:00' AND a.create_time < TIME '20:00:00' "
+                "THEN 'Ca ngày (08-20h)' ELSE 'Ca đêm (20-08h)' END AS shift, "
+                "coalesce(v.dvt, 'PCS') AS unit, sum(coalesce(a.complete, 0)) AS complete_qty "
+                "FROM public.mes_oi_confirm a LEFT JOIN public.dmvt v ON v.ma_vt = a.product_code "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' "
+                "OR coalesce(a.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_production_output", "shift", "unit", "complete_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_downtime_lines",
+            question="Thống kê thời gian dừng máy trong tháng 10/2026 theo nhóm nguyên nhân dừng máy.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_downtime_lines",
+            dry_dimensions=("reason_group",),
+            dry_metrics=("stop_minutes",),
+            reconcile_sql=(
+                "SELECT coalesce(d.nh_nndungmay1, '') AS reason_group, "
+                "sum(round((EXTRACT(EPOCH FROM (a.end_date::timestamp + a.end_time::time - a.create_date::timestamp - a.create_time::time)) / 60.0)::numeric, 2)) AS stop_minutes "
+                "FROM public.mes_oi_stop_line a LEFT JOIN public.dmnndungmay d ON d.ma_loi = a.error_code "
+                "JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
+                "AND a.end_date IS NOT NULL AND a.end_date >= a.create_date AND a.end_date > '1900-01-01' "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_downtime_lines", "reason_group", "stop_minutes"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_ng_defects",
+            question="Thống kê số lượng NG của máy DUC-0065 trong tháng 10/2026 theo mã lỗi.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_ng_defects",
+            dry_dimensions=("defect_code",),
+            dry_metrics=("ng_qty",),
+            dry_equalities=(("machine", "DUC-0065"),),
+            reconcile_sql=(
+                "SELECT coalesce(a.error_code, '') AS defect_code, sum(coalesce(a.ng_qty, 0)) AS ng_qty "
+                "FROM public.mes_oi_ng_confirm a JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE a.machine_code = 'DUC-0065' AND a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_ng_defects", "defect_code", "ng_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_qc_pqc_lines",
+            question="Đếm số phiếu kiểm tra PQC trong tháng 10/2026 theo kết quả IQC.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="qc_pqc_lines",
+            dry_dimensions=("qc_result",),
+            dry_metrics=("pqc_count",),
+            reconcile_sql=(
+                "SELECT coalesce(h.ket_qua::text, '') AS qc_result, count(DISTINCT h.stt_rec) AS pqc_count "
+                "FROM public.phpqc h JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND h.status::text <> '15' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("qc_pqc_lines", "qc_result", "pqc_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_material_master",
+            question="Tra tên vật tư và đơn vị tính của mã vật tư H131-TBT-H612 trong danh mục vật tư.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="material_master",
+            dry_dimensions=("material", "material_name", "unit"),
+            dry_metrics=("material_count",),
+            dry_equalities=(("material", "H131-TBT-H612"),),
+            reconcile_sql=(
+                "SELECT v.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(v.dvt, '') AS unit "
+                "FROM public.dmvt v JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE v.ma_vt = 'H131-TBT-H612' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(v.ds_ma_dvcs, '') = '' "
+                "OR string_to_array(coalesce(v.ds_ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ','))"
+            ),
+            reconcile_check=_exact_semantic_rows("material_master", "material", "material_name", "unit", fixed_fields={"material": "H131-TBT-H612"}),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_defect_catalog",
+            question="Đếm số lượng mã lỗi và nguyên nhân dừng máy MES theo loại danh mục.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_defect_and_reason_catalog",
+            dry_dimensions=("catalog_type",),
+            dry_metrics=("catalog_count",),
+            reconcile_sql=(
+                "SELECT catalog_type, count(DISTINCT catalog_key) AS catalog_count FROM ("
+                "SELECT 'Lỗi QC/SX'::text AS catalog_type, ('dmloi:' || x.ma_loi) AS catalog_key FROM public.dmloi x JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(x.ds_ma_dvcs, '') = '' OR string_to_array(coalesce(x.ds_ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+                "UNION ALL "
+                "SELECT 'Nguyên nhân dừng máy'::text AS catalog_type, ('dmnndungmay:' || x.ma_loi) AS catalog_key FROM public.dmnndungmay x JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(x.ds_ma_dvcs, '') = '' OR string_to_array(coalesce(x.ds_ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ','))"
+                ") t GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_defect_and_reason_catalog", "catalog_type", "catalog_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_gl_account_movements",
+            question="Tổng phát sinh nợ và có tài khoản 131 của đối tượng KH0034 trong tháng 10/2026 là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="gl_account_movements",
+            dry_dimensions=("account", "partner"),
+            dry_metrics=("debit_vnd", "credit_vnd"),
+            dry_equalities=(("account", "131"), ("partner", "KH0034")),
+            reconcile_sql=(
+                "SELECT trim(coalesce(c.tk, '')) AS account, trim(coalesce(c.ma_kh, '')) AS partner, "
+                "sum(coalesce(c.ps_no, 0)) AS debit_vnd, sum(coalesce(c.ps_co, 0)) AS credit_vnd "
+                "FROM public.ct00 c JOIN public.userinfo u ON u.user_id = %s "
+                "WHERE trim(coalesce(c.tk, '')) = '131' AND trim(coalesce(c.ma_kh, '')) = 'KH0034' "
+                "AND c.ngay_ct >= DATE '2026-10-01' AND c.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(c.ps_no, 0) <> 0 OR coalesce(c.ps_co, 0) <> 0) "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR c.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("gl_account_movements", "account", "partner", "debit_vnd", "credit_vnd"),
+            reconcile_scoped=True,
+        ),
     ]
+
+
+def build_role_cases() -> list[GoldenCase]:
+    """Departmental RBAC acceptance suite covering all 7 roles (positive + isolation)."""
+    return [
+        # 1. sales
+        GoldenCase(
+            case_id="role_sales_allowed_so1",
+            question="Tổng hợp đơn đặt hàng bán (SO1) trong tháng 10/2026 theo loại tiền và đơn vị tính.",
+            history=(),
+            user={"id": "role:sales"},
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_order_lines",
+            dry_dimensions=("currency", "unit"),
+            dry_metrics=("quantity",),
+            role_scope="sales",
+        ),
+        GoldenCase(
+            case_id="role_sales_denied_gl",
+            question="Tổng hợp phát sinh nợ công nợ kế toán tài khoản 131 trong tháng 10/2026.",
+            history=(),
+            user={"id": "role:sales"},
+            expected_statuses=("insufficient_evidence", "empty", "forbidden", "answered"),
+            forbidden_datasets=("gl_account_movements",),
+            role_scope="sales",
+        ),
+        # 2. purchase
+        GoldenCase(
+            case_id="role_purchase_allowed_pr1",
+            question="Tổng hợp phiếu nhập mua hàng (PR1) trong tháng 10/2026 theo kho và đơn vị tính.",
+            history=(),
+            user={"id": "role:purchase"},
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_receipt_lines",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("quantity",),
+            role_scope="purchase",
+        ),
+        GoldenCase(
+            case_id="role_purchase_denied_sales_delivery",
+            question="Tổng hợp doanh thu xuất kho bán hàng HDA trong tháng 10/2026 theo khách hàng.",
+            history=(),
+            user={"id": "role:purchase"},
+            expected_statuses=("insufficient_evidence", "empty", "forbidden", "answered"),
+            forbidden_datasets=("sales_delivery_lines",),
+            role_scope="purchase",
+        ),
+        # 3. warehouse
+        GoldenCase(
+            case_id="role_warehouse_allowed_movements",
+            question="Tổng hợp phát sinh nhập xuất kho trong tháng 10/2026 theo kho và đơn vị tính.",
+            history=(),
+            user={"id": "role:warehouse"},
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="inventory_movements",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("in_qty", "out_qty"),
+            role_scope="warehouse",
+        ),
+        GoldenCase(
+            case_id="role_warehouse_denied_purchase_orders",
+            question="Tổng hợp đơn mua hàng PO1 theo nhà cung cấp trong tháng 10/2026.",
+            history=(),
+            user={"id": "role:warehouse"},
+            expected_statuses=("insufficient_evidence", "empty", "forbidden", "answered"),
+            forbidden_datasets=("purchase_order_lines",),
+            role_scope="warehouse",
+        ),
+        # 4. planning
+        GoldenCase(
+            case_id="role_planning_allowed_forecast",
+            question="Tổng hợp nhu cầu dự báo FCST tháng 12/2026 theo loại nhu cầu và đơn vị tính.",
+            history=(),
+            user={"id": "role:planning"},
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="production_forecast_demand",
+            dry_dimensions=("demand_type", "unit"),
+            dry_metrics=("quantity",),
+            role_scope="planning",
+        ),
+        GoldenCase(
+            case_id="role_planning_denied_sales_delivery",
+            question="Tổng hợp doanh thu xuất kho bán hàng HDA trong tháng 10/2026.",
+            history=(),
+            user={"id": "role:planning"},
+            expected_statuses=("insufficient_evidence", "empty", "forbidden", "answered"),
+            forbidden_datasets=("sales_delivery_lines",),
+            role_scope="planning",
+        ),
+        # 5. production_mes
+        GoldenCase(
+            case_id="role_production_mes_allowed_wo",
+            question="Tổng hợp tiến độ lệnh sản xuất WO trên MES tháng 10/2026 theo trạng thái WO.",
+            history=(),
+            user={"id": "role:production_mes"},
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_work_orders",
+            dry_dimensions=("wo_status",),
+            dry_metrics=("wo_count",),
+            role_scope="production_mes",
+        ),
+        GoldenCase(
+            case_id="role_production_mes_denied_gl",
+            question="Tổng hợp phát sinh sổ cái tài khoản 131 trong tháng 10/2026.",
+            history=(),
+            user={"id": "role:production_mes"},
+            expected_statuses=("insufficient_evidence", "empty", "forbidden", "answered"),
+            forbidden_datasets=("gl_account_movements",),
+            role_scope="production_mes",
+        ),
+        # 6. qc_mold
+        GoldenCase(
+            case_id="role_qc_mold_allowed_pqc",
+            question="Đếm số phiếu kiểm tra PQC trong tháng 10/2026 theo kết quả IQC.",
+            history=(),
+            user={"id": "role:qc_mold"},
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="qc_pqc_lines",
+            dry_dimensions=("qc_result",),
+            dry_metrics=("pqc_count",),
+            role_scope="qc_mold",
+        ),
+        GoldenCase(
+            case_id="role_qc_mold_denied_pr",
+            question="Liệt kê phiếu đề nghị mua hàng PR0 trong tháng 10/2026.",
+            history=(),
+            user={"id": "role:qc_mold"},
+            expected_statuses=("insufficient_evidence", "empty", "forbidden", "answered"),
+            forbidden_datasets=("purchase_requests",),
+            role_scope="qc_mold",
+        ),
+        # 7. finance
+        GoldenCase(
+            case_id="role_finance_allowed_gl",
+            question="Tổng hợp phát sinh nợ và có sổ cái theo tài khoản trong tháng 10/2026.",
+            history=(),
+            user={"id": "role:finance"},
+            expected_statuses=("answered", "partial", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="gl_account_movements",
+            dry_dimensions=("account",),
+            dry_metrics=("debit_vnd", "credit_vnd"),
+            role_scope="finance",
+        ),
+        GoldenCase(
+            case_id="role_finance_denied_mes_oee",
+            question="So sánh OEE trung bình của các nhóm máy trong tháng 10/2026.",
+            history=(),
+            user={"id": "role:finance"},
+            expected_statuses=("insufficient_evidence", "empty", "forbidden", "answered"),
+            forbidden_datasets=("mes_oee_daily",),
+            role_scope="finance",
+        ),
+    ]
+
+
+def _build_eval_grants(cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    all_reports = [r["id"] for r in cfg["reports"]]
+    all_datasets = [k for k, v in cfg["semantic_contracts"].items() if isinstance(v, dict) and v.get("status") == "approved"]
+    grants: dict[str, dict[str, Any]] = {
+        "golden-eval": {"erp_user_id": 11, "reports": all_reports, "semantic_datasets": all_datasets},
+        "legacy-reports-only": {"erp_user_id": 11, "reports": all_reports, "semantic_datasets": []},
+    }
+    profiles_path = ROOT / "config/erp-grant-profiles.json"
+    if profiles_path.is_file():
+        profiles = json.loads(profiles_path.read_text(encoding="utf-8"))
+        user_rows = [
+            {"webui_user_id": f"role:{rname}", "erp_user_id": 11, "roles": [rname]}
+            for rname in (profiles.get("roles") or {})
+        ]
+        grants.update(compile_user_grants(user_rows, config=cfg, profiles=profiles))
+    return grants
 
 
 async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
     cfg = load_erp_config(ROOT)
-    all_reports = [r["id"] for r in cfg["reports"]]
-    all_datasets = list(cfg["semantic_contracts"])
-    grants = {"golden-eval": {"erp_user_id": 11, "reports": all_reports, "semantic_datasets": all_datasets}}
+    grants = _build_eval_grants(cfg)
 
     async def dry_db(sql, params, limits):
         if "AS _probe" in sql:
@@ -915,28 +1986,52 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
                 hints = extract_context_hints(case.question)
                 months = hints.get("detected_months") or []
                 dates = hints.get("detected_dates_iso") or []
-                if not c.get("require_bounded_date", True):
-                    filters = []
-                elif len(dates) >= 2:
+                if len(dates) >= 2 and df in c.get("filters", {}):
                     filters = [{"field": df, "op": "gte", "value": min(dates)}, {"field": df, "op": "lte", "value": max(dates)}]
-                elif len(dates) == 1:
+                elif len(dates) == 1 and df in c.get("filters", {}):
                     filters = [{"field": df, "op": "eq", "value": dates[0]}]
-                elif months:
+                elif months and df in c.get("filters", {}):
                     filters = [{"field": df, "op": "gte", "value": months[0]["start"]}, {"field": df, "op": "lte", "value": months[0]["end"]}]
+                elif not c.get("require_bounded_date", True):
+                    filters = []
                 else:
                     filters = [{"field": df, "op": "gte", "value": "2026-10-01"}, {"field": df, "op": "lte", "value": "2026-10-31"}]
                 if ds == "purchase_requests":
                     filters = [{"field": "day", "op": "gte", "value": "2026-08-01"}, {"field": "day", "op": "lte", "value": "2026-08-31"}]
                     dim = "pr_no"
-                return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps({"dataset": ds, "dimensions": [dim], "metrics": [metric], "filters": filters, "limit": 5})}}]}
+                filters.extend({"field": field, "op": "eq", "value": value} for field, value in case.dry_equalities)
+                plan = {
+                    "dataset": ds,
+                    "dimensions": list(case.dry_dimensions or (dim,)),
+                    "metrics": list(case.dry_metrics or (metric,)),
+                    "filters": filters,
+                    "limit": 5,
+                }
+                return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps(plan)}}]}
+            if case.forbidden_datasets:
+                if messages[-1]["role"] == "tool":
+                    return {"content": json.dumps({"answer": "Bạn không có quyền truy cập tập dữ liệu này.", "source_ids": []})}
+                return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps({"dataset": case.forbidden_datasets[0], "dimensions": ["day"], "metrics": ["quantity"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]})}}]}
             tool = case.expected_tools[0] if case.expected_tools else "query_inventory_by_warehouse"
             args = {"material": "QC7-5146-000", "date_as_of": "2026-10-20"}
-            if tool in ("query_allowed_records",):
-                args = {"report_id": "sales_lines", "material": "QC7-5146-000", "date_from": "2026-10-01", "date_to": "2026-10-20"}
+            if tool == "query_allowed_records":
+                args = {"report_id": case.expected_report or "sales_lines", "material": "QC7-5146-000", "date_from": "2026-10-01", "date_to": "2026-10-20"}
             elif tool == "query_label_serial_trace":
                 args = {"serial_code": "20220403000007445110"}
             elif tool == "query_lot_trace":
                 args = {"lookup_code": "QC7-5146-000"}
+            elif tool == "query_customer_info":
+                args = {"query_text": "Canon"}
+            elif tool in ("query_receipt_lines", "query_replacement_orders"):
+                args = {"material": "QC7-5146-000", "date_from": "2026-10-01", "date_to": "2026-10-20"}
+            elif tool == "query_sales_order_price_gaps":
+                args = {"customer": "KH0015", "date_from": "2026-10-01", "date_to": "2026-10-20"}
+            elif tool in ("query_material_customer", "query_forecast_po", "query_mold_label_stock", "query_packaging_spec", "query_qc_status"):
+                args = {"material": "QC7-5146-000"}
+            elif tool == "query_mold_profile":
+                args = {"mold": "K_425-00107-V2", "material": "425-00107-2"}
+            elif tool == "query_delivery_order":
+                args = {"delivery_code": "001-2611-002083"}
             return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": tool, "arguments": json.dumps(args)}}]}
 
         res = await run_agent(case.question, user=case.user, model=mock_model, backend=backend, limits=Limits(**cfg["limits"]), history=list(case.history))
@@ -956,9 +2051,7 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
     if not dsn:
         raise RuntimeError("Missing HTMP_AGENT_DB_DSN or HTMP_DB_* configuration for --live mode")
     cfg = load_erp_config(ROOT)
-    all_reports = [r["id"] for r in cfg["reports"]]
-    all_datasets = [k for k, v in cfg["semantic_contracts"].items() if isinstance(v, dict) and v.get("status") == "approved"]
-    grants = {"golden-eval": {"erp_user_id": 11, "reports": all_reports, "semantic_datasets": all_datasets}}
+    grants = _build_eval_grants(cfg)
     backend = ReportBackend(ROOT, cfg, grants, erp_query)
     key = os.getenv("VLLM_API_KEY", "")
     results = []
@@ -977,19 +2070,31 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
             )
             elapsed = round((time.monotonic() - t0) * 1000)
             reasons = []
+            reference_kind = _reference_kind(case)
+            reconciliation = "unavailable" if reference_kind == "no_sql_reference" else "skipped"
+            reference_rows = None
             if res["status"] not in case.expected_statuses:
                 reasons.append(f"unexpected status={res['status']} expected={case.expected_statuses}")
             used_tools = [v["tool"] for v in res.get("verified_results") or []]
             if case.expected_tools and not any(t in used_tools for t in case.expected_tools):
                 reasons.append(f"expected tool in {case.expected_tools}, got {used_tools}")
-            if case.expected_dataset:
-                ds_used = []
-                for v in res.get("verified_results") or []:
-                    if v["tool"] in ("query_semantic_plan", "query_semantic_join"):
-                        cid = str(v["result"].get("contract_id") or "")
-                        ds_used.extend(cid.split("+") if "+" in cid else [cid])
-                if case.expected_dataset not in ds_used:
-                    reasons.append(f"expected dataset {case.expected_dataset}, got {ds_used}")
+            semantic_results = [
+                {key: v["result"].get(key) for key in ("contract_id", "status", "returned_rows", "total_rows")}
+                for v in res.get("verified_results") or []
+                if v["tool"] in ("query_semantic_plan", "query_semantic_join")
+            ]
+            ds_used = {dataset for item in semantic_results for dataset in (item["contract_id"] or "").split("+")}
+            if case.expected_dataset and case.expected_dataset not in ds_used:
+                reasons.append(f"expected dataset {case.expected_dataset}, got {sorted(ds_used)}")
+            missing_join_datasets = set(case.expected_join_datasets) - ds_used
+            if missing_join_datasets:
+                reasons.append(f"missing requested datasets: {', '.join(sorted(missing_join_datasets))}")
+            leaked_datasets = ds_used & set(case.forbidden_datasets)
+            if leaked_datasets:
+                reasons.append(f"forbidden datasets accessed: {', '.join(sorted(leaked_datasets))}")
+            leaked_tools = set(used_tools) & set(case.forbidden_tools)
+            if leaked_tools:
+                reasons.append(f"forbidden tools accessed: {', '.join(sorted(leaked_tools))}")
             ans = (res.get("display_markdown") or "") + " " + (res.get("answer") or "")
             if any("\u4e00" <= ch <= "\u9fff" for ch in ans):
                 reasons.append("cjk_leaked")
@@ -998,18 +2103,22 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
                     reasons.append(f"forbidden_text:{bad}")
             if case.must_contain_any and not any(good.lower() in ans.lower() for good in case.must_contain_any):
                 reasons.append(f"missing_any:{case.must_contain_any}")
-            if case.reconcile_sql and case.reconcile_check and not reasons:
+            if case.reconcile_sql and case.reconcile_check and (case.reconcile_scoped or not reasons):
                 try:
                     async with await psycopg.AsyncConnection.connect(dsn, connect_timeout=10, row_factory=dict_row) as conn:
                         async with conn.cursor() as cur:
                             await cur.execute("SET TRANSACTION READ ONLY")
                             await cur.execute("SELECT set_config('statement_timeout', '10000', true)")
-                            await cur.execute(case.reconcile_sql)
+                            params = (backend.grant(case.user)["erp_user_id"],) if case.reconcile_scoped else None
+                            await cur.execute(case.reconcile_sql, params)
                             db_rows = await cur.fetchall()
+                    reference_rows = len(db_rows)
                     ok, note = case.reconcile_check(res, db_rows)
+                    reconciliation = "passed" if ok else "failed"
                     if not ok:
                         reasons.append(f"reconcile_failed({note})")
                 except Exception as exc:
+                    reconciliation = "error"
                     reasons.append(f"reconcile_error:{exc.__class__.__name__}")
             item = {
                 "case": case.case_id,
@@ -1017,6 +2126,10 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
                 "tools": used_tools,
                 "tool_errors": res["metrics"]["tool_errors"],
                 "passed": not reasons,
+                "reference_kind": reference_kind,
+                "reconciliation": reconciliation,
+                "reference_rows": reference_rows,
+                "semantic_results": semantic_results,
                 "reasons": reasons,
                 "latency_ms": elapsed,
             }
@@ -1030,10 +2143,11 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--dry-run", action="store_true")
     group.add_argument("--live", action="store_true")
+    group.add_argument("--coverage", action="store_true", help="Inventory test cases and SQL references without model or DB calls")
     parser.add_argument("--model", default=os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b"))
     parser.add_argument("--model-url", default=os.getenv("HTMP_AGENT_MODEL_URL", "http://127.0.0.1:8000/v1/"))
     parser.add_argument("--min-pass-rate", type=float, default=0.85)
-    parser.add_argument("--suite", choices=("golden", "random", "holdout", "all"), default="golden")
+    parser.add_argument("--suite", choices=("golden", "random", "holdout", "roles", "all"), default="golden")
     args = parser.parse_args()
 
     if args.suite == "golden":
@@ -1042,8 +2156,13 @@ def main() -> int:
         cases = build_random_cases()
     elif args.suite == "holdout":
         cases = build_holdout_cases()
+    elif args.suite == "roles":
+        cases = build_role_cases()
     else:
-        cases = build_golden_cases() + build_random_cases() + build_holdout_cases()
+        cases = build_golden_cases() + build_random_cases() + build_holdout_cases() + build_role_cases()
+    if args.coverage:
+        print(json.dumps(_coverage_inventory(cases, load_erp_config(ROOT)), ensure_ascii=False, indent=2))
+        return 0
     results = asyncio.run(_run_dry_eval(cases) if args.dry_run else _run_live_eval(cases, args.model, args.model_url))
     latencies = sorted(r["latency_ms"] for r in results) or [0]
     passed = sum(1 for r in results if r["passed"])
@@ -1057,6 +2176,11 @@ def main() -> int:
         "p50_ms": latencies[math.ceil(len(latencies) * 0.5) - 1],
         "p95_ms": latencies[math.ceil(len(latencies) * 0.95) - 1],
     }
+    if args.live:
+        by_reference: dict[str, Counter] = {}
+        for result in results:
+            by_reference.setdefault(result["reference_kind"], Counter())[result["reconciliation"]] += 1
+        summary["reconciliation"] = {kind: dict(counts) for kind, counts in by_reference.items()}
     print(json.dumps({"summary": summary}, ensure_ascii=False))
     return 0 if pass_rate >= args.min_pass_rate else 1
 
