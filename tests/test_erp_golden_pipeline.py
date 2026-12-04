@@ -13,14 +13,32 @@ from erp_ai.agent_backend import ReportBackend
 from erp_ai.context_hints import extract_context_hints
 from erp_ai.semantic_normalizer import normalize_semantic_plan, parse_plan_arguments
 from erp_ai.semantic_query import PlanError, compile_query
-from erp_ai.semantic_request import explicit_named_filter_group, require_semantic_request
-from scripts.eval_erp_golden import GoldenCase, _coverage_inventory, build_golden_cases, build_holdout_cases, build_random_cases, build_role_cases
+from erp_ai.semantic_request import RequestPlanError, explicit_named_filter_group, require_semantic_request
+from scripts.eval_erp_golden import (
+    GoldenCase, _coverage_inventory, _has_report_result, build_golden_cases,
+    build_holdout_cases, build_random_cases, build_role_cases,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / "config/erp-agent.json").read_text())
 
 
 class SemanticNormalizerTests(unittest.TestCase):
+    def test_parenthetical_type_label_is_not_a_document_or_material_value(self):
+        contracts = CONFIG["semantic_contracts"]
+        for dataset, marker, field, question in (
+            ("sales_order_lines", "SO1", "doc_no", "Tổng hợp đơn đặt hàng bán (SO1) trong tháng 10/2026"),
+            ("purchase_receipt_lines", "PR1", "material", "Tổng hợp phiếu nhập mua hàng (PR1) trong tháng 10/2026"),
+        ):
+            with self.subTest(dataset=dataset):
+                condition = {"field": field, "op": "eq", "value": marker}
+                plan = {"dataset": dataset, "metrics": ["quantity"], "filters": [condition]}
+                self.assertEqual(normalize_semantic_plan(plan, contracts, question=question)["filters"], [])
+                explicit = f"{question} của mã {marker}"
+                self.assertEqual(normalize_semantic_plan(plan, contracts, question=explicit)["filters"], [condition])
+                compound = [{"any": [condition, {"field": field, "op": "eq", "value": "CODE-2"}]}]
+                self.assertEqual(normalize_semantic_plan(plan | {"filters": compound}, contracts, question=question)["filters"], compound)
+
     def test_explicit_period_applies_to_every_date_bounded_join_leg(self):
         days = [
             {"field": "day", "op": "gte", "value": "2026-10-01"},
@@ -203,6 +221,28 @@ class SemanticNormalizerTests(unittest.TestCase):
 
 
 class GoldenReconciliationTests(unittest.TestCase):
+    def test_scoped_references_bind_the_same_identity_in_each_branch(self):
+        cases = build_golden_cases() + build_random_cases() + build_holdout_cases() + build_role_cases()
+        for case in cases:
+            if not case.reconcile_scoped:
+                continue
+            with self.subTest(case=case.case_id):
+                self.assertIn("%(erp_user_id)s", case.reconcile_sql)
+                self.assertNotIn("%s", case.reconcile_sql)
+                # Validate placeholder names, including references with repeated bindings.
+                case.reconcile_sql % {"erp_user_id": 1}
+
+    def test_shared_report_tool_requires_a_result_for_the_expected_report(self):
+        case = next(c for c in build_random_cases() if c.expected_report == "sales_lines")
+        report = next(r for r in CONFIG["reports"] if r["id"] == "sales_lines")
+        item = {"tool": "query_allowed_records", "arguments": {"report_id": "receipt_lines"}, "result": {"rows": []}}
+        result = {"verified_results": [item]}
+        self.assertFalse(_has_report_result(case, result, report))
+        item["arguments"]["report_id"] = "sales_lines"
+        self.assertTrue(_has_report_result(case, result, report))
+        item["tool"] = "describe_table"
+        self.assertFalse(_has_report_result(case, result, report))
+
     def test_coverage_inventory_does_not_promote_routing_to_scoped_reference(self):
         cases = build_golden_cases() + build_random_cases() + build_holdout_cases() + build_role_cases()
         inventory = _coverage_inventory(cases, CONFIG)
@@ -327,6 +367,23 @@ class ContextHintsAndToolPruningTests(unittest.IsolatedAsyncioTestCase):
                 "requested_code_not_preserved",
                 {"pr_no": "PR-1", "pr_count": 1},
             ),
+            (
+                "purchase_receipt_lines",
+                "Tổng số lượng nhập mua hàng (PR1) trong tháng 10/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+                {"dimensions": ["warehouse", "unit"], "metrics": ["quantity"],
+                 "filters": [*days, {"field": "material", "op": "eq", "value": "PR1"}]},
+                {"dimensions": ["warehouse", "unit"], "metrics": ["quantity"], "filters": days},
+                "ungrounded_code_filter",
+                {"warehouse": "K01", "unit": "PCS", "quantity": 12},
+            ),
+            (
+                "mes_downtime_lines",
+                "Thống kê thời gian dừng máy trong tháng 10/2026 theo nhóm nguyên nhân dừng máy.",
+                {"dimensions": ["reason_group", "reason_name"], "metrics": ["stop_minutes"], "filters": days, "limit": 10},
+                {"dimensions": ["reason_group"], "metrics": ["stop_minutes"], "filters": days, "limit": 10},
+                "requested_projection_not_preserved",
+                {"reason_group": "Bảo trì", "stop_minutes": 42},
+            ),
         ]
         for dataset, question, invalid, valid, error_code, row in cases:
             with self.subTest(dataset=dataset):
@@ -351,6 +408,19 @@ class ContextHintsAndToolPruningTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result["status"], "answered")
                 self.assertEqual(result["metrics"]["tool_errors"], 1)
                 db.assert_awaited_once()
+                if valid.get("limit") == 10:
+                    args = json.loads(result["verified_results"][0]["arguments"]["plan_json"])
+                    self.assertEqual(args["limit"], Limits().rows)
+
+    def test_grounded_code_filters_preserve_explicit_or_and_active_context(self):
+        plan = {"dataset": "warehouse_master", "dimensions": ["warehouse"], "filters": [
+            {"any": [{"field": "warehouse", "op": "eq", "value": code} for code in ("K01", "K02")]},
+        ]}
+        require_semantic_request("Tra kho K01 hoặc K02", [plan], CONFIG)
+        inherited_plan = dict(plan, filters=[{"field": "warehouse", "op": "eq", "value": "K01"}])
+        require_semantic_request("Tên kho đó là gì?", [inherited_plan], CONFIG, inherited_codes=("K01",))
+        with self.assertRaisesRegex(PlanError, "ungrounded_code_filter"):
+            require_semantic_request("Tra K01", [plan], CONFIG)
 
     async def test_invalid_or_plan_can_be_repaired_before_any_query(self):
         db = AsyncMock(return_value=[{"warehouse": "SYNTH-QC", "warehouse_count": 1}])
@@ -873,6 +943,375 @@ class ContextHintsAndToolPruningTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(norm["limit"], 50)
         compiled = compile_query(norm, contracts, {"purchase_requests"}, 11)
         self.assertEqual(compiled.contract_id, "purchase_requests")
+
+    async def test_report_only_specs_table_marker_and_latest_lookup_fixes(self):
+        from erp_ai.semantic_request import requests_full_grouping
+
+        # 1. Report-only grants exclude semantic tools and surface retired legacy reports with cues.
+        report_only_backend = ReportBackend(
+            ROOT,
+            copy.deepcopy(CONFIG),
+            {"reports_only": {"erp_user_id": 11, "reports": [r["id"] for r in CONFIG["reports"]], "semantic_datasets": []}},
+            AsyncMock(return_value=[]),
+        )
+        fc_names = [s["function"]["name"] for s in report_only_backend.model_specs("Xem dự báo đơn hàng PO của mã QC7-5146-000.", user={"id": "reports_only"})]
+        self.assertIn("query_forecast_po", fc_names)
+        self.assertNotIn("query_semantic_plan", fc_names)
+        self.assertNotIn("search_semantic_datasets", fc_names)
+        mold_names = [s["function"]["name"] for s in report_only_backend.model_specs("Hồ sơ khuôn của mã K_425-00107-V2 và sản phẩm 425-00107-2.", user={"id": "reports_only"})]
+        self.assertIn("query_mold_profile", mold_names)
+        self.assertNotIn("query_semantic_plan", mold_names)
+
+        # 2. Source table marker in parentheses triggers marker-specific drop-filter hint, and trailing period keeps full grouping.
+        q_ct70 = "Thống kê sổ chi tiết nhập xuất kho theo vị trí và mã nhập xuất (ct70bsp) trong tháng 10/2026."
+        contracts = CONFIG["semantic_contracts"]
+        self.assertTrue(requests_full_grouping(q_ct70, [contracts["warehouse_stock_detail_ledger"]], CONFIG["field_catalog"]))
+        bad_ct70 = {
+            "dataset": "warehouse_stock_detail_ledger",
+            "dimensions": ["location", "txn_code", "unit"],
+            "metrics": ["in_qty", "out_qty"],
+            "filters": [
+                {"field": "material", "op": "eq", "value": "CT70BSP"},
+                {"field": "day", "op": "gte", "value": "2026-10-01"},
+                {"field": "day", "op": "lte", "value": "2026-10-31"},
+            ],
+        }
+        with self.assertRaises(PlanError) as err_ctx:
+            require_semantic_request(q_ct70, [bad_ct70], CONFIG)
+        self.assertEqual(str(err_ctx.exception), "ungrounded_code_filter")
+        self.assertIn("tên bảng", getattr(err_ctx.exception, "hint", ""))
+
+        # 3. Document-key and latest-record lookups waive date bounds only when declared & explicitly requested.
+        latest_po_plan = {
+            "dataset": "purchase_order_lines",
+            "dimensions": ["po_no", "day", "unit"],
+            "metrics": ["avg_price_vnd"],
+            "filters": [{"field": "material", "op": "eq", "value": "ABS014B"}],
+            "order_by": [{"field": "day", "direction": "desc"}],
+            "limit": 1,
+        }
+        q_latest_po = "Giá mua của mã nhựa ABS014B hiện tại theo bảng giá nhà cung cấp là bao nhiêu và đơn PO gần nhất mua giá nào?"
+        require_semantic_request(q_latest_po, [latest_po_plan], CONFIG)
+        compiled_po = compile_query(latest_po_plan, contracts, {"purchase_order_lines"}, 11)
+        self.assertIn("ABS014B", compiled_po.parameters)
+        with self.assertRaisesRegex(PlanError, "bounded_date_range_required"):
+            require_semantic_request("Giá mua trung bình mã nhựa ABS014B theo PO là bao nhiêu?", [latest_po_plan], CONFIG)
+
+        # 4. Multi-part price+PO query nudges omitted purchase_order_lines and marks explicit clarification as partial.
+        async def two_part_db(sql, params, limits):
+            if "public.ph94" in sql:
+                return [{"po_no": "001-2604-000609", "day": "2026-04-24", "unit": "KG", "avg_price_vnd": 82673, "__total_rows": 1}]
+            return []
+
+        self.backend.db = two_part_db
+        step = 0
+
+        async def nudge_price_po_model(messages, specs):
+            nonlocal step
+            step += 1
+            if step == 1:
+                return {"tool_calls": [{"id": "p1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps({
+                    "dataset": "purchase_prices_current", "dimensions": ["supplier_name", "unit"], "metrics": ["unit_price_vnd"],
+                    "filters": [{"field": "material", "op": "eq", "value": "ABS014B"}], "order_by": [{"field": "unit_price_vnd", "direction": "desc"}], "limit": 5,
+                })}}]}
+            if step == 2:
+                return {"content": json.dumps({"answer": "Chưa có giá hiện hành; cần thêm ngày cho PO.", "source_ids": []})}
+            if step == 3:
+                self.assertIn("purchase_order_lines", messages[-1]["content"])
+                return {"tool_calls": [{"id": "p2", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps(latest_po_plan)}}]}
+            sids = [s["id"] for v in json.loads(messages[-1]["content"]).get("sources", []) for s in ([v] if isinstance(v, dict) else [])]
+            return {"content": json.dumps({"answer": "Đơn PO gần nhất có giá 82.673 VND.", "source_ids": sids})}
+
+        res_two = await run_agent(q_latest_po, user={"id": "u"}, model=nudge_price_po_model, backend=self.backend)
+        self.assertEqual(res_two["status"], "answered")
+        self.assertEqual([v["result"]["contract_id"] for v in res_two["verified_results"]], ["purchase_prices_current", "purchase_order_lines"])
+
+        async def ask_period_after_verified_model(messages, specs):
+            if messages[-1]["role"] == "tool":
+                return {"content": json.dumps({"answer": "Vui lòng cho biết khoảng ngày cần xem cho phần còn lại?", "source_ids": []})}
+            if any(m["role"] == "assistant" for m in messages):
+                return {"content": json.dumps({"answer": "Vui lòng cho biết khoảng ngày cần xem cho phần còn lại?", "source_ids": []})}
+            return {"tool_calls": [{"id": "p1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps({
+                "dataset": "purchase_prices_current", "dimensions": ["supplier_name", "unit"], "metrics": ["unit_price_vnd"],
+                "filters": [{"field": "material", "op": "eq", "value": "ABS014B"}], "order_by": [{"field": "unit_price_vnd", "direction": "desc"}], "limit": 5,
+            })}}]}
+
+        res_partial = await run_agent("Giá mua của mã ABS014B hiện tại theo bảng giá nhà cung cấp?", user={"id": "u"}, model=ask_period_after_verified_model, backend=self.backend)
+        self.assertEqual(res_partial["status"], "partial")
+
+        # 5. Forbidden-field errors suggest allowed datasets supporting those fields (and never leak forbidden ones).
+        err_wrong_ds = await self.backend.execute(
+            "query_semantic_plan",
+            {
+                "dataset": "sales_order_lines",
+                "dimensions": ["doc_no"],
+                "metrics": ["quantity"],
+                "filters": [{"field": "day", "op": "eq", "value": "2026-08-13"}, {"field": "requester_name", "op": "contains", "value": "Bá Thành"}],
+            },
+            {"id": "u"},
+            Limits(),
+            question="13/8/2026 , Bá Thành đã đặt mua những gì",
+        )
+        self.assertEqual(err_wrong_ds.get("error_code"), "filter_forbidden")
+        suggested_ids = [d["id"] for d in err_wrong_ds.get("suggested_datasets") or ()]
+        self.assertIn("purchase_order_lines", suggested_ids)
+        self.assertIn("purchase_requests", suggested_ids)
+
+        # 6. Out-of-scope domain queries for restricted roles surface permission_scope_warning without unrelated datasets,
+        # while allowed report lookups (e.g. finance -> sales_order_price_gaps) are not blocked.
+        from scripts.eval_erp_golden import _build_eval_grants
+        role_backend = ReportBackend(ROOT, copy.deepcopy(CONFIG), _build_eval_grants(CONFIG), AsyncMock(return_value=[]))
+        fin_denied = role_backend.retrieve("So sánh OEE trung bình của các nhóm máy trong tháng 10/2026.", {"id": "role:finance"})
+        self.assertIn("permission_scope_warning", fin_denied.get("context_hints") or {})
+        self.assertEqual(fin_denied.get("semantic_datasets"), [])
+        fin_report_ok = role_backend.retrieve("Kiểm tra các dòng đơn hàng bán chưa link giá chuẩn của khách KH0015 từ 2026-10-01 đến 2026-10-20.", {"id": "role:finance"})
+        self.assertNotIn("permission_scope_warning", fin_report_ok.get("context_hints") or {})
+
+        async def plain_refusal_model(messages, specs):
+            return {"content": "Xin lỗi, bạn không có quyền xem dữ liệu OEE."}
+
+        res_forb = await run_agent("So sánh OEE trung bình của các nhóm máy trong tháng 10/2026.", user={"id": "role:finance"}, model=plain_refusal_model, backend=role_backend)
+        self.assertEqual(res_forb["status"], "forbidden")
+
+    async def test_latest_lookup_empty_guessed_date_emits_drop_date_hint(self):
+        calls = []
+
+        async def mock_db(sql, params, limits):
+            calls.append((sql, params))
+            if len(calls) == 1:
+                return []
+            return [{"day": "2026-04-24", "po_no": "001-2604-000609", "currency": "VND", "unit": "KG", "avg_price_vnd": 82673}]
+
+        backend = ReportBackend(
+            ROOT,
+            copy.deepcopy(CONFIG),
+            {"u": {"erp_user_id": 1, "reports": [], "semantic_datasets": ["purchase_order_lines"]}},
+            mock_db,
+        )
+        res1 = await backend.execute(
+            "query_semantic_plan",
+            {
+                "dataset": "purchase_order_lines",
+                "dimensions": ["day", "po_no", "currency", "unit"],
+                "metrics": ["avg_price_vnd"],
+                "filters": [
+                    {"field": "material", "op": "eq", "value": "ABS014B"},
+                    {"field": "day", "op": "gte", "value": "2026-11-03"},
+                    {"field": "day", "op": "lte", "value": "2026-12-03"},
+                ],
+                "order_by": [{"field": "day", "direction": "desc"}],
+                "limit": 5,
+            },
+            user={"id": "u"},
+            limits=Limits(),
+            question="mã ABS014B đơn PO gần nhất mua giá nào?",
+        )
+        self.assertEqual(res1["status"], "empty")
+        hint = res1.get("hint", "")
+        self.assertIn("BỎ toàn bộ bộ lọc ngày", hint)
+        self.assertIn("dimensions", hint)
+
+        res2 = await backend.execute(
+            "query_semantic_plan",
+            {
+                "dataset": "purchase_order_lines",
+                "dimensions": ["day", "po_no", "currency", "unit"],
+                "metrics": ["avg_price_vnd"],
+                "filters": [{"field": "material", "op": "eq", "value": "ABS014B"}],
+                "order_by": [{"field": "day", "direction": "desc"}],
+                "limit": 5,
+            },
+            user={"id": "u"},
+            limits=Limits(),
+            question="mã ABS014B đơn PO gần nhất mua giá nào?",
+        )
+        self.assertEqual(res2["status"], "complete")
+        self.assertEqual(res2["rows"][0]["avg_price_vnd"], 82673)
+
+    async def test_verified_tool_result_codes_ground_followup_plan_filters(self):
+        async def mock_db(sql, params, limits):
+            if "dmnndungmay" in sql:
+                return [{"machine": "DUC-0065", "stop_minutes": 15950.15}]
+            return [{"machine": "DUC-0065", "availability_pct": 40.41, "oee_pct": 36.45}]
+
+        backend = ReportBackend(
+            ROOT,
+            copy.deepcopy(CONFIG),
+            {"u": {"erp_user_id": 1, "reports": [], "semantic_datasets": ["mes_downtime_lines", "mes_oee_daily"]}},
+            mock_db,
+        )
+        rounds = 0
+
+        async def two_hop_model(messages, specs):
+            nonlocal rounds
+            rounds += 1
+            if rounds == 1:
+                return {
+                    "tool_calls": [{
+                        "id": "t1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "mes_downtime_lines",
+                                "dimensions": ["machine"],
+                                "metrics": ["stop_minutes"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                                ],
+                                "order_by": [{"field": "stop_minutes", "direction": "desc"}],
+                                "limit": 5,
+                            }),
+                        },
+                    }]
+                }
+            if rounds == 2:
+                tool_payload = json.loads(messages[-1]["content"])
+                self.assertIn("mes_oee_daily", tool_payload.get("next_step_note", ""))
+                return {
+                    "tool_calls": [{
+                        "id": "t2",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "mes_oee_daily",
+                                "dimensions": ["machine"],
+                                "metrics": ["availability_pct", "oee_pct"],
+                                "filters": [
+                                    {"field": "machine", "op": "in", "value": ["DUC-0065"]},
+                                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                                ],
+                                "order_by": [{"field": "machine", "direction": "asc"}],
+                                "limit": 5,
+                            }),
+                        },
+                    }]
+                }
+            srcs = [
+                json.loads(m["content"])["sources"][0]["id"]
+                for m in messages
+                if m.get("role") == "tool" and "sources" in m.get("content", "")
+            ]
+            return {"content": json.dumps({"answer": "DUC-0065 dừng 15950.15 phút, OEE 36.45%.", "source_ids": srcs})}
+
+        res = await run_agent(
+            "Top 5 máy dừng lâu nhất tháng 10/2026 kèm OEE và khả dụng của từng máy",
+            user={"id": "u"},
+            model=two_hop_model,
+            backend=backend,
+        )
+        self.assertEqual(res["metrics"]["tool_errors"], 0)
+        self.assertEqual(res["status"], "answered")
+        self.assertEqual(len(res["verified_results"]), 2)
+
+    async def test_raw_sql_column_error_suggests_standard_field_and_ungrounded_drop_hint(self):
+        backend = ReportBackend(
+            ROOT,
+            copy.deepcopy(CONFIG),
+            {"u": {"erp_user_id": 1, "reports": [], "semantic_datasets": ["sales_delivery_lines", "planning_bom_and_alternatives"]}},
+            db=None,
+        )
+        err = await backend.execute(
+            "query_semantic_plan",
+            {
+                "dataset": "sales_delivery_lines",
+                "dimensions": ["material", "unit"],
+                "metrics": ["quantity"],
+                "filters": [
+                    {"field": "doc_no", "op": "eq", "value": "001-2611-002083"},
+                    {"field": "ngay_ct", "op": "eq", "value": "2026-11-26"},
+                ],
+            },
+            user={"id": "u"},
+            limits=Limits(),
+            question="Kiểm tra phiếu xuất bán số 001-2611-002083 ngày 2026-11-26 xuất những mã hàng nào",
+        )
+        self.assertEqual(err.get("error_code"), "filter_forbidden")
+        self.assertIn("'ngay_ct' -> 'day'", err.get("hint", ""))
+        self.assertIn("KHÔNG bỏ", err.get("hint", ""))
+
+        with self.assertRaises(RequestPlanError) as err_ctx:
+            require_semantic_request(
+                "Tra danh mục nhựa thay thế và tỷ lệ hao hụt BOM KHSX theo mã thành phẩm.",
+                [{
+                    "dataset": "planning_bom_and_alternatives",
+                    "dimensions": ["material"],
+                    "metrics": ["loss_pct"],
+                    "filters": [{"field": "product_code", "op": "eq", "value": "TP-001"}],
+                }],
+                CONFIG,
+            )
+        self.assertEqual(str(err_ctx.exception), "ungrounded_code_filter")
+        self.assertIn("BỎ điều kiện 'product_code'", err_ctx.exception.hint)
+
+    async def test_cross_module_risk_prioritizes_datasets_and_blocks_premature_conclusion(self):
+        contracts = CONFIG["semantic_contracts"]
+        all_ds = ReportBackend(
+            ROOT,
+            copy.deepcopy(CONFIG),
+            {"u": {"erp_user_id": 1, "reports": [], "semantic_datasets": sorted(contracts)}},
+            db=None,
+        ).semantic_datasets_for({"id": "u"}, include_cues=True)
+        hints = extract_context_hints(
+            "Đơn nào có nguy cơ trễ vì thiếu nguyên liệu dù đã có PO?",
+            datasets=all_ds,
+            contracts=contracts,
+        )
+        rec_ids = [d["id"] for d in hints.get("recommended_datasets", [])]
+        for expected_ds in ("sales_order_lines", "bom_materials", "planning_stock_snapshot", "planning_pending_po"):
+            self.assertIn(expected_ds, rec_ids)
+
+        async def empty_db(sql, params, limits):
+            return []
+
+        backend = ReportBackend(
+            ROOT,
+            copy.deepcopy(CONFIG),
+            {"u": {"erp_user_id": 1, "reports": [], "semantic_datasets": sorted(contracts)}},
+            empty_db,
+        )
+
+        async def premature_model(messages, specs):
+            if not any(m.get("role") == "tool" for m in messages):
+                return {
+                    "tool_calls": [{
+                        "id": "c1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "sales_delivery_orders",
+                                "dimensions": ["doc_no", "unit"],
+                                "metrics": ["quantity"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-12-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-12-31"},
+                                ],
+                                "order_by": [{"field": "quantity", "direction": "desc"}],
+                                "limit": 20,
+                            }),
+                        },
+                    }]
+                }
+            srcs = [
+                json.loads(m["content"])["sources"][0]["id"]
+                for m in messages
+                if m.get("role") == "tool" and "sources" in m.get("content", "")
+            ]
+            return {"content": json.dumps({"answer": "Không có đơn hàng nào có nguy cơ trễ.", "source_ids": srcs})}
+
+        res = await run_agent(
+            "Đơn nào có nguy cơ trễ vì thiếu nguyên liệu dù đã có PO?",
+            user={"id": "u"},
+            model=premature_model,
+            backend=backend,
+        )
+        self.assertEqual(res["status"], "insufficient_evidence")
+        self.assertNotIn("Không có đơn hàng nào có nguy cơ trễ", res["answer"])
+        self.assertIn("BOM hiệu lực", res["answer"])
 
 
 class DirectPipeTests(unittest.IsolatedAsyncioTestCase):

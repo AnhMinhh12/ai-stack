@@ -11,6 +11,8 @@ from erp_ai.semantic_catalog import (
     build_3serp_table_catalog,
     build_join_graph,
     enrich_contract_from_dictionary,
+    find_shared_join_keys,
+    recommended_joins_for,
     validate_semantic_contracts,
 )
 from erp_ai.semantic_executor import execute_joined_plan
@@ -643,6 +645,18 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("sales_order_lines", sales_grant["semantic_datasets"])
         self.assertNotIn("gl_account_movements", sales_grant["semantic_datasets"])
 
+    def test_runtime_grant_check_rejects_shared_fallback_and_invalid_assets(self):
+        from scripts.generate_erp_grants import check_runtime_grants
+
+        self.assertEqual(check_runtime_grants("{}", CONFIG)["reason"], "shared_fallback_active")
+        self.assertEqual(check_runtime_grants('{"*": {}}', CONFIG)["reason"], "wildcard_grant")
+        raw = {"user-demo": {"erp_user_id": 42, "semantic_datasets": ["sales_order_lines"]}}
+        self.assertEqual(check_runtime_grants(json.dumps(raw), CONFIG), {
+            "status": "configured", "principal_count": 1, "erp_identity_count": 1,
+        })
+        raw["user-demo"]["semantic_datasets"].append("unknown_dataset")
+        self.assertEqual(check_runtime_grants(json.dumps(raw), CONFIG)["reason"], "invalid_asset_grant")
+
     async def test_material_master_lookup_and_no_stale_bom_history_leak(self):
         loaded = load_erp_config(ROOT)
         async def mock_dmvt_db(*_):
@@ -1101,6 +1115,82 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
             select_active_history("Giá chuẩn hiện tại của mã DB2-F174B-10-00-80TG là bao nhiêu?", same_ent_hist),
             [],
         )
+
+    def test_inner_join_omits_right_leg_limit_and_guards_material_roles(self):
+        contracts = CONFIG["semantic_contracts"]
+        raw_3way_inner = {
+            "left": {
+                "dataset": "mes_downtime_lines",
+                "dimensions": ["machine"],
+                "metrics": ["stop_minutes"],
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                ],
+                "order_by": [{"field": "stop_minutes", "direction": "desc"}],
+                "limit": 5,
+            },
+            "right": {
+                "dataset": "mes_production_output",
+                "dimensions": ["machine"],
+                "metrics": ["complete_qty"],
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                ],
+            },
+            "extra_legs": [
+                {
+                    "dataset": "mes_oee_daily",
+                    "dimensions": ["machine"],
+                    "metrics": ["oee_pct"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-10-01"},
+                        {"field": "day", "op": "lte", "value": "2026-10-31"},
+                    ],
+                }
+            ],
+            "join_on": "machine",
+            "join_type": "inner",
+        }
+        norm_join = normalize_joined_plan(raw_3way_inner, contracts, max_rows=50)
+        self.assertEqual(norm_join["left"].get("limit"), 5)
+        self.assertNotIn("limit", norm_join["right"])
+        self.assertNotIn("limit", norm_join["extra_legs"][0])
+        cq = compile_joined_query(
+            norm_join,
+            contracts,
+            {"mes_downtime_lines", "mes_production_output", "mes_oee_daily"},
+            11,
+        )
+        leg0_cte = cq.sql.split("WITH _leg0 AS (", 1)[1].split("), _leg1 AS (", 1)[0]
+        leg1_cte = cq.sql.split("), _leg1 AS (", 1)[1].split("), _leg2 AS (", 1)[0]
+        leg2_cte = cq.sql.split("), _leg2 AS (", 1)[1].split(") SELECT ", 1)[0]
+        self.assertIn("LIMIT %s", leg0_cte)
+        self.assertNotIn("LIMIT %s", leg1_cte)
+        self.assertNotIn("LIMIT %s", leg2_cte)
+
+        # Product vs component material_role prevents cross-grain direct material joins.
+        self.assertEqual(
+            find_shared_join_keys(contracts["sales_delivery_orders"], contracts["planning_pending_po"]),
+            [],
+        )
+        self.assertEqual(
+            find_shared_join_keys(contracts["bom_materials"], contracts["planning_pending_po"]),
+            ["material"],
+        )
+        joins = recommended_joins_for(["bom_materials", "planning_pending_po"], contracts)
+        self.assertTrue(joins)
+        self.assertEqual(joins[0]["join_keys"], ["material"])
+        self.assertIn("caution", joins[0])
+
+        hints = extract_context_hints(
+            "Đơn nào có nguy cơ trễ vì thiếu nguyên liệu dù đã có PO?",
+            datasets=ReportBackend(ROOT, copy.deepcopy(CONFIG), {"u": {"erp_user_id": 11, "reports": [], "semantic_datasets": sorted(contracts)}}, db=None).semantic_datasets_for({"id": "u"}),
+            contracts=contracts,
+        )
+        self.assertIn("cross_module_guard", hints)
+        self.assertIn("bom_materials", hints["cross_module_guard"])
 
 
 if __name__ == "__main__":

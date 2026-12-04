@@ -15,7 +15,7 @@ from .semantic_executor import execute_joined_plan, execute_plan
 from .semantic_model import load_erp_config
 from .semantic_normalizer import _iter_leaf_filters, normalize_joined_plan, normalize_semantic_plan, parse_plan_arguments
 from .semantic_query import MAX_OR_BRANCHES, MIN_OR_BRANCHES, PlanError, _VN_DST, _VN_SRC, compile_filter_clauses, identifier
-from .semantic_request import explicit_code_filters, explicit_named_filter_group, requested_projection
+from .semantic_request import _LATEST_CUE, explicit_code_filters, explicit_named_filter_group, requested_projection
 from .semantic_retriever import _tokenize, has_word_cue, normalize_text, rank_datasets
 
 
@@ -342,9 +342,9 @@ class ReportBackend:
             result["semantic_metadata"] = {"status": "unavailable"}
         return result
 
-    def semantic_datasets_for(self, user, *, include_cues: bool = True):
+    def semantic_datasets_for(self, user, *, include_cues: bool = True, allowed_override: set[str] | None = None):
         contracts = self.config.get("semantic_contracts", {})
-        allowed = set(self.grant(user).get("semantic_datasets", []))
+        allowed = allowed_override if allowed_override is not None else set(self.grant(user).get("semantic_datasets", []))
         datasets = []
         for key in sorted(allowed):
             contract = contracts.get(key, {})
@@ -369,6 +369,10 @@ class ReportBackend:
                 item["max_date_span_days"] = int(contract["max_date_span_days"])
             if contract.get("notes"):
                 item["notes"] = contract["notes"]
+            if contract.get("document_key_filters"):
+                item["document_key_filters"] = contract["document_key_filters"]
+            if contract.get("latest_lookup_filters"):
+                item["latest_lookup_filters"] = contract["latest_lookup_filters"]
             if unit_reqs:
                 item["unit_requirements"] = unit_reqs
             if include_cues:
@@ -382,6 +386,100 @@ class ReportBackend:
                     item["retrieval_role"] = contract["retrieval_role"]
             datasets.append(item)
         return datasets
+
+    def _selected_lookup_tools(
+        self,
+        question: str,
+        history,
+        reports_iter,
+        *,
+        include_retired_fallback: bool = False,
+    ) -> tuple[set[str], set[str], set[str]]:
+        core_names: set[str] = set()
+        retired_when_semantic: set[str] = set()
+        selected_lookups: set[str] = set()
+        turn_ctx = resolve_turn_context(question, history)
+        text = _norm_hint_text(" ".join([*turn_ctx["topic_history"], question]))
+        detected_keys = set(turn_ctx["detected_entities"])
+        q_tokens_all = _tokenize(question or "", include_bigrams=True, drop_stopwords=True)
+        q_uni = {t for t in q_tokens_all if "_" not in t}
+        q_bi = {t for t in q_tokens_all if "_" in t}
+
+        for report in reports_iter:
+            tool_name = report.get("tool_name")
+            if not tool_name:
+                continue
+            if report.get("core_tool"):
+                core_names.add(tool_name)
+            if report.get("retired_when_semantic"):
+                retired_when_semantic.add(tool_name)
+            req_entities = report.get("require_detected_entities") or ()
+            if req_entities and not all(ent in detected_keys for ent in req_entities):
+                continue
+            cues = report.get("cues") or ()
+            exclude_cues = report.get("exclude_cues") or ()
+            matched_cue = any(
+                has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
+                for cue in cues
+            )
+            excluded = any(
+                has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
+                for cue in exclude_cues
+            )
+            if not matched_cue and not excluded and (include_retired_fallback or not report.get("retired_when_semantic")) and q_uni:
+                meta_text = f"{report.get('title', '')} {report.get('tool_description', '')}"
+                r_tokens_all = _tokenize(meta_text, include_bigrams=True, drop_stopwords=True)
+                r_uni = {t for t in r_tokens_all if "_" not in t}
+                r_bi = {t for t in r_tokens_all if "_" in t}
+                shared_uni = q_uni & r_uni
+                shared_bi = q_bi & r_bi
+                if len(shared_uni) >= 2 and (len(shared_bi) >= 1 or len(shared_uni) >= 3):
+                    matched_cue = True
+            if matched_cue and not excluded:
+                selected_lookups.add(tool_name)
+        return core_names, retired_when_semantic, selected_lookups
+
+    def _is_out_of_scope_semantic_query(
+        self,
+        query: str,
+        history,
+        user,
+        scoring_datasets: list[dict],
+        contracts: dict,
+        allowed_reports: dict,
+    ) -> bool:
+        """Detect when a restricted role clearly asks for a semantic domain outside its grant."""
+        if not query or not scoring_datasets:
+            return False
+        all_ids = {
+            k for k, c in contracts.items()
+            if isinstance(c, dict) and c.get("status") == "approved"
+            and c.get("scope") in ("erp_user_view", "sales_orders_scoped_v1", "curated_scoped_subquery")
+        }
+        allowed_ids = {ds["id"] for ds in scoring_datasets}
+        if not (all_ids - allowed_ids):
+            return False
+        domain_reports = [r for r in allowed_reports.values() if not r.get("core_tool")]
+        _, _, matched_reports = self._selected_lookup_tools(
+            query, history, domain_reports, include_retired_fallback=False,
+        )
+        if matched_reports:
+            return False
+        all_datasets = self.semantic_datasets_for(user, include_cues=True, allowed_override=all_ids)
+        ranked_all = rank_datasets(
+            query,
+            datasets=all_datasets,
+            contracts=contracts,
+            field_catalog=self.config.get("field_catalog"),
+            vector_hits=(),
+        )
+        if not ranked_all:
+            return False
+        best_all_score, best_all_ds = ranked_all[0]
+        if best_all_ds["id"] in allowed_ids:
+            return False
+        best_allowed_score = next((score for score, ds in ranked_all if ds["id"] in allowed_ids), 0.0)
+        return best_all_score >= max(10.0, best_allowed_score * 2.5)
 
     def retrieve(self, query, user, history=()):
         terms, allowed = tokens(query), self.allowed(user)
@@ -425,7 +523,18 @@ class ReportBackend:
             hints["requested_filters_by_dataset"] = named_filters
         if hints:
             result["context_hints"] = hints
-        if semantic_datasets:
+        out_of_scope = not named_filters and self._is_out_of_scope_semantic_query(
+            query, history, user, scoring_datasets, contracts, allowed,
+        )
+        if out_of_scope:
+            hints["recommended_datasets"] = []
+            hints.pop("available_joins", None)
+            hints["permission_scope_warning"] = (
+                "Yêu cầu tra cứu thuộc phân hệ hoặc tập dữ liệu ngoài phạm vi phân quyền của tài khoản hiện tại. "
+                "KHÔNG thay thế bằng tập dữ liệu khác; hãy từ chối rõ ràng với \"source_ids\": []."
+            )
+            result["semantic_datasets"] = []
+        elif semantic_datasets:
             if len(semantic_datasets) <= 16:
                 result["semantic_datasets"] = semantic_datasets
             else:
@@ -469,6 +578,7 @@ class ReportBackend:
         grant = self.grant(user) if user is not None else {}
         has_semantic = bool(grant.get("semantic_datasets"))
         has_reports = bool(grant.get("reports"))
+        allow_semantic = has_semantic if user is not None else True
         include_join = has_semantic and self._wants_cross_dataset_join(question, history=history, user=user)
         if has_semantic and not has_reports:
             base = [s for s in self.specs if s["function"]["name"] == "search_semantic_datasets"] + [STRUCTURED_SEMANTIC_SPEC]
@@ -476,61 +586,27 @@ class ReportBackend:
                 base.append(STRUCTURED_SEMANTIC_JOIN_SPEC)
             return base
 
-        core_names = {"search_semantic_datasets", "search_knowledge"}
-        retired_when_semantic = {"search_schema", "describe_table"}
-        turn_ctx = resolve_turn_context(question, history)
-        text = _norm_hint_text(" ".join([*turn_ctx["topic_history"], question]))
-        detected_keys = set(turn_ctx["detected_entities"])
-        selected_lookups = set()
-
-        q_tokens_all = _tokenize(question or "", include_bigrams=True, drop_stopwords=True)
-        q_uni = {t for t in q_tokens_all if "_" not in t}
-        q_bi = {t for t in q_tokens_all if "_" in t}
-
-        for report in self.reports.values():
-            tool_name = report.get("tool_name")
-            if not tool_name:
-                continue
-            if report.get("core_tool"):
-                core_names.add(tool_name)
-            if report.get("retired_when_semantic"):
-                retired_when_semantic.add(tool_name)
-            req_entities = report.get("require_detected_entities") or ()
-            if req_entities and not all(ent in detected_keys for ent in req_entities):
-                continue
-            cues = report.get("cues") or ()
-            exclude_cues = report.get("exclude_cues") or ()
-            matched_cue = any(
-                has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
-                for cue in cues
-            )
-            excluded = any(
-                has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
-                for cue in exclude_cues
-            )
-            if not matched_cue and not excluded and not report.get("retired_when_semantic") and q_uni:
-                meta_text = f"{report.get('title', '')} {report.get('tool_description', '')}"
-                r_tokens_all = _tokenize(meta_text, include_bigrams=True, drop_stopwords=True)
-                r_uni = {t for t in r_tokens_all if "_" not in t}
-                r_bi = {t for t in r_tokens_all if "_" in t}
-                shared_uni = q_uni & r_uni
-                shared_bi = q_bi & r_bi
-                if len(shared_uni) >= 2 and (len(shared_bi) >= 1 or len(shared_uni) >= 3):
-                    matched_cue = True
-            if matched_cue and not excluded:
-                selected_lookups.add(tool_name)
+        active_reports = self.allowed(user).values() if user is not None else self.reports.values()
+        report_cores, retired_reports, selected_lookups = self._selected_lookup_tools(
+            question, history, active_reports, include_retired_fallback=not allow_semantic,
+        )
+        core_names = {"search_knowledge"} | report_cores
+        if allow_semantic:
+            core_names.add("search_semantic_datasets")
+        retired_when_semantic = {"search_schema", "describe_table"} | retired_reports
 
         out = []
         for s in self.specs:
             name = s["function"]["name"]
             if name == "query_semantic_plan":
-                out.append(STRUCTURED_SEMANTIC_SPEC)
+                if allow_semantic:
+                    out.append(STRUCTURED_SEMANTIC_SPEC)
             elif name == "query_semantic_join":
                 if include_join:
                     out.append(STRUCTURED_SEMANTIC_JOIN_SPEC)
             elif name in core_names:
                 out.append(s)
-            elif has_semantic and name in retired_when_semantic:
+            elif allow_semantic and name in retired_when_semantic:
                 continue
             elif name in selected_lookups:
                 out.append(s)
@@ -748,6 +824,92 @@ class ReportBackend:
                 )
         return fallback_hint
 
+    @staticmethod
+    def _dataset_summary(ds: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": ds["id"],
+            "title": ds.get("title", ds["id"]),
+            "dimensions": ds.get("dimensions", ())[:12],
+            "metrics": ds.get("metrics", ()),
+            "filters": ds.get("filters", ())[:12],
+            "require_bounded_date": ds.get("require_bounded_date", True),
+        }
+
+    def _suggest_datasets_with_fields(
+        self,
+        user,
+        *,
+        exclude_ds: str | None,
+        required_fields: list[str],
+        section: str,
+        question: str = "",
+    ) -> list[dict]:
+        """Find allowed semantic datasets containing the requested fields when a wrong dataset is chosen."""
+        if not required_fields:
+            return []
+        scoring = self.semantic_datasets_for(user, include_cues=True)
+        req_set = set(required_fields)
+        exact = [ds for ds in scoring if ds["id"] != exclude_ds and req_set.issubset(set(ds.get(section) or ()))]
+        candidates = exact or [ds for ds in scoring if ds["id"] != exclude_ds and (req_set & set(ds.get(section) or ()))]
+        if not candidates:
+            return []
+        if question.strip():
+            ranked = rank_datasets(
+                question,
+                datasets=candidates,
+                contracts=self.config.get("semantic_contracts", {}),
+                field_catalog=self.config.get("field_catalog"),
+                vector_hits=(),
+            )
+            candidates = [ds for _, ds in ranked]
+        return [self._dataset_summary(ds) for ds in candidates[:4]]
+
+    @staticmethod
+    def _raw_field_aliases(contract: dict[str, Any] | None, section: str) -> dict[str, str]:
+        if not isinstance(contract, dict):
+            return {}
+        valid = set((contract.get(section) or {}).keys())
+        sql = contract.get("source_sql") or ""
+        if not valid or not sql:
+            return {}
+        skip = {"end", "null", "then", "else", "as", "from", "select", "and", "or", "case", "when", "cast"}
+        aliases: dict[str, str] = {}
+        for match in re.finditer(r"\b([a-z_][a-z0-9_]*)\s+AS\s+([a-z_][a-z0-9_]*)\b", sql, re.I):
+            raw_col, alias = match.group(1).lower(), match.group(2)
+            if raw_col not in skip and alias in valid and raw_col != alias.lower():
+                aliases.setdefault(raw_col, alias)
+        return aliases
+
+    def _attach_field_alternatives(
+        self,
+        err: dict[str, Any],
+        user,
+        *,
+        exclude_ds: str | None,
+        bad_fields: list[str],
+        section: str,
+        label: str,
+        question: str = "",
+    ) -> None:
+        c_meta = (self.config.get("semantic_contracts") or {}).get(exclude_ds or "")
+        raw_aliases = self._raw_field_aliases(c_meta, section)
+        renames = [(bf, raw_aliases[bf.lower()]) for bf in bad_fields if isinstance(bf, str) and bf.lower() in raw_aliases]
+        if renames:
+            rename_text = ", ".join(f"'{bf}' -> '{target}'" for bf, target in renames)
+            err["hint"] = (
+                f"Trường {', '.join(bf for bf, _ in renames)} là tên cột SQL thô; HÃY ĐỔI SANG tên trường chuẩn "
+                f"({rename_text}), KHÔNG bỏ điều kiện/cột này và GỌI LẠI NGAY query_semantic_plan."
+            )
+        remaining_bad = [bf for bf in bad_fields if not (isinstance(bf, str) and bf.lower() in raw_aliases)]
+        if not remaining_bad:
+            return
+        alt_ds = self._suggest_datasets_with_fields(
+            user, exclude_ds=exclude_ds, required_fields=remaining_bad, section=section, question=question,
+        )
+        if alt_ds:
+            err["suggested_datasets"] = alt_ds
+            err["hint"] += f" Nếu câu hỏi thuộc phân hệ khác, tập dữ liệu được phép CÓ {label} {', '.join(remaining_bad)}: {', '.join(d['id'] for d in alt_ds)}."
+
     def _suggest_datasets_for_error(
         self,
         user,
@@ -777,26 +939,9 @@ class ReportBackend:
         for score, ds in ranked[:6]:
             if score <= 0 and suggestions:
                 break
-            suggestions.append({
-                "id": ds["id"],
-                "title": ds.get("title", ds["id"]),
-                "dimensions": ds.get("dimensions", ())[:12],
-                "metrics": ds.get("metrics", ()),
-                "filters": ds.get("filters", ())[:12],
-                "require_bounded_date": ds.get("require_bounded_date", True),
-            })
+            suggestions.append(self._dataset_summary(ds))
         if not suggestions and scoring:
-            suggestions = [
-                {
-                    "id": ds["id"],
-                    "title": ds.get("title", ds["id"]),
-                    "dimensions": ds.get("dimensions", ())[:12],
-                    "metrics": ds.get("metrics", ()),
-                    "filters": ds.get("filters", ())[:12],
-                    "require_bounded_date": ds.get("require_bounded_date", True),
-                }
-                for ds in scoring[:6]
-            ]
+            suggestions = [self._dataset_summary(ds) for ds in scoring[:6]]
         allowed_reports = self.allowed(user)
         clean_id = (ds_id or "").strip().removeprefix("query_")
         matched_report = allowed_reports.get(clean_id)
@@ -899,6 +1044,34 @@ class ReportBackend:
                                     f"HÃY GỌI LẠI NGAY query_semantic_plan và BỎ bộ lọc '{f_name}'."
                                 )
                                 break
+                    if (
+                        "hint" not in res
+                        and contract_meta.get("latest_lookup_filters")
+                        and not contract_meta.get("max_date_span_days")
+                        and question
+                        and _LATEST_CUE.search(normalize_text(question))
+                    ):
+                        q_ctx = extract_context_hints(question)
+                        if not q_ctx.get("detected_dates_iso") and not q_ctx.get("detected_months"):
+                            date_fields = set(contract_meta.get("bounded_date_fields") or [contract_meta.get("date_field", "day")])
+                            latest_keys = set(contract_meta.get("latest_lookup_filters") or ())
+                            used_date_fields = [f.get("field") for f in plan_filters if isinstance(f, dict) and f.get("field") in date_fields]
+                            eq_fields = {f.get("field") for f in plan_filters if isinstance(f, dict) and f.get("op") == "eq"}
+                            if used_date_fields and (eq_fields & latest_keys):
+                                dim_keys = set(contract_meta.get("dimensions") or ())
+                                pref_date = contract_meta.get("date_field", "day")
+                                primary_date = pref_date if pref_date in dim_keys else next((d for d in sorted(date_fields) if d in dim_keys), "")
+                                order_note = (
+                                    f"thêm '{primary_date}' vào dimensions, order_by=[{{\"field\": \"{primary_date}\", \"direction\": \"desc\"}}], limit=5"
+                                    if primary_date
+                                    else "order_by theo trường ngày desc, limit=5"
+                                )
+                                res["hint"] = (
+                                    f"Câu hỏi tra giao dịch gần nhất không nêu mốc ngày cụ thể, nhưng truy vấn đang lọc khoảng ngày "
+                                    f"({', '.join(dict.fromkeys(used_date_fields))}) nên trả 0 dòng; "
+                                    f"HÃY GỌI LẠI NGAY query_semantic_plan, BỎ toàn bộ bộ lọc ngày "
+                                    f"(giữ bộ lọc {', '.join(sorted(eq_fields & latest_keys))}), {order_note}."
+                                )
                     if "hint" not in res and alt_date and alt_date not in used_fields and contract_meta.get("date_field", "day") in used_fields:
                         res["hint"] = (
                             f"Không có dòng theo trường ngày mặc định ({contract_meta.get('date_field', 'day')}); "
@@ -1005,22 +1178,34 @@ class ReportBackend:
                         elif bad_fields or bad_ops:
                             bad_all = bad_fields + bad_ops
                             err["hint"] = f"Trường lọc hoặc toán tử không hợp lệ: {', '.join(bad_all)}. CHỈ dùng tên có trong valid_filters ({', '.join(valid_filters)}); hãy BỎ hoặc SỬA trường sai và GỌI LẠI NGAY query_semantic_plan."
+                            self._attach_field_alternatives(
+                                err, user, exclude_ds=ds_id, bad_fields=bad_fields, section="filters", label="trường", question=question,
+                            )
                     elif str(exc) == "dimension_forbidden" and isinstance(parsed_plan, dict):
                         d_meta = c_meta.get("dimensions") or {}
                         bad = [str(d) for d in (parsed_plan.get("dimensions") or ()) if d not in d_meta]
                         if bad:
                             err["hint"] = f"Chiều phân tích không hợp lệ: {', '.join(bad)}. CHỈ dùng tên có trong valid_dimensions ({', '.join(valid_dims)}); hãy SỬA và GỌI LẠI NGAY query_semantic_plan."
+                            self._attach_field_alternatives(
+                                err, user, exclude_ds=ds_id, bad_fields=bad, section="dimensions", label="chiều", question=question,
+                            )
                     elif str(exc) == "metric_forbidden" and isinstance(parsed_plan, dict):
                         m_meta = c_meta.get("metrics") or {}
                         bad = [str(m) for m in (parsed_plan.get("metrics") or ()) if m not in m_meta]
                         if bad:
                             err["hint"] = f"Chỉ tiêu không hợp lệ: {', '.join(bad)}. CHỈ dùng tên có trong valid_metrics ({', '.join(valid_metrics)}); hãy SỬA và GỌI LẠI NGAY query_semantic_plan."
+                            self._attach_field_alternatives(
+                                err, user, exclude_ds=ds_id, bad_fields=bad, section="metrics", label="chỉ tiêu", question=question,
+                            )
                     elif str(exc) == "bounded_date_range_required":
                         d_fields = c_meta.get("bounded_date_fields") or [c_meta.get("date_field", "day")]
                         max_span = int(c_meta.get("max_date_span_days", 366))
+                        extra = ""
+                        if c_meta.get("document_key_filters") or c_meta.get("latest_lookup_filters"):
+                            extra = " (hoặc dùng `eq` theo số chứng từ/mã đối tượng kết hợp thêm trường ngày vào `dimensions`, `order_by` ngày `desc`, `limit<=10` nếu hỏi giao dịch gần nhất)"
                         err["hint"] = (
                             f"Bắt buộc lọc trường ngày ({', '.join(d_fields)}) bằng 'eq' hoặc cặp 'gte' và 'lte' "
-                            f"trong tối đa {max_span} ngày. HÃY GỌI LẠI NGAY query_semantic_plan."
+                            f"trong tối đa {max_span} ngày{extra}. HÃY GỌI LẠI NGAY query_semantic_plan."
                         )
                     if c_meta.get("notes"):
                         err["notes"] = c_meta["notes"]

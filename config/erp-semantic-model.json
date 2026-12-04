@@ -274,7 +274,8 @@
     },
     "shift": {
       "label": "Ca SX",
-      "type": "text"
+      "type": "text",
+      "request_aliases": ["ca sản xuất"]
     },
     "work_order": {
       "label": "Lệnh SX (WO)",
@@ -361,7 +362,8 @@
     },
     "reason_group": {
       "label": "Nhóm nguyên nhân",
-      "type": "text"
+      "type": "text",
+      "request_aliases": ["nhóm nguyên nhân dừng máy", "nhóm lý do dừng máy"]
     },
     "defect_code": {
       "label": "Mã lỗi",
@@ -427,7 +429,8 @@
     },
     "avg_price_vnd": {
       "label": "Đơn giá TB (VND)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": ["giá PO", "giá đơn PO", "đơn giá PO", "mua giá nào"]
     },
     "order_count": {
       "label": "Số đơn hàng",
@@ -716,7 +719,8 @@
     },
     "location": {
       "label": "Vị trí kho",
-      "type": "text"
+      "type": "text",
+      "request_aliases": ["vị trí"]
     },
     "target_warehouse": {
       "label": "Kho nhận",
@@ -755,7 +759,8 @@
     },
     "unit_price_vnd": {
       "label": "Đơn giá (VND)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": ["giá mua", "đơn giá mua"]
     },
     "unit_price_orig": {
       "label": "Đơn giá (NT)",
@@ -919,7 +924,8 @@
     },
     "txn_code": {
       "label": "Mã nhập xuất (NX)",
-      "type": "text"
+      "type": "text",
+      "request_aliases": ["mã nhập xuất"]
     },
     "drawing_code": {
       "label": "Mã bản vẽ",
@@ -1134,8 +1140,17 @@
     "sales_order_lines": {
       "version": "2026-11-25-v1",
       "title": "Tổng hợp đơn đặt hàng bán (SO1: ph64/ct64)",
+      "material_role": "product",
       "date_field": "day",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no",
+        "po_kh"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "customer"
+      ],
       "cues": [
         "don hang ban",
         "don ban",
@@ -1287,9 +1302,17 @@
     "sales_delivery_lines": {
       "version": "2026-11-25-v1",
       "title": "Tổng hợp xuất kho bán hàng (HDA: ph81/ct81)",
+      "material_role": "product",
       "notes": "Phiếu xuất kho bán hàng HDA (ph81/ct81): số chứng từ, khách hàng, mã hàng/vật tư, kho, số lượng xuất bán và doanh thu.",
       "date_field": "day",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "customer"
+      ],
       "cues": [
         "doanh thu",
         "xuat ban",
@@ -1433,6 +1456,7 @@
     "sales_delivery_orders": {
       "version": "2026-11-26-v1",
       "title": "Lệnh giao hàng bán (TO2)",
+      "material_role": "product",
       "notes": "day (ngay_ct) là ngày lập lệnh TO2; delivery_date (ngay_gh) là ngày giao hàng dự kiến. Lọc theo tên KH không dấu với customer_name hoặc số PO KH với po_kh.",
       "date_field": "day",
       "bounded_date_fields": [
@@ -1442,6 +1466,15 @@
       "alternate_date_field": "delivery_date",
       "alternate_date_label": "ngày giao hàng (ngay_gh)",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no",
+        "so_no",
+        "po_kh"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "customer"
+      ],
       "cues": [
         "lenh giao hang",
         "to2",
@@ -1619,6 +1652,7 @@
     "sales_quotations": {
       "version": "2026-11-26-v1",
       "title": "Giấy báo giá bán hàng (SQ1)",
+      "material_role": "product",
       "notes": "Lưu giá chào bán và trạng thái duyệt của báo giá gửi khách hàng.",
       "date_field": "day",
       "require_bounded_date": true,
@@ -2044,8 +2078,17 @@
     "purchase_receipt_lines": {
       "version": "2026-11-25-v1",
       "title": "Tổng hợp phiếu nhập mua hàng từ NCC (PR1: ph77/ct77)",
+      "material_role": "component",
       "date_field": "day",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no",
+        "po_no"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "supplier"
+      ],
       "cues": [
         "nhap mua",
         "phieu nhap mua"
@@ -2668,6 +2711,7 @@
     "purchase_prices_current": {
       "version": "2026-11-26-v1",
       "title": "Bảng giá mua nhà cung cấp hiện hành",
+      "material_role": "component",
       "notes": "Bảng danh mục giá mua đang có hiệu lực theo NCC và vật tư (dmgiamuact, status='1'). Không bắt buộc lọc ngày.",
       "date_field": "valid_from",
       "require_bounded_date": false,
@@ -2780,6 +2824,7 @@
     "sales_prices_current": {
       "version": "2026-11-26-v1",
       "title": "Danh mục bảng giá bán tổng hợp",
+      "material_role": "product",
       "notes": "Tổng hợp/so sánh giá bán và MOQ theo khách hàng, mã hàng, bảng giá đang hiệu lực. Nếu cần tra đúng mức giá áp dụng tại một ngày cụ thể cho 1 mã, có thể dùng thêm query_price_list.",
       "date_field": "valid_from",
       "require_bounded_date": false,
@@ -3542,6 +3587,7 @@
     "purchase_order_lines": {
       "version": "2026-11-25-v3",
       "title": "Tổng hợp đơn đặt hàng mua (PO1: ph94/ct94)",
+      "material_role": "component",
       "notes": "day (ngay_ct) là Ngày lập đơn PO; required_date (ct94.ngay_yc) là Ngày nhận hàng yêu cầu. Mã nhân viên (dmkh) lọc theo 'requester' hoặc 'in_charge'; username đăng nhập ERP lọc theo 'creator_user'.",
       "date_field": "day",
       "bounded_date_fields": [
@@ -3559,6 +3605,13 @@
         "po_count"
       ],
       "require_bounded_date": true,
+      "document_key_filters": [
+        "po_no"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "supplier"
+      ],
       "cues": [
         "dat mua",
         "don mua",
@@ -3818,6 +3871,7 @@
     "purchase_requests": {
       "version": "2026-11-25-v2",
       "title": "Tổng hợp phiếu yêu cầu / đề nghị mua hàng (PR0: ph91/ct91)",
+      "material_role": "component",
       "notes": "day (ngay_ct) là Ngày lập phiếu; required_date (ct91.ngay_yc) là Ngày nhận hàng yêu cầu. Mã nhân viên (dmkh) lọc theo trường 'requester'; username đăng nhập ERP lọc theo 'creator_user'.",
       "date_field": "day",
       "bounded_date_fields": [
@@ -3835,6 +3889,12 @@
         "pr_count"
       ],
       "require_bounded_date": true,
+      "document_key_filters": [
+        "pr_no"
+      ],
+      "latest_lookup_filters": [
+        "material"
+      ],
       "cues": [
         "de nghi mua",
         "yeu cau mua",
@@ -4709,6 +4769,7 @@
     "mes_material_usage": {
       "version": "2026-11-25-v1",
       "title": "Cấp và tiêu hao nguyên vật liệu sản xuất (mes_oi_material)",
+      "material_role": "component",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
@@ -4848,6 +4909,7 @@
     "mold_cavity_specs": {
       "version": "2026-11-25-v1",
       "title": "Liên kết Khuôn - Sản phẩm - Cavity - Chu kỳ - Tuổi thọ shot",
+      "material_role": "product",
       "notes": "Bảng danh mục khuôn; không yêu cầu lọc ngày. Dùng max trên total_shots/warranty_shots/cavity để không cộng trùng qua các mã con.",
       "default_dimensions": [
         "mold",
@@ -4970,6 +5032,7 @@
     "production_forecast_demand": {
       "version": "2026-11-25-v1",
       "title": "Nhu cầu giao hàng PO & Dự báo FCST (snapshot mới nhất mfkhsx_po_fc)",
+      "material_role": "product",
       "notes": "Chỉ lấy snapshot tính toán mới nhất (max(date0)) để tránh cộng trùng giữa các ngày chạy MRP; lọc day theo ngày giao hàng (ngay_giao_hang). Giá trị demand_type trong DB là 'FC' (FCST/dự báo) và 'PO' (DO/đơn hàng). Với câu hỏi nhu cầu/FCST tương lai không nêu tháng cụ thể, lọc day từ ngày hiện tại (today) đến +365 ngày; nếu mã biến thể có hậu tố trả 0 dòng, thử lọc material bằng op='contains' theo mã gốc.",
       "date_field": "day",
       "require_bounded_date": true,
@@ -5242,6 +5305,7 @@
     "supplier_quotations": {
       "version": "2026-11-26-v1",
       "title": "Báo giá nhà cung cấp (BG0)",
+      "material_role": "component",
       "notes": "Lưu báo giá chào hàng của NCC theo từng vật tư và hiệu lực ngày bắt đầu/kết thúc.",
       "date_field": "day",
       "require_bounded_date": true,
@@ -5393,6 +5457,7 @@
     "planning_pending_po": {
       "version": "2026-11-26-v1",
       "title": "Đơn mua hàng (PO) nhựa & linh kiện đang pending chờ giao",
+      "material_role": "component",
       "notes": "Ảnh chụp snapshot mới nhất của PO linh kiện và PO nhựa còn pending chờ giao hàng. Không bắt buộc lọc ngày; required_date (ngay_yc) là ngày yêu cầu giao.",
       "date_field": "required_date",
       "require_bounded_date": false,
@@ -6073,6 +6138,7 @@
     "production_orders": {
       "version": "2026-11-26-v1",
       "title": "Lệnh sản xuất ERP (PD1)",
+      "material_role": "product",
       "notes": "Lệnh sản xuất ERP gắn đơn hàng bán (so_no), khách hàng, sản phẩm, bộ phận và ngày hoàn thành.",
       "date_field": "day",
       "bounded_date_fields": [
@@ -6237,6 +6303,7 @@
     "bom_materials": {
       "version": "2026-11-26-v1",
       "title": "Định mức cấu trúc sản phẩm BOM (xuôi & ngược)",
+      "material_role": "component",
       "notes": "Mối quan hệ BOM đang hiệu lực (mfbom status='1'): cho phép tra xuôi từ sản phẩm sang NVL hoặc tra ngược 1 NVL dùng cho các sản phẩm nào. Không bắt buộc lọc ngày.",
       "date_field": "valid_from",
       "require_bounded_date": false,
@@ -8610,6 +8677,7 @@
     "sales_quotation_costings": {
       "version": "2026-11-26-v1",
       "title": "Chiết tính giá thành & cấu thành chi phí báo giá (SQ1 / ct61tg)",
+      "material_role": "product",
       "notes": "Chứa thông số chiết tính giá thành trên báo giá SQ1: cavity, cycle_time, part_weight, chi phí NVL, khuôn, tổng giá thành và đơn giá USD/VND.",
       "date_field": "day",
       "require_bounded_date": true,
@@ -8774,6 +8842,7 @@
     "planning_btp_forecast": {
       "version": "2026-11-26-v1",
       "title": "Nhu cầu PO & Dự báo FCST bán thành phẩm (BTP - mfkhsx_po_fc_btp)",
+      "material_role": "product",
       "notes": "Chỉ lấy snapshot mới nhất max(date0) của mfkhsx_po_fc_btp; hỗ trợ công đoạn (step_code) và demand_type ('FC'=FCST, 'PO'=DO).",
       "date_field": "day",
       "require_bounded_date": true,
@@ -9030,6 +9099,7 @@
     "planning_material_leadtime_moq": {
       "version": "2026-11-26-v1",
       "title": "Thông số Leadtime, MOQ & tái sinh Nhựa / Linh kiện KHSX",
+      "material_role": "component",
       "notes": "Ảnh chụp mới nhất (max date0) bảng tham số KHSX cho Nhựa (mfkhsx_nhua) và Linh kiện (mfkhsx_linh_kien). Không bắt buộc lọc ngày.",
       "date_field": "day",
       "require_bounded_date": false,

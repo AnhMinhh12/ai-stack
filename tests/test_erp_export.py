@@ -1,14 +1,20 @@
 """Check downloadable ERP files, including spreadsheet text safety."""
 
 import importlib.util
+import asyncio
 from io import BytesIO
 import json
 from pathlib import Path
 import shutil
 import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
+from erp_ai.agent import Limits
+from erp_ai.agent_runtime import _attach_complete_excel
 from erp_ai.export_files import blocks_from_rows, build_downloads, requested_formats
 from erp_ai.rich_ui import render_erp_embed
+from erp_ai.semantic_model import load_erp_config
 
 
 BLOCKS = [{
@@ -22,6 +28,40 @@ BLOCKS = [{
 
 
 class ExportTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("openpyxl"), "Excel library unavailable")
+    def test_full_excel_uses_explicit_grant_and_keeps_chat_preview(self):
+        from openpyxl import load_workbook
+
+        dataset = "warehouse_master"
+        cfg = load_erp_config(Path(__file__).resolve().parents[1])
+        contract = cfg["semantic_contracts"][dataset]
+        rows = [{"warehouse": f"K{i:03d}", "warehouse_count": 1} for i in range(53)]
+        table = dict(BLOCKS[0], rows=rows[:50], total_rows=53, source_ids=["records:1"], columns=[
+            {"key": "warehouse", "label": "Kho"}, {"key": "warehouse_count", "label": "Số lượng"},
+        ])
+        preview = {"rows": rows[:50], "total_rows": 53, "has_more": True, "contract_id": dataset,
+                   "contract_version": contract["version"], "sources": [{"id": "records:1"}]}
+        plan = {"dataset": dataset, "dimensions": ["warehouse"], "metrics": ["warehouse_count"], "limit": 50,
+                "order_by": [{"field": "warehouse", "direction": "asc"}]}
+        result = {"status": "partial", "blocks": [table], "verified_results": [
+            {"tool": "query_semantic_plan", "arguments": {"plan_json": plan}, "result": preview},
+        ]}
+        grant = {"erp_user_id": 42, "semantic_datasets": [dataset]}
+        db = AsyncMock(return_value=[dict(row, __total_rows=53) for row in rows])
+        backend = SimpleNamespace(config=cfg, grants={"*": grant}, grant=lambda _: grant, db=db)
+        question = "Xuất toàn bộ danh sách kho ra Excel"
+        asyncio.run(_attach_complete_excel(result, question, {"id": "u"}, backend, Limits()))
+        db.assert_not_awaited()
+        backend.grants = {"u": grant}
+        asyncio.run(_attach_complete_excel(result, question, {"id": "u"}, backend, Limits()))
+        db.assert_awaited_once()
+        self.assertIn(42, db.await_args.args[1])
+        self.assertEqual(len(table["rows"]), 50)
+        downloads = build_downloads([table], ("xlsx",))
+        sheet = load_workbook(BytesIO(downloads[0]["data"])).active
+        self.assertEqual([sheet.cell(i, 1).value for i in range(2, 55)], [row["warehouse"] for row in rows])
+        self.assertIn("File Excel có đủ 53 dòng", render_erp_embed(result, downloads))
+
     def test_forecast_and_delivery_charts_compare_each_metric_separately(self):
         blocks = blocks_from_rows({"rows": [
             {"chi_tieu": "FCST", "hien_tai": 821040, "ban_truoc": 827580},

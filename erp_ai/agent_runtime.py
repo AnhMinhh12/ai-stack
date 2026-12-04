@@ -2,11 +2,17 @@
 import json
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from .agent import Limits, run_agent
 from .agent_backend import ReportBackend
+from .export_files import requests_complete_excel
+from .semantic_executor import execute_plan
 from .semantic_model import load_erp_config
+from .semantic_normalizer import parse_plan_arguments
+
+_MAX_EXCEL_ROWS = 200
 
 
 def _extract_inline_tool_calls(message, tools):
@@ -106,6 +112,47 @@ async def query(sql, parameters, limits):
             return await cur.fetchmany(limits.rows + 1)
 
 
+async def _attach_complete_excel(result, question, user, backend, limits):
+    """Expand one verified table with the same explicit grant and normalized plan."""
+    if result.get("status") != "partial" or not requests_complete_excel(question) or not user:
+        return
+    if "*" in backend.grants or not any(
+        principal in backend.grants for principal in (str(user.get("id", "")), str(user.get("email", "")).lower())
+    ):
+        return
+    tables = [block for block in result.get("blocks", []) if block.get("type") == "table"]
+    items = result.get("verified_results") or []
+    if len(tables) != 1 or len(items) != 1 or items[0].get("tool") != "query_semantic_plan":
+        return
+    item, table = items[0], tables[0]
+    preview = item["result"]
+    total = preview.get("total_rows")
+    if not preview.get("has_more") or type(total) is not int or not limits.rows < total <= _MAX_EXCEL_ROWS:
+        return
+    if table.get("source_ids") != [source["id"] for source in preview.get("sources", [])]:
+        return
+
+    grant = backend.grant(user)
+    try:
+        plan = parse_plan_arguments(item["arguments"])
+        full = await execute_plan(
+            dict(plan, limit=total), contracts=backend.config["semantic_contracts"],
+            allowed_contracts=set(grant.get("semantic_datasets", [])), erp_user_id=grant.get("erp_user_id"),
+            db=backend.db, limits=replace(limits, rows=_MAX_EXCEL_ROWS, seconds=min(limits.seconds, 10)),
+        )
+    except Exception:
+        # Preserve the verified preview when the full snapshot is unavailable.
+        return
+    rows = full["rows"]
+    preview_rows = preview["rows"]
+    if (
+        full["status"] in ("complete", "missing") and full["contract_id"] == preview["contract_id"]
+        and full["contract_version"] == preview["contract_version"]
+        and full["total_rows"] == total == len(rows) and rows[:len(preview_rows)] == preview_rows
+    ):
+        table["excel_rows"] = rows
+
+
 async def answer(question, user, history=(), on_status=None):
     import httpx
     if os.getenv("HTMP_AGENT_ENABLED") in ("disabled", "-1"):
@@ -133,5 +180,7 @@ async def answer(question, user, history=(), on_status=None):
     limits_obj = Limits(**config["limits"])
     async with httpx.AsyncClient(base_url=base, headers={"Authorization": "Bearer " + key},
                                 timeout=float(limits_obj.seconds), follow_redirects=False, trust_env=False) as client:
-        return await run_agent(question, user=user, model=QwenClient(client, os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b")),
-                               backend=backend, limits=limits_obj, history=history, on_status=on_status)
+        result = await run_agent(question, user=user, model=QwenClient(client, os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b")),
+                                 backend=backend, limits=limits_obj, history=history, on_status=on_status)
+    await _attach_complete_excel(result, question, user, backend, limits_obj)
+    return result

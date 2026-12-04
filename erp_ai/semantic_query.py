@@ -244,7 +244,27 @@ def _compile_subplan(
                 has_bounded = True
                 break
         if not has_bounded:
-            raise PlanError('bounded_date_range_required')
+            if not contract.get('max_date_span_days'):
+                eq_fields = {x.get('field') for x in filters if isinstance(x, dict) and x.get('op') == 'eq'}
+                doc_keys = set(contract.get('document_key_filters') or ())
+                latest_keys = set(contract.get('latest_lookup_filters') or ())
+                ordering = plan.get('order_by') or []
+                limit_val = plan.get('limit', 50)
+                has_doc_key = bool(eq_fields & doc_keys)
+                has_latest_key = (
+                    enforce_limit_clause
+                    and bool(eq_fields & latest_keys)
+                    and isinstance(ordering, list)
+                    and len(ordering) >= 1
+                    and isinstance(ordering[0], dict)
+                    and ordering[0].get('field') in date_fields
+                    and ordering[0].get('direction') == 'desc'
+                    and type(limit_val) is int
+                    and 1 <= limit_val <= 10
+                )
+                has_bounded = has_doc_key or has_latest_key
+            if not has_bounded:
+                raise PlanError('bounded_date_range_required')
     ordering = plan.get('order_by', [])
     if not isinstance(ordering, list) or len(ordering) > len(dimensions) + len(metrics):
         raise PlanError('invalid_order')
@@ -394,13 +414,13 @@ def compile_joined_query(join_plan, contracts, allowed_contracts, erp_user_id, m
             max_rows=max_rows, include_total_rows=False, enforce_limit_clause=True, extra_truncation_row=False,
         )
     ]
-    # On outer legs, avoid truncating pre-aggregations unless an explicit limit is supplied on INNER JOIN.
+    # Never pre-truncate secondary join legs before joining onto the left leg.
     for leg in legs[1:]:
         compiled_legs.append(
             _compile_subplan(
                 leg, contracts, allowed_contracts, erp_user_id,
                 max_rows=200, include_total_rows=False,
-                enforce_limit_clause=(join_type == 'inner' and 'limit' in leg),
+                enforce_limit_clause=False,
                 extra_truncation_row=False,
             )
         )

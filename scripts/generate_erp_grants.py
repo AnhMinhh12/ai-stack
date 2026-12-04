@@ -5,11 +5,12 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.getenv("HTMP_AGENT_ROOT") or Path(__file__).resolve().parents[1])
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -40,6 +41,42 @@ def validate_grant_profiles(config: dict[str, Any], profiles: dict[str, Any]) ->
     return errors
 
 
+def check_runtime_grants(raw: str, config: dict[str, Any]) -> dict[str, Any]:
+    """Check explicit runtime grants without returning principal names or ERP IDs."""
+    try:
+        grants = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return {"status": "blocked", "reason": "invalid_grants_json"}
+    if not isinstance(grants, dict):
+        return {"status": "blocked", "reason": "invalid_grants_type"}
+    if not grants:
+        return {"status": "blocked", "reason": "shared_fallback_active"}
+    if "*" in grants:
+        return {"status": "blocked", "reason": "wildcard_grant"}
+
+    scope_assets = {
+        "reports": {report["id"] for report in config["reports"]},
+        "semantic_datasets": {
+            dataset for dataset, contract in config["semantic_contracts"].items() if contract.get("status") == "approved"
+        },
+    }
+    erp_ids = set()
+    for principal, grant in grants.items():
+        if not principal.strip() or not isinstance(grant, dict):
+            return {"status": "blocked", "reason": "invalid_principal_or_grant"}
+        erp_id = grant.get("erp_user_id")
+        if type(erp_id) is not int or erp_id <= 0:
+            return {"status": "blocked", "reason": "invalid_erp_identity"}
+        if not any(grant.get(scope) for scope in scope_assets):
+            return {"status": "blocked", "reason": "missing_asset_grant"}
+        for scope, allowed in scope_assets.items():
+            assets = grant.get(scope, [])
+            if not isinstance(assets, list) or any(not isinstance(asset, str) or asset not in allowed for asset in assets):
+                return {"status": "blocked", "reason": "invalid_asset_grant", "scope": scope}
+        erp_ids.add(erp_id)
+    return {"status": "configured", "principal_count": len(grants), "erp_identity_count": len(erp_ids)}
+
+
 def compile_user_grants(
     user_rows: list[dict[str, Any]],
     *,
@@ -63,6 +100,8 @@ def compile_user_grants(
         identity = str(row.get("webui_user_id") or row.get("email") or "").strip().lower()
         if not identity:
             raise ValueError(f"Missing email or webui_user_id in row: {row!r}")
+        if identity == "*" or identity in grants:
+            raise ValueError("User mappings must use distinct explicit identities")
         erp_uid_raw = row.get("erp_user_id")
         try:
             erp_uid = int(erp_uid_raw)
@@ -117,10 +156,15 @@ def main() -> int:
     parser.add_argument("--users", type=Path, help="CSV or JSON file with columns: email,erp_user_id,roles")
     parser.add_argument("--profiles", type=Path, default=ROOT / "config/erp-grant-profiles.json")
     parser.add_argument("--check", action="store_true", help="Validate role profiles against config/erp-agent.json only")
+    parser.add_argument("--check-runtime", action="store_true", help="Check the current HTMP_AGENT_GRANTS without printing identities")
     parser.add_argument("--example", action="store_true", help="Print an anonymized example HTMP_AGENT_GRANTS payload")
     args = parser.parse_args()
 
     config = load_erp_config(ROOT)
+    if args.check_runtime:
+        result = check_runtime_grants(os.getenv("HTMP_AGENT_GRANTS", ""), config)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result["status"] == "configured" else 1
     profiles = json.loads(args.profiles.read_text(encoding="utf-8"))
     errs = validate_grant_profiles(config, profiles)
     if errs:
@@ -143,7 +187,7 @@ def main() -> int:
         print(json.dumps(sample, ensure_ascii=False, indent=2))
         return 0
     if not args.users:
-        parser.error("Provide --check, --example, or --users <path>")
+        parser.error("Provide --check, --check-runtime, --example, or --users <path>")
     grants = compile_user_grants(_read_user_rows(args.users), config=config, profiles=profiles)
     print(json.dumps(grants, ensure_ascii=False))
     return 0

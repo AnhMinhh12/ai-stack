@@ -150,6 +150,13 @@ def validate_semantic_contracts(contracts: dict[str, Any]) -> list[str]:
         for fk, fv in (contract.get("alternate_filter_fields") or {}).items():
             if fk not in filters or fv not in filters:
                 errors.append(f"{cid}: invalid alternate_filter_fields {fk!r} -> {fv!r}")
+        for key in ("document_key_filters", "latest_lookup_filters"):
+            fields = contract.get(key) or ()
+            if fields and contract.get("max_date_span_days"):
+                errors.append(f"{cid}: {key} cannot be combined with max_date_span_days")
+            for f in fields:
+                if f not in filters:
+                    errors.append(f"{cid}: {key} field {f!r} missing from filters")
         for dm in contract.get("default_metrics") or ():
             if dm not in metrics:
                 errors.append(f"{cid}: default_metric {dm!r} missing from metrics")
@@ -245,14 +252,9 @@ def build_join_graph(
         and c.get("status") == "approved"
     )
     edges: dict[str, list[str]] = {}
-    join_set = set(CANONICAL_JOIN_ENTITIES)
     for i, left_id in enumerate(ids):
-        left_dims = set((contracts[left_id].get("dimensions") or {}).keys()) & join_set
-        if not left_dims:
-            continue
         for right_id in ids[i + 1:]:
-            right_dims = set((contracts[right_id].get("dimensions") or {}).keys()) & join_set
-            shared = [k for k in CANONICAL_JOIN_ENTITIES if k in left_dims and k in right_dims]
+            shared = find_shared_join_keys(contracts[left_id], contracts[right_id])
             if shared:
                 edges[f"{left_id}<->{right_id}"] = shared
     return edges
@@ -262,12 +264,18 @@ def find_shared_join_keys(
     left_contract: dict[str, Any],
     right_contract: dict[str, Any],
 ) -> list[str]:
-    """Return canonical entity keys shared by two approved contracts."""
+    """Return canonical entity keys shared by two approved contracts with compatible grain roles."""
     if not isinstance(left_contract, dict) or not isinstance(right_contract, dict):
         return []
     left_dims = set((left_contract.get("dimensions") or {}).keys())
     right_dims = set((right_contract.get("dimensions") or {}).keys())
-    return [k for k in CANONICAL_JOIN_ENTITIES if k in left_dims and k in right_dims]
+    left_role = left_contract.get("material_role")
+    right_role = right_contract.get("material_role")
+    incompatible_material = {left_role, right_role} == {"product", "component"}
+    return [
+        k for k in CANONICAL_JOIN_ENTITIES
+        if k in left_dims and k in right_dims and not (k == "material" and incompatible_material)
+    ]
 
 
 def recommended_joins_for(
@@ -287,11 +295,22 @@ def recommended_joins_for(
     ]
     for i, left_id in enumerate(clean_ids):
         for right_id in clean_ids[i + 1:]:
-            keys = find_shared_join_keys(contracts[left_id], contracts[right_id])
+            left_c, right_c = contracts[left_id], contracts[right_id]
+            keys = find_shared_join_keys(left_c, right_c)
             if keys:
-                joins.append({
+                entry: dict[str, Any] = {
                     "left": left_id,
                     "right": right_id,
                     "join_keys": keys[:3],
-                })
+                }
+                cautions: list[str] = []
+                l_dims = set((left_c.get("dimensions") or {}).keys())
+                r_dims = set((right_c.get("dimensions") or {}).keys())
+                if ("unit" in l_dims) != ("unit" in r_dims):
+                    cautions.append("một vế thiếu cột unit")
+                if left_c.get("require_bounded_date", True) != right_c.get("require_bounded_date", True):
+                    cautions.append("khác cấp kỳ (snapshot vs phát sinh theo ngày)")
+                if cautions:
+                    entry["caution"] = "; ".join(cautions)
+                joins.append(entry)
     return joins[:8]

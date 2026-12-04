@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from .semantic_query import MAX_OR_BRANCHES, MIN_OR_BRANCHES, PlanError
-from .semantic_request import explicit_named_filter_group
+from .semantic_request import explicit_named_filter_group, is_document_type_label
 from .semantic_retriever import normalize_text
 
 PLAN_FIELDS = ("dataset", "dimensions", "metrics", "filters", "order_by", "limit")
@@ -306,6 +306,15 @@ def normalize_semantic_plan(
         out["metrics"] = []
 
     out["filters"] = _coerce_filters(out.get("filters"), filter_defs, contract_value_aliases)
+    document_type = contract.get("document_type") if approved else None
+    if document_type and isinstance(out["filters"], list) and is_document_type_label(question, document_type):
+        out["filters"] = [
+            item for item in out["filters"] if not (
+                isinstance(item, dict) and item.get("op") == "eq" and item.get("field") in filter_defs
+                and filter_defs[item["field"]].get("type") == "text" and item.get("field") != "doc_type"
+                and normalize_text(str(item.get("value", ""))) == normalize_text(document_type)
+            )
+        ]
     named_filters = explicit_named_filter_group(question, contract) if question and approved else None
     if named_filters and isinstance(out["filters"], list):
         named_fields = {leaf["field"] for leaf in _iter_leaf_filters(named_filters)}
@@ -480,7 +489,14 @@ def normalize_joined_plan(
 
     left_norm = normalize_semantic_plan(left_copy, contracts, max_rows=max_rows, question=question)
     right_norm = normalize_semantic_plan(right_copy, contracts, max_rows=200, question="")
-    extra_norms = [normalize_semantic_plan(leg, contracts, max_rows=200, question="") for leg in extra_copies]
+    if right_raw.get("limit") is None:
+        right_norm.pop("limit", None)
+    extra_norms = []
+    for raw_leg, leg_copy in zip(extra_raw or (), extra_copies):
+        norm_leg = normalize_semantic_plan(leg_copy, contracts, max_rows=200, question="")
+        if raw_leg.get("limit") is None:
+            norm_leg.pop("limit", None)
+        extra_norms.append(norm_leg)
     out: dict[str, Any] = {
         "left": left_norm,
         "right": right_norm,

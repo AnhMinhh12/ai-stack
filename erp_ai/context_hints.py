@@ -33,6 +33,10 @@ _STANDALONE_QUERY_RE = re.compile(
     r"\b(?:liet ke|danh sach|cho xem|thong ke|tong hop|bao cao|dem|so sanh|tim|tra|top\s+\d+|bao nhieu|la gi|nhung\s+\S+\s+nao|co nhung)\b",
     re.I,
 )
+_CROSS_MODULE_RISK_RE = re.compile(
+    r"\b(?:nguy co tre|tre hen|tre don|tre giao|cham giao|thieu nguyen lieu|du nguyen lieu|dap ung don)\b",
+    re.I,
+)
 _ALL_SCOPE_RESET_RE = re.compile(r"\b(?:tat ca|toan bo|moi)\b", re.I)
 _UPPER_CODE_RE = re.compile(r"\b[A-Z0-9]+(?:[-_/][A-Z0-9]+)+\b")
 
@@ -248,6 +252,19 @@ def extract_context_hints(
     combined_norm = _norm(" ".join([*ctx["topic_history"], question]))
     ranked = [ds for score, ds in score_datasets(question, topic_msgs, datasets, contracts=contracts) if score > 0]
     recommended = ranked[:6]
+    if _CROSS_MODULE_RISK_RE.search(combined_norm):
+        by_id = {ds["id"]: ds for ds in datasets if isinstance(ds, dict) and ds.get("id")}
+        priority_ids = (
+            "sales_order_lines",
+            "production_orders",
+            "bom_materials",
+            "planning_stock_snapshot",
+            "planning_pending_po",
+            "purchase_order_lines",
+        )
+        prioritized = [by_id[did] for did in priority_ids if did in by_id]
+        seen_ids = {ds["id"] for ds in prioritized}
+        recommended = (prioritized + [ds for ds in ranked if ds.get("id") not in seen_ids])[:6]
 
     active_person_cues = tuple(person_cues) if person_cues else _DEFAULT_PERSON_CUES
     hints: dict[str, Any] = {"today": date.today().isoformat()}
@@ -275,9 +292,19 @@ def extract_context_hints(
             }
             if ds.get("notes"):
                 item["notes"] = ds["notes"]
+            if ds.get("document_key_filters"):
+                item["document_key_filters"] = ds["document_key_filters"]
+            if ds.get("latest_lookup_filters"):
+                item["latest_lookup_filters"] = ds["latest_lookup_filters"]
             hints["recommended_datasets"].append(item)
         if contracts and len(recommended) >= 2:
             joins = recommended_joins_for([d["id"] for d in recommended], contracts)
             if joins:
                 hints["available_joins"] = joins
+    if _CROSS_MODULE_RISK_RE.search(combined_norm):
+        hints["cross_module_guard"] = (
+            "Kiểm tra nguy cơ trễ đơn do thiếu nguyên liệu dù đã có PO cần tách rõ cấp thành phẩm và nguyên vật liệu: "
+            "phải nối qua BOM hiệu lực (`bom_materials`: `product` -> `material`), đối chiếu tồn khả dụng ở kho đạt (loại trừ kho NG), "
+            "ngày cần giao của đơn/lệnh sản xuất (`sales_order_lines` / `production_orders`) và ngày hàng về của PO (`confirmed_delivery_date` hoặc `required_date` trên `planning_pending_po` / `purchase_order_lines`) trước khi kết luận."
+        )
     return hints

@@ -4,17 +4,21 @@ from __future__ import annotations
 import calendar
 import re
 
+from .semantic_catalog import extract_source_tables
 from .semantic_query import MAX_OR_BRANCHES, PlanError
-from .semantic_retriever import normalize_text
+from .semantic_retriever import has_word_cue, normalize_text
 
 _MONTH = re.compile(r'\b(?:tháng|thang)\s*(\d{1,2})\s*(?:/|[-.]|\s+(?:năm|nam)\s+|\s+)(\d{4})\b', re.I)
 _LIST_REQUEST = re.compile(r"\b(?:liet ke|danh sach|toan bo|tat ca)\b")
 _RANKED_LIST = re.compile(r"\b(?:top\s+\d+|(?:\d+|mot)\s+\w+(?:\s+\w+){0,4}\s+(?:cao|thap|nhieu|it|gan|moi) nhat)\b")
+_EXPLICIT_ROW_COUNT = re.compile(r"\b(?:top\s*\d+|\d+\s+(?:dong|nhom|muc|ban ghi|ket qua)\b|(?:cao|thap|nhieu|it|gan|moi) nhat\b)")
+_LATEST_CUE = re.compile(r"\b(?:gan nhat|moi nhat|sau cung|lan cuoi|moi day|cuoi cung|latest)\b")
 _GROUP_START = re.compile(r"\btheo (?:tung )?")
 _GROUP_SEPARATOR = re.compile(r"\s*,\s*|\s+va\s+")
 _METRIC_VERBS = {"sum": "tong", "count": "dem", "count_distinct": "dem", "avg": "trung binh"}
 _ISO_OR_DMY = re.compile(r"^(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}/\d{4})$")
 _DOC_NUMBER_RE = re.compile(r"\b\d{3}-\d{4}-\d{6}\b")
+_CODE_WORD = re.compile(r"[a-z0-9]+(?:[-_./][a-z0-9]+)*")
 
 
 def _is_code_token(value: str) -> bool:
@@ -33,6 +37,18 @@ class RequestPlanError(PlanError):
     def __init__(self, code: str, hint: str):
         super().__init__(code)
         self.hint = hint
+
+
+def is_document_type_label(question: str, document_type: str) -> bool:
+    """Recognize a lone parenthetical document-type label after the document name."""
+    text = normalize_text(question)
+    code = normalize_text(document_type)
+    if _CODE_WORD.findall(text).count(code) != 1:
+        return False
+    return bool(re.search(
+        rf"\b(?:phieu|don|lenh|chung tu)(?:\s+(?!(?:ma|so|cua|cho|theo)\b)[a-z]+){{1,7}}\s+\({re.escape(code)}\)",
+        text,
+    ))
 
 
 def _field_names(field, contract, field_catalog):
@@ -133,6 +149,67 @@ def _require_explicit_codes(text, plan, contract, field_catalog):
                 "requested_code_not_preserved",
                 f"Giữ đúng mã người dùng ghi rõ bằng bộ lọc eq trên trường {field}.",
             )
+
+
+def _require_grounded_codes(question, plan, contract, catalog, inherited_codes):
+    """Reject ungrounded identifier literals without relaxing the proposed filter tree."""
+    if not question or not contract:
+        return
+    filters = plan.get("filters") or []
+    if not isinstance(filters, list):
+        return
+    text = normalize_text(question)
+    mentioned = set(_CODE_WORD.findall(text)) | {normalize_text(code) for code in inherited_codes}
+    markers = set(_CODE_WORD.findall(normalize_text(contract.get("title") or "")))
+    markers.update(normalize_text(cue) for key in ("cues", "secondary_cues") for cue in contract.get(key) or ())
+    markers.update(normalize_text(tbl) for tbl in extract_source_tables(contract.get("source_sql") or ""))
+    explicit = explicit_code_filters(question, contract, catalog)
+    definitions = contract.get("filters") or {}
+    for item in filters:
+        if not isinstance(item, dict):
+            continue
+        for leaf in item.get("any", [item]):
+            if not isinstance(leaf, dict):
+                continue
+            field = leaf.get("field")
+            definition = definitions.get(field) or {}
+            if definition.get("type") != "text":
+                continue
+            values = leaf.get("value")
+            if not isinstance(values, (list, tuple)):
+                values = (values,)
+            aliases = definition.get("value_aliases") or (contract.get("value_aliases") or {}).get(field) or {}
+            for value in values:
+                if not isinstance(value, str):
+                    continue
+                code = normalize_text(value)
+                if not _CODE_WORD.fullmatch(code) or not _is_code_token(code):
+                    continue
+                if code in explicit.get(field, ()) or (code in mentioned and code not in markers):
+                    continue
+                if any(
+                    normalize_text(str(target)) == code and has_word_cue(text, normalize_text(alias))
+                    for alias, target in aliases.items()
+                ):
+                    continue
+                if leaf.get("op") == "contains" and definition.get("parent_prefix_fallback") and any(
+                    code == candidate.rsplit("-", 1)[0] and "-" in candidate for candidate in mentioned - markers
+                ):
+                    continue
+                if code in markers:
+                    raise RequestPlanError(
+                        "ungrounded_code_filter",
+                        f"'{value}' là tên bảng, loại chứng từ hoặc từ khóa của tập dữ liệu '{plan.get('dataset')}', "
+                        f"KHÔNG phải giá trị của trường '{field}'. Hãy BỎ điều kiện '{field}' khỏi filters "
+                        f"(không hỏi lại người dùng) và giữ các điều kiện ngày/lọc có căn cứ còn lại.",
+                    )
+                raise RequestPlanError(
+                    "ungrounded_code_filter",
+                    f"Bộ lọc {field} dùng mã không được xác nhận trong câu hỏi hoặc ngữ cảnh. "
+                    f"Chỉ giữ điều kiện có căn cứ; nếu câu hỏi không nêu mã '{field}' cụ thể "
+                    f"(chỉ yêu cầu nhóm/tra cứu theo '{field}'), hãy BỎ điều kiện '{field}' khỏi filters, "
+                    f"đưa '{field}' vào dimensions và gọi lại ngay.",
+                )
 
 
 def requested_turn_metrics(question: str, candidate_contracts: list[tuple[str, dict]], field_catalog: dict) -> dict[str, set[str]]:
@@ -238,7 +315,7 @@ def requested_projection(question: str, contracts: list[dict], catalog: dict) ->
     return _requested_groups(text, contracts, catalog), _requested_metrics(text, contracts, catalog)
 
 
-def require_semantic_request(question: str, plans: list[dict], config: dict, *, joined: bool = False) -> None:
+def require_semantic_request(question: str, plans: list[dict], config: dict, *, joined: bool = False, inherited_codes=()) -> None:
     """Check recognized requirements after normalization and before DB execution."""
     contracts = [config.get("semantic_contracts", {}).get(plan.get("dataset"), {}) for plan in plans]
     catalog = config.get("field_catalog") or {}
@@ -246,6 +323,23 @@ def require_semantic_request(question: str, plans: list[dict], config: dict, *, 
         if not joined or contract.get("require_bounded_date", True):
             date_fields = {field for field, meta in (contract.get("filters") or {}).items() if meta.get("type") == "date"}
             require_explicit_month(question, plan, date_fields)
+    if not joined and contracts[0].get("require_bounded_date", True) and question:
+        c0 = contracts[0]
+        d_fields = set(c0.get("bounded_date_fields") or [c0.get("date_field", "day")])
+        plan_filters = plans[0].get("filters") or ()
+        has_date_bound = any(
+            isinstance(f, dict) and f.get("field") in d_fields and f.get("op") in ("eq", "gte", "lte")
+            for f in plan_filters
+        )
+        if not has_date_bound:
+            eq_fields = {f.get("field") for f in plan_filters if isinstance(f, dict) and f.get("op") == "eq"}
+            doc_keys = set(c0.get("document_key_filters") or ())
+            latest_keys = set(c0.get("latest_lookup_filters") or ())
+            if not (eq_fields & doc_keys) and (eq_fields & latest_keys) and not _LATEST_CUE.search(normalize_text(question)):
+                raise RequestPlanError(
+                    "bounded_date_range_required",
+                    "Câu hỏi không nêu khoảng ngày hoặc yêu cầu tra giao dịch gần nhất; hãy hỏi lại người dùng khoảng thời gian cần xem.",
+                )
 
     groups, metrics = requested_projection(question, contracts, catalog)
     selected_dims = {field for plan in plans for field in plan.get("dimensions", []) if isinstance(field, str)}
@@ -286,11 +380,27 @@ def require_semantic_request(question: str, plans: list[dict], config: dict, *, 
         raise RequestPlanError("requested_projection_not_preserved", " ".join(hints))
     if not joined:
         _require_explicit_codes(normalize_text(question), plans[0], contracts[0], catalog)
+    for plan, contract in zip(plans, contracts):
+        _require_grounded_codes(question, plan, contract, catalog, inherited_codes)
 
 
 def requests_full_list(question: str) -> bool:
     text = normalize_text(question)
     return bool(_LIST_REQUEST.search(text) and not _RANKED_LIST.search(text))
+
+
+def requests_full_grouping(question: str, contracts: list[dict], catalog: dict) -> bool:
+    text = normalize_text(question).rstrip("?.!").rstrip()
+    if _EXPLICIT_ROW_COUNT.search(text):
+        return False
+    if _requested_groups(text, contracts, catalog):
+        return True
+    stripped = re.sub(
+        r"(?:\s+\([^)]*\))?(?:\s+(?:trong\s+(?:thang|nam)|tu\s+ngay|ngay|cua|tai|o)\b.*)?$",
+        "",
+        text,
+    ).strip()
+    return bool(stripped and _requested_groups(stripped, contracts, catalog))
 
 
 def explicit_named_filter_group(question: str, contract: dict) -> list[dict] | None:

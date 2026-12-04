@@ -11,6 +11,8 @@ import re
 import subprocess
 import tempfile
 
+from .semantic_retriever import normalize_text
+
 
 FILE_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -22,6 +24,11 @@ FILE_TYPES = {
 def requested_formats(question: str) -> tuple[str, ...]:
     """Offer Excel immediately and let the user request Word/PDF by clicking."""
     return ("xlsx", "docx", "pdf")
+
+
+def requests_complete_excel(question: str) -> bool:
+    text = normalize_text(question)
+    return bool(re.search(r"\b(?:excel|xlsx)\b", text) and re.search(r"\b(?:toan bo|tat ca|day du)\b", text))
 
 
 def clean_numeric_str(value):
@@ -313,6 +320,9 @@ def _xlsx(blocks):
     book = Workbook()
     book.remove(book.active)
     for index, block in enumerate(_tables(blocks), start=1):
+        if block.get("excel_rows"):
+            rows = block["excel_rows"]
+            block = dict(block, rows=rows, total_rows=len(rows), has_more=False)
         title = re.sub(r"[\\/*?:\[\]]", " ", str(block.get("title") or "Báo cáo"))[:25]
         sheet = book.create_sheet(f"{index} {title}"[:31])
         columns = block["columns"]

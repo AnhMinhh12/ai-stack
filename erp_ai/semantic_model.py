@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -274,12 +275,19 @@ def compile_fact_contract(
         "notes", "date_field", "bounded_date_fields", "alternate_date_field",
         "alternate_date_label", "alternate_filter_fields", "default_metrics",
         "default_dimensions", "require_bounded_date", "max_date_span_days",
+        "document_key_filters", "latest_lookup_filters", "material_role",
         "field_labels", "value_aliases", "named_filters", "cues", "secondary_cues", "grain_cues", "retrieval_role",
     ):
         if opt_key in fact and fact[opt_key] is not None:
             contract[opt_key] = copy.deepcopy(fact[opt_key])
     if "date_field" not in fact and fact.get("require_bounded_date", True):
         contract["date_field"] = "day"
+    document_types = {
+        binding["ma_ct"] for binding in fact.get("entity_bindings", [])
+        if binding.get("entity") == "status" and re.fullmatch(r"[A-Z0-9]+", str(binding.get("ma_ct", "")))
+    }
+    if len(document_types) == 1 and not fact.get("union_legs"):
+        contract["document_type"] = next(iter(document_types))
     contract.setdefault("require_bounded_date", True)
     contract["user_param_count"] = int(fact.get("user_param_count", default_upc))
     contract["source_sql"] = source_sql

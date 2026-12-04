@@ -261,7 +261,8 @@
           "required": true
         }
       },
-      "status_message": "Đang tra cứu định mức BOM & nhựa..."
+      "status_message": "Đang tra cứu định mức BOM & nhựa...",
+      "next_step_note": "Đã lấy xong bảng cấu trúc BOM và mã nguyên liệu/nhựa từ BOM hiệu lực. Nếu kết quả đã đủ trả lời câu hỏi, hãy xuất JSON ngay từ dữ liệu này và KHÔNG gọi lại query_bom_structure với cùng tham số."
     },
     {
       "id": "customer_master",
@@ -701,6 +702,15 @@
       "tool_name": "query_forecast_po",
       "tool_description": "Tra cứu dữ liệu kế hoạch sản xuất PO và dự báo FCST theo mã vật tư (material) từ bảng mfkhsx_po_fc.",
       "retired_when_semantic": true,
+      "cues": [
+        "forecast",
+        "fcst",
+        "du bao",
+        "khsx po"
+      ],
+      "require_detected_entities": [
+        "ma_vt"
+      ],
       "param_schema": {
         "material": {
           "type": "identifier",
@@ -762,7 +772,8 @@
           "required": false
         }
       },
-      "status_message": "Đang tra cứu quy cách đóng gói..."
+      "status_message": "Đang tra cứu quy cách đóng gói...",
+      "next_step_note": "Đã lấy xong quy cách đóng gói (thùng, khay, pallet, packs0) từ danh mục vật tư. Nếu không có vế hỏi về phân hệ khác (như tồn kho từng kho), hãy xuất JSON trả lời ngay từ dữ liệu này và KHÔNG gọi lại query_packaging_spec."
     },
     {
       "id": "mold_profile",
@@ -791,6 +802,15 @@
       "tool_name": "query_mold_profile",
       "tool_description": "Tra cứu hồ sơ khuôn, tổng số shot dập lũy kế (tong_so_shot) và số shot bảo hành định mức (so_shot_bh) theo mã khuôn (mold) và mã sản phẩm (material).",
       "retired_when_semantic": true,
+      "cues": [
+        "ho so khuon",
+        "tuoi tho khuon",
+        "so shot",
+        "shot bh"
+      ],
+      "require_detected_entities": [
+        "ma_khuon"
+      ],
       "param_schema": {
         "mold": {
           "type": "identifier",
@@ -1580,6 +1600,14 @@
       "notes": "Phiếu xuất kho bán hàng HDA (ph81/ct81): số chứng từ, khách hàng, mã hàng/vật tư, kho, số lượng xuất bán và doanh thu.",
       "date_field": "day",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "customer"
+      ],
+      "material_role": "product",
       "cues": [
         "doanh thu",
         "xuat ban",
@@ -1594,6 +1622,7 @@
         "don ban",
         "so1"
       ],
+      "document_type": "HDA",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, h.status::text AS status, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.dvt, v.dvt, '') AS unit, d.so_luong AS quantity, d.tien2 AS revenue_vnd, d.tien_nt2 AS revenue_orig, h.stt_rec AS doc_id FROM public.ph81 h JOIN public.ct81 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'HDA' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.ma_gd <> 4 AND h.status::text IN ('1', '2') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -1723,6 +1752,15 @@
       "title": "Tổng hợp đơn đặt hàng bán (SO1: ph64/ct64)",
       "date_field": "day",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no",
+        "po_kh"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "customer"
+      ],
+      "material_role": "product",
       "cues": [
         "don hang ban",
         "don ban",
@@ -1734,6 +1772,7 @@
         "xuat kho ban",
         "hda"
       ],
+      "document_type": "SO1",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, h.status::text AS status, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(nullif(d.so_po, ''), '') AS po_kh, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.dvt, v.dvt, '') AS unit, d.so_luong AS quantity, d.tien2 AS amount_vnd, d.tien_nt2 AS amount_orig, h.stt_rec AS order_id FROM public.ph64 h JOIN public.ct64 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'SO1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -1887,6 +1926,14 @@
         "po_count"
       ],
       "require_bounded_date": true,
+      "document_key_filters": [
+        "po_no"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "supplier"
+      ],
+      "material_role": "component",
       "cues": [
         "dat mua",
         "don mua",
@@ -2122,6 +2169,13 @@
         "pr_count"
       ],
       "require_bounded_date": true,
+      "document_key_filters": [
+        "pr_no"
+      ],
+      "latest_lookup_filters": [
+        "material"
+      ],
+      "material_role": "component",
       "cues": [
         "de nghi mua",
         "yeu cau mua",
@@ -2294,10 +2348,20 @@
       "title": "Tổng hợp phiếu nhập mua hàng từ NCC (PR1: ph77/ct77)",
       "date_field": "day",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no",
+        "po_no"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "supplier"
+      ],
+      "material_role": "component",
       "cues": [
         "nhap mua",
         "phieu nhap mua"
       ],
+      "document_type": "PR1",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS supplier, coalesce(k.ten_kh, '') AS supplier_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_po1, '') AS po_no, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.dvt, v.dvt, '') AS unit, d.so_luong AS quantity, d.tien AS amount_vnd, d.tien_nt AS amount_orig, h.stt_rec AS doc_id FROM public.ph77 h JOIN public.ct77 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PR1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text IN ('1', '11', '12') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -3153,6 +3217,7 @@
       "title": "Cấp và tiêu hao nguyên vật liệu sản xuất (mes_oi_material)",
       "date_field": "day",
       "require_bounded_date": true,
+      "material_role": "component",
       "cues": [
         "tieu hao",
         "cap nvl",
@@ -3275,6 +3340,7 @@
         "material"
       ],
       "require_bounded_date": false,
+      "material_role": "product",
       "cues": [
         "khuon",
         "cavity",
@@ -3374,6 +3440,7 @@
       "notes": "Chỉ lấy snapshot tính toán mới nhất (max(date0)) để tránh cộng trùng giữa các ngày chạy MRP; lọc day theo ngày giao hàng (ngay_giao_hang). Giá trị demand_type trong DB là 'FC' (FCST/dự báo) và 'PO' (DO/đơn hàng). Với câu hỏi nhu cầu/FCST tương lai không nêu tháng cụ thể, lọc day từ ngày hiện tại (today) đến +365 ngày; nếu mã biến thể có hậu tố trả 0 dòng, thử lọc material bằng op='contains' theo mã gốc.",
       "date_field": "day",
       "require_bounded_date": true,
+      "material_role": "product",
       "cues": [
         "fcst",
         "du bao",
@@ -3607,6 +3674,16 @@
       "alternate_date_field": "delivery_date",
       "alternate_date_label": "ngày giao hàng (ngay_gh)",
       "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no",
+        "so_no",
+        "po_kh"
+      ],
+      "latest_lookup_filters": [
+        "material",
+        "customer"
+      ],
+      "material_role": "product",
       "cues": [
         "lenh giao hang",
         "to2",
@@ -3619,6 +3696,7 @@
         "ngay giao",
         "po khach"
       ],
+      "document_type": "TO2",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(nullif(d.so_ct_so1, ''), '') AS so_no, coalesce(nullif(d.so_po, ''), '') AS po_kh, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.ngay_gh, h.ngay_gh) AS delivery_date, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS quantity, coalesce(d.tien2, 0) AS revenue_vnd, coalesce(d.tien_nt2, 0) AS revenue_orig, h.stt_rec AS doc_id FROM public.ph96 h JOIN public.ct96 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'TO2' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -3777,6 +3855,7 @@
       "notes": "Lưu giá chào bán và trạng thái duyệt của báo giá gửi khách hàng.",
       "date_field": "day",
       "require_bounded_date": true,
+      "material_role": "product",
       "cues": [
         "bao gia ban",
         "giay bao gia",
@@ -3787,6 +3866,7 @@
         "bao gia",
         "khach hang"
       ],
+      "document_type": "SQ1",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS quantity, coalesce(d.gia2, 0) AS unit_price_vnd, coalesce(d.tien2, 0) AS amount_vnd, coalesce(d.tien_nt2, 0) AS amount_orig, h.stt_rec AS doc_id FROM public.ph61 h JOIN public.ct61 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'SQ1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
@@ -3915,6 +3995,7 @@
         "tra lai",
         "doi tra"
       ],
+      "document_type": "HDF",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_so1, '') AS so_no, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS return_qty, coalesce(d.tien2, 0) AS amount_vnd, coalesce(d.tien_nt2, 0) AS amount_orig, h.stt_rec AS doc_id FROM public.ph76 h JOIN public.ct76 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'HDF' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -4047,6 +4128,7 @@
         "doi tra",
         "tra hang"
       ],
+      "document_type": "RQ1",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_dh, '') AS so_no, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS return_qty, coalesce(d.tien2, 0) AS amount_vnd, coalesce(d.tien_nt2, 0) AS amount_orig, h.stt_rec AS doc_id FROM public.ph66 h JOIN public.ct66 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'RQ1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -4155,6 +4237,7 @@
       "notes": "Lưu báo giá chào hàng của NCC theo từng vật tư và hiệu lực ngày bắt đầu/kết thúc.",
       "date_field": "day",
       "require_bounded_date": true,
+      "material_role": "component",
       "cues": [
         "bao gia ncc",
         "bao gia nha cung cap",
@@ -4277,6 +4360,7 @@
       "notes": "Bảng danh mục giá mua đang có hiệu lực theo NCC và vật tư (dmgiamuact, status='1'). Không bắt buộc lọc ngày.",
       "date_field": "valid_from",
       "require_bounded_date": false,
+      "material_role": "component",
       "cues": [
         "gia mua",
         "bang gia mua",
@@ -4382,6 +4466,7 @@
       "notes": "Tổng hợp/so sánh giá bán và MOQ theo khách hàng, mã hàng, bảng giá đang hiệu lực. Nếu cần tra đúng mức giá áp dụng tại một ngày cụ thể cho 1 mã, có thể dùng thêm query_price_list.",
       "date_field": "valid_from",
       "require_bounded_date": false,
+      "material_role": "product",
       "cues": [
         "bang gia ban",
         "thong ke gia ban",
@@ -4502,6 +4587,7 @@
       "notes": "Ảnh chụp snapshot mới nhất của PO linh kiện và PO nhựa còn pending chờ giao hàng. Không bắt buộc lọc ngày; required_date (ngay_yc) là ngày yêu cầu giao.",
       "date_field": "required_date",
       "require_bounded_date": false,
+      "material_role": "component",
       "cues": [
         "po pending",
         "pending linh kien",
@@ -4887,6 +4973,7 @@
         "xuat kho",
         "bo phan"
       ],
+      "document_type": "PXA",
       "user_param_count": 1,
       "source_sql": "SELECT d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(tt.statusname, h.status::text, '') AS status_name, trim(coalesce(h.ma_ct, '')) AS doc_type, h.so_ct AS doc_no, coalesce(nullif(d.ma_bp, ''), h.ma_bp, '') AS department, coalesce(d.so_ct_pd1, '') AS work_order, coalesce(d.dvt, v.dvt, '') AS unit, h.ngay_ct AS day, coalesce(d.so_luong, 0) AS out_qty, coalesce(d.tien, 0) AS amount_vnd, h.stt_rec AS doc_id FROM public.ph84 h JOIN public.ct84 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PXA' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -5014,6 +5101,7 @@
         "nhap kho",
         "thanh pham"
       ],
+      "document_type": "PND",
       "user_param_count": 1,
       "source_sql": "SELECT d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(tt.statusname, h.status::text, '') AS status_name, trim(coalesce(h.ma_ct, '')) AS doc_type, h.so_ct AS doc_no, coalesce(d.ma_bp, '') AS department, coalesce(d.so_ct_pd1, '') AS work_order, coalesce(d.dvt, v.dvt, '') AS unit, h.ngay_ct AS day, coalesce(d.so_luong, 0) AS in_qty, coalesce(d.tien, 0) AS amount_vnd, h.stt_rec AS doc_id FROM public.ph74 h JOIN public.ct74 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PND' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -5371,6 +5459,7 @@
       "alternate_date_field": "delivery_date",
       "alternate_date_label": "ngày hoàn thành (ngay_ht)",
       "require_bounded_date": true,
+      "material_role": "product",
       "cues": [
         "lenh san xuat erp",
         "pd1",
@@ -5499,6 +5588,7 @@
       "notes": "Mối quan hệ BOM đang hiệu lực (mfbom status='1'): cho phép tra xuôi từ sản phẩm sang NVL hoặc tra ngược 1 NVL dùng cho các sản phẩm nào. Không bắt buộc lọc ngày.",
       "date_field": "valid_from",
       "require_bounded_date": false,
+      "material_role": "component",
       "cues": [
         "cau truc bom",
         "nguyen lieu dung cho",
@@ -6498,6 +6588,7 @@
         "nhap hang mua",
         "ngay hua nhap"
       ],
+      "document_type": "YCN",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS supplier, coalesce(nullif(k.ten_kh, ''), h.ten_kh, '') AS supplier_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, h.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'YCN' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_po1, '') AS po_no, coalesce(h.ma_bp, d.ma_bp, '') AS department, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, d.ngay_de_nghi_nh AS requested_date, d.ngay_hua_nh AS promise_date, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS quantity, coalesce(d.tien, 0) AS amount_vnd, coalesce(d.tien_nt, 0) AS amount_orig, h.stt_rec AS doc_id FROM public.phycn h JOIN public.ctycn d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = coalesce(d.ma_kho, h.ma_kho) JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(coalesce(d.ma_kho, h.ma_kho), '') = '' OR coalesce(d.ma_kho, h.ma_kho) = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
@@ -6668,6 +6759,7 @@
       "secondary_cues": [
         "xuat tra nha cung cap"
       ],
+      "document_type": "PXC",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS supplier, coalesce(nullif(k.ten_kh, ''), h.ten_kh, '') AS supplier_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, h.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'PXC' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_rq2, '') AS rq_no, coalesce(d.ma_lo, '') AS lot_no, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS return_qty, coalesce(d.tien, 0) AS amount_vnd, coalesce(d.tien_nt, 0) AS amount_orig, h.stt_rec AS doc_id FROM public.ph86 h JOIN public.ct86 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = coalesce(d.ma_kho, h.ma_kho) JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
@@ -6787,6 +6879,7 @@
       "secondary_cues": [
         "yeu cau tra nha cung cap"
       ],
+      "document_type": "RQ2",
       "user_param_count": 1,
       "source_sql": "SELECT h.ma_kh AS supplier, coalesce(nullif(k.ten_kh, ''), h.ten_kh, '') AS supplier_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'RQ2' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_pr1, '') AS pr1_no, coalesce(d.ten_loi, '') AS reason_name, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, d.ngay_tra_hang AS delivery_date, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS return_qty, coalesce(d.tien, 0) AS amount_vnd, h.stt_rec AS doc_id FROM public.ph67 h JOIN public.ct67 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
@@ -7797,6 +7890,7 @@
       "notes": "Chứa thông số chiết tính giá thành trên báo giá SQ1: cavity, cycle_time, part_weight, chi phí NVL, khuôn, tổng giá thành và đơn giá USD/VND.",
       "date_field": "day",
       "require_bounded_date": true,
+      "material_role": "product",
       "cues": [
         "chiet tinh gia",
         "cau thanh gia thanh bao gia",
@@ -7932,6 +8026,7 @@
       "notes": "Chỉ lấy snapshot mới nhất max(date0) của mfkhsx_po_fc_btp; hỗ trợ công đoạn (step_code) và demand_type ('FC'=FCST, 'PO'=DO).",
       "date_field": "day",
       "require_bounded_date": true,
+      "material_role": "product",
       "cues": [
         "fcst btp",
         "nhu cau btp",
@@ -8147,6 +8242,7 @@
       "notes": "Ảnh chụp mới nhất (max date0) bảng tham số KHSX cho Nhựa (mfkhsx_nhua) và Linh kiện (mfkhsx_linh_kien). Không bắt buộc lọc ngày.",
       "date_field": "day",
       "require_bounded_date": false,
+      "material_role": "component",
       "cues": [
         "leadtime",
         "leadtime kfc",
@@ -9741,7 +9837,10 @@
     },
     "shift": {
       "label": "Ca SX",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "ca sản xuất"
+      ]
     },
     "work_order": {
       "label": "Lệnh SX (WO)",
@@ -9828,7 +9927,11 @@
     },
     "reason_group": {
       "label": "Nhóm nguyên nhân",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "nhóm nguyên nhân dừng máy",
+        "nhóm lý do dừng máy"
+      ]
     },
     "defect_code": {
       "label": "Mã lỗi",
@@ -9894,7 +9997,13 @@
     },
     "avg_price_vnd": {
       "label": "Đơn giá TB (VND)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "giá PO",
+        "giá đơn PO",
+        "đơn giá PO",
+        "mua giá nào"
+      ]
     },
     "order_count": {
       "label": "Số đơn hàng",
@@ -10183,7 +10292,10 @@
     },
     "location": {
       "label": "Vị trí kho",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "vị trí"
+      ]
     },
     "target_warehouse": {
       "label": "Kho nhận",
@@ -10222,7 +10334,11 @@
     },
     "unit_price_vnd": {
       "label": "Đơn giá (VND)",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "giá mua",
+        "đơn giá mua"
+      ]
     },
     "unit_price_orig": {
       "label": "Đơn giá (NT)",
@@ -10386,7 +10502,10 @@
     },
     "txn_code": {
       "label": "Mã nhập xuất (NX)",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "mã nhập xuất"
+      ]
     },
     "drawing_code": {
       "label": "Mã bản vẽ",

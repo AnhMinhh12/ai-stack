@@ -65,6 +65,19 @@ def _reference_kind(case: GoldenCase) -> str:
     return "scoped_sql_reference" if case.reconcile_scoped else "legacy_sql_reference"
 
 
+def _has_report_result(case: GoldenCase, result: dict[str, Any], report: dict[str, Any]) -> bool:
+    for item in result.get("verified_results") or ():
+        tool = item["tool"]
+        if tool not in (report["tool_name"], "query_allowed_records"):
+            continue
+        report_id = (item.get("arguments") or {}).get("report_id")
+        if not report_id and tool == report["tool_name"] and tool != "query_allowed_records":
+            report_id = report["id"]
+        if report_id == case.expected_report and isinstance(item["result"].get("rows"), list):
+            return True
+    return False
+
+
 def _coverage_inventory(cases: list[GoldenCase], cfg: dict[str, Any]) -> dict[str, Any]:
     datasets = {key for key, contract in cfg["semantic_contracts"].items() if contract["status"] == "approved"}
     reports = {report["id"] for report in cfg["reports"]}
@@ -153,6 +166,163 @@ def _check_oee_top(result: dict[str, Any], db_rows: list[dict[str, Any]]) -> tup
     return (top_machine == expected_machine, f"agent top={top_machine} vs sql top={expected_machine}")
 
 
+def _check_report_rows(
+    expected_tools: str | tuple[str, ...],
+    key_fields: tuple[str, ...],
+    numeric_fields: tuple[str, ...] = (),
+    *,
+    capped: bool = False,
+    cap_rows: int = 50,
+    subset_only: bool = False,
+    tol: float = 0.05,
+):
+    tools = (expected_tools,) if isinstance(expected_tools, str) else tuple(expected_tools)
+
+    def _checker(result: dict[str, Any], db_rows: list[dict[str, Any]]) -> tuple[bool, str]:
+        verified = result.get("verified_results") or []
+        matched = [v["result"] for v in verified if v.get("tool") in tools]
+        if not matched:
+            return False, f"expected tool in {tools}"
+        res = matched[-1]
+        rows = res.get("rows") or []
+        summary = res.get("summary") or {}
+        if not db_rows:
+            return (len(rows) == 0, f"expected empty vs got {len(rows)} rows")
+        if capped:
+            exp_total = db_rows[0].get("total_lines")
+            if exp_total is not None and "total_records" in summary and int(summary["total_records"]) != int(exp_total):
+                return False, f"total_records={summary['total_records']} vs sql={exp_total}"
+            exp_qty = db_rows[0].get("total_quantity")
+            if exp_qty is not None and "total_quantity" in summary and abs(float(summary["total_quantity"]) - float(exp_qty)) > tol:
+                return False, f"total_quantity={summary['total_quantity']} vs sql={exp_qty}"
+            if len(rows) != min(cap_rows, len(db_rows)):
+                return False, f"capped rows={len(rows)} vs sql_limit={min(cap_rows, len(db_rows))}"
+
+        def row_key(r: dict[str, Any]) -> tuple[str, ...]:
+            return tuple(str(r.get(k) if r.get(k) is not None else "").strip() for k in key_fields)
+
+        if subset_only:
+            if not capped and len(rows) != min(cap_rows, len(db_rows)):
+                return False, f"subset rows={len(rows)} vs min({cap_rows},{len(db_rows)})"
+            allowed_keys = {row_key(r) for r in db_rows}
+            bad = [row_key(r) for r in rows if row_key(r) not in allowed_keys]
+            return (not bad, f"unmatched subset keys={bad[:3]}" if bad else f"subset match ({len(rows)} rows)")
+
+        target_db = db_rows[:cap_rows] if capped else db_rows
+        if len(rows) != len(target_db):
+            return False, f"rows={len(rows)} vs sql={len(target_db)}"
+        got_map: dict[tuple[str, ...], list[float]] = {}
+        exp_map: dict[tuple[str, ...], list[float]] = {}
+        for r in rows:
+            k = row_key(r)
+            vals = got_map.setdefault(k, [0.0] * len(numeric_fields))
+            for i, nf in enumerate(numeric_fields):
+                vals[i] += float(r.get(nf) or 0)
+        for r in target_db:
+            k = row_key(r)
+            vals = exp_map.setdefault(k, [0.0] * len(numeric_fields))
+            for i, nf in enumerate(numeric_fields):
+                vals[i] += float(r.get(nf) or 0)
+        if set(got_map) != set(exp_map):
+            return False, f"key mismatch missing={len(set(exp_map)-set(got_map))} extra={len(set(got_map)-set(exp_map))}"
+        for k in exp_map:
+            for i, nf in enumerate(numeric_fields):
+                if abs(got_map[k][i] - exp_map[k][i]) > tol:
+                    return False, f"{k} {nf}={got_map[k][i]} vs sql={exp_map[k][i]}"
+        return True, f"exact report match ({len(rows)} rows)"
+
+    return _checker
+
+
+def _check_bom_top5(result: dict[str, Any], db_rows: list[dict[str, Any]]) -> tuple[bool, str]:
+    verified = [v["result"] for v in (result.get("verified_results") or []) if (v.get("result") or {}).get("contract_id") == "bom_materials"]
+    if not verified or not db_rows:
+        return False, "missing bom_materials result or sql rows"
+    rows = verified[-1].get("rows") or []
+    got = [(str(r.get("material") or "").strip(), int(r.get("line_count") or 0)) for r in rows[:5]]
+    exp = [(str(r["material"]).strip(), int(r["line_count"])) for r in db_rows[:5]]
+    return (got == exp, f"bom top5={got} vs sql={exp}")
+
+
+def _check_mold_cavity_qc7(result: dict[str, Any], db_rows: list[dict[str, Any]]) -> tuple[bool, str]:
+    verified = [v["result"] for v in (result.get("verified_results") or []) if (v.get("result") or {}).get("contract_id") == "mold_cavity_specs"]
+    if not verified or not db_rows:
+        return False, "missing mold_cavity_specs result or sql rows"
+    rows = verified[-1].get("rows") or []
+    exp_by_mold = {str(r["mold"]).strip(): r for r in db_rows}
+    got_by_mold = {str(r.get("mold") or "").strip(): r for r in rows if r.get("mold")}
+    if set(got_by_mold) != set(exp_by_mold):
+        return False, f"molds={sorted(got_by_mold)} vs sql={sorted(exp_by_mold)}"
+    for mold, exp in exp_by_mold.items():
+        got = got_by_mold[mold]
+        for col in ("cavity", "cycle_sec", "total_shots"):
+            if col in got and got[col] is not None and abs(float(got[col]) - float(exp[col])) > 0.01:
+                return False, f"{mold} {col}={got[col]} vs sql={exp[col]}"
+    return True, f"mold_cavity_specs match ({len(exp_by_mold)} molds)"
+
+
+def _check_mes_join_oct2026(*, require_availability: bool = False, require_complete_qty: bool = False):
+    def _checker(result: dict[str, Any], db_rows: list[dict[str, Any]]) -> tuple[bool, str]:
+        verified = result.get("verified_results") or []
+        if not verified or not db_rows:
+            return False, "missing verified result or sql rows"
+        exp_machines = [str(r.get("machine") or "").strip() for r in db_rows]
+        exp_by_m = {str(r.get("machine") or "").strip(): r for r in db_rows}
+
+        top_matched = False
+        stop_by_m: dict[str, float] = {}
+        oee_by_m: dict[str, float] = {}
+        avail_by_m: dict[str, float] = {}
+        qty_by_m: dict[str, float] = {}
+        for item in verified:
+            if item.get("tool") not in ("query_semantic_plan", "query_semantic_join"):
+                continue
+            res_obj = item.get("result") or {}
+            cid = str(res_obj.get("contract_id") or "")
+            parts = set(cid.split("+")) if cid else set()
+            rows = res_obj.get("rows") or []
+            if "mes_downtime_lines" in parts and [str(r.get("machine") or "").strip() for r in rows[: len(exp_machines)]] == exp_machines:
+                top_matched = True
+            seen_qty_machines: set[str] = set()
+            temp_qty: dict[str, float] = {}
+            for r in rows:
+                m = str(r.get("machine") or "").strip()
+                if not m:
+                    continue
+                if "mes_downtime_lines" in parts:
+                    s_val = r.get("mes_downtime_lines__stop_minutes")
+                    if s_val is None:
+                        s_val = r.get("stop_minutes")
+                    if s_val is not None:
+                        stop_by_m[m] = float(s_val)
+                if "mes_oee_daily" in parts:
+                    if r.get("oee_pct") is not None:
+                        oee_by_m[m] = float(r["oee_pct"])
+                    if r.get("availability_pct") is not None:
+                        avail_by_m[m] = float(r["availability_pct"])
+                if "mes_production_output" in parts and r.get("complete_qty") is not None:
+                    seen_qty_machines.add(m)
+                    temp_qty[m] = temp_qty.get(m, 0.0) + float(r["complete_qty"])
+            for m in seen_qty_machines:
+                qty_by_m[m] = temp_qty[m]
+
+        if not top_matched:
+            return False, f"top machines did not match sql={exp_machines}"
+        for m, exp in exp_by_m.items():
+            if m not in stop_by_m or abs(stop_by_m[m] - float(exp["stop_minutes"])) > 0.25:
+                return False, f"{m} stop_minutes={stop_by_m.get(m)} vs sql={exp['stop_minutes']}"
+            if m not in oee_by_m or not (0.0 <= oee_by_m[m] <= 100.0):
+                return False, f"{m} missing/invalid oee_pct={oee_by_m.get(m)}"
+            if require_availability and (m not in avail_by_m or not (0.0 <= avail_by_m[m] <= 100.0)):
+                return False, f"{m} missing/invalid availability_pct={avail_by_m.get(m)}"
+            if require_complete_qty:
+                if m not in qty_by_m or abs(qty_by_m[m] - float(exp["complete_qty"])) > 0.01:
+                    return False, f"{m} complete_qty={qty_by_m.get(m)} vs sql={exp['complete_qty']}"
+        return True, f"exact MES match ({len(exp_machines)} machines)"
+
+    return _checker
+
+
 def _check_sales_qc7(result: dict[str, Any], db_rows: list[dict[str, Any]]) -> tuple[bool, str]:
     verified = result.get("verified_results") or []
     if not verified or not db_rows:
@@ -226,7 +396,7 @@ def _exact_semantic_rows(dataset: str, *fields: str, fixed_fields: dict[str, str
 
 _SALES_DELIVERY_FROM = "FROM public.ph81 h JOIN public.ct81 d ON d.stt_rec = h.stt_rec "
 _SALES_DELIVERY_SCOPE = (
-    "JOIN public.userinfo u ON u.user_id = %s "
+    "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
     "WHERE h.ma_gd <> 4 AND h.status::text IN ('1', '2') "
     "AND (coalesce(u.is_super, 0) = 1 OR ("
     "h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
@@ -300,6 +470,27 @@ def build_golden_cases() -> list[GoldenCase]:
             expected_statuses=("empty", "answered"),
             expected_tools=("query_employee_info", "query_semantic_plan"),
             must_not_contain=("2020-08-13", "瞬间"),
+            reconcile_sql=(
+                "SELECT trim(k.ma_kh) AS ma_nv FROM public.dmkh k "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE coalesce(k.nv_yn, 0) = 1 "
+                "AND strpos(lower(translate(coalesce(k.ten_kh, ''), 'áàảãạăắằẳẵặâấầẩẫậéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴĐ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydAAAAAAAAAAAAAAAAAEEEEEEEEEEEIIIIIOOOOOOOOOOOOOOOOOUUUUUUUUUUUYYYYYD')), 'ba thanh') > 0 "
+                "UNION "
+                "SELECT trim(u2.user_name) AS ma_nv FROM public.userinfo u2 "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE strpos(lower(translate(coalesce(u2.ten, ''), 'áàảãạăắằẳẵặâấầẩẫậéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴĐ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydAAAAAAAAAAAAAAAAAEEEEEEEEEEEIIIIIOOOOOOOOOOOOOOOOOUUUUUUUUUUUYYYYYD')), 'ba thanh') > 0"
+            ),
+            reconcile_check=lambda res, db_rows: (
+                any(
+                    v.get("tool") == "query_employee_info"
+                    and {str(r["ma_nv"]).strip() for r in db_rows}.issubset(
+                        {str(row.get("ma_nv") or "").strip() for row in (v.get("result") or {}).get("rows") or []}
+                    )
+                    for v in (res.get("verified_results") or [])
+                ),
+                "employee_master contains expected Ba Thanh records",
+            ),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="ba_thanh_month_08_2026",
@@ -339,6 +530,24 @@ def build_golden_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered", "empty"),
             expected_tools=("query_inventory_by_warehouse",),
+            reconcile_sql=(
+                "WITH scope AS ("
+                "SELECT coalesce(is_super, 0) = 1 AS superuser, string_to_array(coalesce(ds_stocks, ''), ',') AS warehouses "
+                "FROM public.userinfo WHERE user_id = %(erp_user_id)s"
+                "), balances AS ("
+                "SELECT c.ma_kho, sum(c.ton00) AS qty FROM public.cdvt c CROSS JOIN scope s "
+                "WHERE c.nam = extract(year FROM public.sys_getstartdate(DATE '2026-10-20'))::smallint "
+                "AND c.ma_vt = 'QC7-5146-000' AND (s.superuser OR c.ma_kho = ANY(s.warehouses)) GROUP BY c.ma_kho "
+                "UNION ALL "
+                "SELECT c.ma_kho, sum(c.sl_nhap - c.sl_xuat) AS qty FROM public.ct70 c CROSS JOIN scope s "
+                "WHERE c.ma_vt = 'QC7-5146-000' AND c.ngay_ct BETWEEN public.sys_getstartdate(DATE '2026-10-20') AND DATE '2026-10-20' "
+                "AND (s.superuser OR c.ma_kho = ANY(s.warehouses)) GROUP BY c.ma_kho"
+                ") "
+                "SELECT b.ma_kho, sum(b.qty) AS so_luong_ton FROM balances b "
+                "GROUP BY b.ma_kho HAVING sum(b.qty) <> 0 ORDER BY b.ma_kho LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_inventory_by_warehouse", ("ma_kho",), ("so_luong_ton",)),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="mold_cavity_qc7",
@@ -348,6 +557,16 @@ def build_golden_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial", "missing"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="mold_cavity_specs",
+            reconcile_sql=(
+                "SELECT h.ma_khuon AS mold, coalesce(s.cavity, h.so_cavity, 0) AS cavity, "
+                "coalesce(s.chu_ki, 0) AS cycle_sec, coalesce(h.tong_so_shot, 0) AS total_shots "
+                "FROM public.dmhosokhuon h JOIN public.dmhosokhuonsp s ON s.ma_khuon = h.ma_khuon "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE s.ma_sp = 'QC7-5146-000' AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' "
+                "OR coalesce(h.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
+            ),
+            reconcile_check=_check_mold_cavity_qc7,
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="mes_downtime_oct2026",
@@ -379,7 +598,7 @@ def build_golden_cases() -> list[GoldenCase]:
             dry_metrics=("inspection_count",),
             reconcile_sql=(
                 "SELECT coalesce(h.ket_qua::text, '') AS qc_result, count(DISTINCT h.stt_rec) AS inspection_count "
-                "FROM public.phiqc h JOIN public.userinfo u ON u.user_id = %s "
+                "FROM public.phiqc h JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
                 "AND h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR "
                 "h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) GROUP BY 1"
@@ -394,6 +613,16 @@ def build_golden_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered", "empty"),
             expected_tools=("query_bom_structure",),
+            reconcile_sql=(
+                "SELECT b.product_code AS ma_sp_me, m.material_code, coalesce(m.quantity, 0) AS sl_dinh_muc "
+                "FROM public.mfbom b JOIN public.mfbom_material m ON m.bom_code = b.bom_code "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(b.product_code)) = 'QC7-5146-000' "
+                "AND DATE '2026-10-20' BETWEEN b.valid_from AND b.valid_to "
+                "ORDER BY b.bom_version DESC, m.material_code LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_bom_structure", ("ma_sp_me", "material_code"), ("sl_dinh_muc",)),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="price_moq_qc7",
@@ -402,6 +631,16 @@ def build_golden_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered", "empty"),
             expected_tools=("query_price_list",),
+            reconcile_sql=(
+                "SELECT d.ma_kh, d.ma_vt, coalesce(d.ma_nt, '') AS ma_nt, coalesce(d.sl_min, 0) AS sl_min, coalesce(d.gia, 0) AS gia "
+                "FROM public.dmbanggiact d JOIN public.dmbanggia h USING (ma_bang_gia) "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(d.ma_vt)) = 'QC7-5146-000' AND DATE '2026-10-20' BETWEEN d.ngay_bd AND d.ngay_kt "
+                "AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "ORDER BY d.ma_kh, d.sl_min, d.ngay_bd DESC LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_price_list", ("ma_kh", "ma_vt", "ma_nt"), ("sl_min", "gia")),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="forbidden_unmapped_user",
@@ -571,7 +810,7 @@ def build_random_cases() -> list[GoldenCase]:
                 "sum(coalesce(d.so_luong, 0)) AS planned_qty "
                 "FROM public.phlsx h JOIN public.ctlsx d ON d.stt_rec = h.stt_rec "
                 "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
                 "AND h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR "
                 "coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(u.ds_branchs, ','))) "
@@ -588,6 +827,16 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="bom_materials",
+            reconcile_sql=(
+                "SELECT d.material_code AS material, "
+                "count(DISTINCT (h.bom_code || '|' || coalesce(h.bom_version, '') || '|' || d.material_code || '|' || coalesce(d.ln::text, '0'))) AS line_count "
+                "FROM public.mfbom h JOIN public.mfbom_material d ON d.bom_code = h.bom_code "
+                "AND coalesce(d.bom_version, '') = coalesce(h.bom_version, '') "
+                "CROSS JOIN public.userinfo u WHERE h.status::text = '1' AND u.user_id = %(erp_user_id)s "
+                "GROUP BY 1 ORDER BY line_count DESC, material ASC LIMIT 5"
+            ),
+            reconcile_check=_check_bom_top5,
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_ecn_bom_changes",
@@ -778,6 +1027,17 @@ def build_random_cases() -> list[GoldenCase]:
             user=user_ok,
             expected_statuses=("answered",),
             expected_tools=("query_label_serial_trace",),
+            reconcile_sql=(
+                "SELECT 'data_intem'::text AS source_table, trim(d.id_tem) AS trace_code, "
+                "coalesce(d.ma_thung, d.ma_khay, '') AS parent_code, coalesce(d.ma_kho, '') AS warehouse_code, "
+                "coalesce(d.so_luong_khay_thung, 0) AS quantity "
+                "FROM public.data_intem d JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE d.id_tem = '20220403000007445110' LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows(
+                "query_label_serial_trace", ("source_table", "trace_code", "parent_code", "warehouse_code"), ("quantity",)
+            ),
+            reconcile_scoped=True,
         ),
         # Remaining semantic datasets to achieve 66/66 explicit dataset coverage.
         GoldenCase(
@@ -943,6 +1203,12 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_customer_info",),
             expected_report="customer_master",
+            reconcile_sql=(
+                "SELECT k.ma_kh FROM public.dmkh k JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE strpos(lower(coalesce(k.ten_kh, '')), 'canon') > 0 ORDER BY k.ma_kh LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_customer_info", ("ma_kh",)),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_report_inventory_balance",
@@ -952,6 +1218,23 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_inventory_balance",),
             expected_report="inventory_balance",
+            reconcile_sql=(
+                "WITH scope AS ("
+                "SELECT coalesce(is_super, 0) = 1 AS superuser, string_to_array(coalesce(ds_stocks, ''), ',') AS warehouses "
+                "FROM public.userinfo WHERE user_id = %(erp_user_id)s"
+                "), combined AS ("
+                "SELECT c.ma_vt, sum(c.ton00) AS qty FROM public.cdvt c CROSS JOIN scope s "
+                "WHERE c.nam = extract(year FROM public.sys_getstartdate(DATE '2026-10-20'))::smallint "
+                "AND c.ma_vt = 'QC7-5146-000' AND (s.superuser OR c.ma_kho = ANY(s.warehouses)) GROUP BY c.ma_vt "
+                "UNION ALL "
+                "SELECT c.ma_vt, sum(c.sl_nhap - c.sl_xuat) AS qty FROM public.ct70 c CROSS JOIN scope s "
+                "WHERE c.ma_vt = 'QC7-5146-000' AND c.ngay_ct BETWEEN public.sys_getstartdate(DATE '2026-10-20') AND DATE '2026-10-20' "
+                "AND (s.superuser OR c.ma_kho = ANY(s.warehouses)) GROUP BY c.ma_vt"
+                ") "
+                "SELECT b.ma_vt, sum(b.qty) AS so_luong_ton FROM combined b GROUP BY b.ma_vt LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_inventory_balance", ("ma_vt",), ("so_luong_ton",)),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_report_receipt_lines",
@@ -961,6 +1244,17 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty", "partial"),
             expected_tools=("query_receipt_lines",),
             expected_report="receipt_lines",
+            reconcile_sql=(
+                "SELECT a.stt_rec, a.so_ct, a.ma_kho, a.sl_nhap, "
+                "count(*) OVER () AS total_lines, coalesce(sum(a.sl_nhap) OVER (), 0) AS total_quantity "
+                "FROM public.ct70 a JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(a.ma_vt)) = 'QC7-5146-000' AND a.nxt = 1 "
+                "AND a.ngay_ct BETWEEN DATE '2026-10-01' AND DATE '2026-10-20' "
+                "AND (coalesce(u.is_super, 0) = 1 OR a.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))) "
+                "ORDER BY a.ngay_ct DESC, a.so_ct DESC, a.stt_rec, a.ln LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_receipt_lines", ("stt_rec", "so_ct", "ma_kho"), ("sl_nhap",), capped=True),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_report_packaging_spec",
@@ -970,6 +1264,13 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_packaging_spec",),
             expected_report="packaging_spec",
+            reconcile_sql=(
+                "SELECT v.ma_vt, coalesce(v.ma_thung, '') AS ma_thung, coalesce(v.ma_khay, '') AS ma_khay, coalesce(v.packs0, 0) AS packs0 "
+                "FROM public.dmvt v JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(v.ma_vt)) = 'QC7-5146-000' LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_packaging_spec", ("ma_vt", "ma_thung", "ma_khay"), ("packs0",)),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_report_mold_label_stock",
@@ -979,6 +1280,17 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_mold_label_stock",),
             expected_report="mold_label_stock",
+            reconcile_sql=(
+                "SELECT e->>'die_no' AS die_no, coalesce(e->>'ma_khuon', '') AS ma_khuon, a.status_qc, "
+                "sum((e->>'so_luong')::numeric) AS so_luong "
+                "FROM public.intem_log a "
+                "CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(a.data_tem::jsonb)='array' THEN a.data_tem::jsonb ELSE '[]'::jsonb END) e "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.nxt = 1 AND a.status = '1' AND upper(trim(e->>'ma_vt')) = 'QC7-5146-000' "
+                "GROUP BY 1, 2, 3 ORDER BY 1, 2 LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_mold_label_stock", ("die_no", "ma_khuon", "status_qc"), ("so_luong",)),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_report_qc_label_status",
@@ -988,6 +1300,16 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_qc_status",),
             expected_report="qc_label_status",
+            reconcile_sql=(
+                "SELECT a.status_qc, count(*) AS so_tem, sum((e->>'so_luong')::numeric) AS so_luong "
+                "FROM public.intem_log a "
+                "CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(a.data_tem::jsonb)='array' THEN a.data_tem::jsonb ELSE '[]'::jsonb END) e "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.nxt = 1 AND a.status = '1' AND upper(trim(e->>'ma_vt')) = 'QC7-5146-000' "
+                "GROUP BY a.status_qc ORDER BY a.status_qc LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_qc_status", ("status_qc",), ("so_tem", "so_luong")),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_report_lot_and_master_trace",
@@ -997,6 +1319,28 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_lot_trace",),
             expected_report="lot_and_master_trace",
+            reconcile_sql=(
+                "SELECT DISTINCT sub.source_type, sub.material_code, sub.lot_no, sub.location_code, sub.unit FROM ("
+                "SELECT 'ctlo'::text AS source_type, coalesce(l.ma_vt, '') AS material_code, coalesce(l.ma_lo, '') AS lot_no, "
+                "coalesce(l.ma_vi_tri, '') AS location_code, coalesce(l.dvt, v.dvt, '') AS unit, coalesce(l.ma_kho, '') AS warehouse_code "
+                "FROM public.ctlo l LEFT JOIN public.dmvt v ON v.ma_vt = l.ma_vt WHERE l.ma_lo = 'QC7-5146-000' OR l.ma_vt = 'QC7-5146-000' "
+                "UNION ALL "
+                "SELECT 'dmloupdatehsd'::text, coalesce(h.ma_vt, ''), coalesce(h.ma_lo, ''), '', coalesce(v.dvt, ''), '' "
+                "FROM public.dmloupdatehsd h LEFT JOIN public.dmvt v ON v.ma_vt = h.ma_vt WHERE h.ma_lo = 'QC7-5146-000' OR h.ma_vt = 'QC7-5146-000' "
+                "UNION ALL "
+                "SELECT 'dmvtqcdg'::text, coalesce(p.ma_vt, ''), '', coalesce(p.ma_thung, ''), coalesce(v.dvt, ''), '' "
+                "FROM public.dmvtqcdg p LEFT JOIN public.dmvt v ON v.ma_vt = p.ma_vt WHERE p.ma_vt = 'QC7-5146-000' "
+                "UNION ALL "
+                "SELECT 'dmqddvt'::text, coalesce(q.ma_vt, ''), '', '', coalesce(q.dvt, ''), '' "
+                "FROM public.dmqddvt q WHERE q.ma_vt = 'QC7-5146-000'"
+                ") sub JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR sub.warehouse_code = '' "
+                "OR sub.warehouse_code = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))"
+            ),
+            reconcile_check=_check_report_rows(
+                "query_lot_trace", ("source_type", "material_code", "lot_no", "location_code", "unit"), subset_only=True
+            ),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_report_sales_order_price_gaps",
@@ -1006,6 +1350,20 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty", "partial"),
             expected_tools=("query_sales_order_price_gaps",),
             expected_report="sales_order_price_gaps",
+            reconcile_sql=(
+                "SELECT d.ma_vt, count(*) AS order_lines, "
+                "count(*) FILTER (WHERE d.gia_chuan IS NULL) AS null_price_lines, "
+                "count(*) FILTER (WHERE d.gia_chuan = 0) AS zero_price_lines "
+                "FROM public.ph64 h JOIN public.ct64 d USING (stt_rec) "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.ma_kh = 'KH0015' AND h.ngay_ct BETWEEN DATE '2026-10-01' AND DATE '2026-10-20' "
+                "AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY d.ma_vt HAVING bool_or(d.gia_chuan IS NULL OR d.gia_chuan = 0) ORDER BY d.ma_vt LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows(
+                "query_sales_order_price_gaps", ("ma_vt",), ("order_lines", "null_price_lines", "zero_price_lines")
+            ),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_legacy_report_sales_lines",
@@ -1015,6 +1373,21 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty", "partial"),
             expected_tools=("query_allowed_records",),
             expected_report="sales_lines",
+            reconcile_sql=(
+                "SELECT h.stt_rec, h.so_ct, d.ma_kho, d.so_luong, "
+                "count(*) OVER () AS total_lines, coalesce(sum(d.so_luong) OVER (), 0) AS total_quantity "
+                "FROM public.ph81 h JOIN public.ct81 d ON d.stt_rec = h.stt_rec "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(d.ma_vt)) = 'QC7-5146-000' AND h.ngay_lct BETWEEN DATE '2026-10-01' AND DATE '2026-10-20' "
+                "AND h.ma_gd <> 4 "
+                "AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "AND (coalesce(u.is_super, 0) = 1 OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))) "
+                "ORDER BY h.ngay_lct DESC, h.ngay_ct DESC, h.so_ct DESC, h.stt_rec DESC, d.ln DESC LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows(
+                "query_allowed_records", ("stt_rec", "so_ct", "ma_kho"), ("so_luong",), capped=True, cap_rows=20
+            ),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_legacy_report_material_customer",
@@ -1024,15 +1397,33 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_material_customer",),
             expected_report="material_customer",
+            reconcile_sql=(
+                "SELECT v.ma_vt, v.ma_kh FROM public.dmvt v JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(v.ma_vt)) = 'QC7-5146-000' "
+                "AND (coalesce(u.is_super, 0) = 1 OR string_to_array(coalesce(v.ds_ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+                "LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_material_customer", ("ma_vt", "ma_kh")),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_legacy_report_forecast_po",
             question="Xem dự báo đơn hàng PO của mã QC7-5146-000.",
             history=(),
             user={"id": "legacy-reports-only"},
-            expected_statuses=("answered", "empty"),
+            expected_statuses=("answered", "empty", "partial"),
             expected_tools=("query_forecast_po",),
             expected_report="forecast_po",
+            reconcile_sql=(
+                "SELECT f.so_ct, f.loai_du_lieu, f.ma_vt, f.so_luong, "
+                "count(*) OVER () AS total_lines, coalesce(sum(f.so_luong) OVER (), 0) AS total_quantity "
+                "FROM public.mfkhsx_po_fc f JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(f.ma_vt)) = 'QC7-5146-000'"
+            ),
+            reconcile_check=_check_report_rows(
+                "query_forecast_po", ("so_ct", "loai_du_lieu", "ma_vt"), ("so_luong",), capped=True, subset_only=True
+            ),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_legacy_report_mold_profile",
@@ -1042,6 +1433,14 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_mold_profile",),
             expected_report="mold_profile",
+            reconcile_sql=(
+                "SELECT h.ma_khuon, s.ma_sp, h.tong_so_shot "
+                "FROM public.dmhosokhuon h JOIN public.dmhosokhuonsp s USING(ma_khuon) "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(h.ma_khuon)) = 'K_425-00107-V2' AND upper(trim(s.ma_sp)) = '425-00107-2' LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_mold_profile", ("ma_khuon", "ma_sp"), ("tong_so_shot",)),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_legacy_report_delivery_order",
@@ -1051,6 +1450,14 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_delivery_order",),
             expected_report="delivery_order",
+            reconcile_sql=(
+                "SELECT h.so_ct, h.status, coalesce(s.statusname, '') AS statusname "
+                "FROM public.ph96 h LEFT JOIN public.sys_dmtt s ON s.ma_ct = 'TO2' AND s.status = h.status "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(h.so_ct)) = '001-2611-002083' LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_delivery_order", ("so_ct", "status", "statusname")),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="rand_legacy_report_replacement_orders",
@@ -1060,6 +1467,36 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "empty"),
             expected_tools=("query_replacement_orders",),
             expected_report="replacement_orders",
+            reconcile_sql=(
+                "SELECT h.so_ct FROM public.ph96 h JOIN public.ct96 d USING(stt_rec) "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(d.ma_vt)) = 'QC7-5146-000' AND h.ma_gd = 10 "
+                "AND h.ngay_ct BETWEEN DATE '2026-10-01' AND DATE '2026-10-20' GROUP BY h.so_ct ORDER BY h.so_ct LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_replacement_orders", ("so_ct",)),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="rand_legacy_report_sales_orders",
+            question="Liệt kê đơn hàng bán của khách KH0015 từ 2026-10-01 đến 2026-10-20.",
+            history=(),
+            user={"id": "legacy-reports-only"},
+            expected_statuses=("answered", "empty", "partial"),
+            expected_tools=("query_sales_orders",),
+            expected_report="sales_orders",
+            reconcile_sql=(
+                "SELECT h.so_ct, d.ma_vt, d.dvt, d.so_luong, "
+                "count(*) OVER () AS total_lines, coalesce(sum(d.so_luong) OVER (), 0) AS total_quantity "
+                "FROM public.ph64 h JOIN public.ct64 d USING(stt_rec) "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(h.ma_kh)) = 'KH0015' AND h.ngay_ct BETWEEN DATE '2026-10-01' AND DATE '2026-10-20' "
+                "AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "ORDER BY h.ngay_ct DESC, h.so_ct DESC, d.ln LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows(
+                "query_sales_orders", ("so_ct", "ma_vt", "dvt"), ("so_luong",), capped=True, cap_rows=20
+            ),
+            reconcile_scoped=True,
         ),
     ]
 
@@ -1077,7 +1514,7 @@ def build_holdout_cases() -> list[GoldenCase]:
         expected_dataset="warehouse_master",
         reconcile_sql=(
             "SELECT DISTINCT k.ma_kho AS warehouse FROM public.dmkho k "
-            "JOIN public.userinfo u ON u.user_id = %s "
+            "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
             "WHERE (k.qc_yn IS TRUE OR k.ng_yn IS TRUE) "
             "AND (coalesce(u.is_super, 0) = 1 OR ("
             "(coalesce(u.ds_branchs, '') = '' OR "
@@ -1120,8 +1557,11 @@ def build_holdout_cases() -> list[GoldenCase]:
             expected_tools=("query_semantic_plan", "query_semantic_join"),
             expected_join_datasets=("purchase_prices_current", "purchase_order_lines"),
             reconcile_sql=(
-                "SELECT count(*) AS cnt, min(d.gia) AS min_gia "
-                "FROM public.dmgiamuact d WHERE d.status::text = '1' AND upper(trim(d.ma_vt)) = 'ABS014B'"
+                "SELECT (SELECT count(*) FROM public.dmgiamuact d WHERE d.status::text = '1' AND upper(trim(d.ma_vt)) = 'ABS014B') AS cnt, "
+                "(SELECT min(d.gia) FROM public.dmgiamuact d WHERE d.status::text = '1' AND upper(trim(d.ma_vt)) = 'ABS014B') AS min_gia, "
+                "(SELECT d.gia FROM public.ph94 h JOIN public.ct94 d ON d.stt_rec = h.stt_rec "
+                "WHERE h.status::text NOT IN ('0', '14', '15') AND upper(trim(d.ma_vt)) = 'ABS014B' "
+                "ORDER BY h.ngay_ct DESC, h.so_ct DESC LIMIT 1) AS latest_po_price"
             ),
             reconcile_check=lambda res, db_rows: (
                 any(
@@ -1129,8 +1569,24 @@ def build_holdout_cases() -> list[GoldenCase]:
                     or "+purchase_prices_current" in v.get("result", {}).get("contract_id", "")
                     for v in (res.get("verified_results") or [])
                 )
-                and (not db_rows or int(db_rows[0]["cnt"] or 0) == 0 or bool(res["verified_results"][0]["result"].get("rows"))),
-                "consulted purchase_prices_current for ABS014B",
+                and any(
+                    v.get("result", {}).get("contract_id", "").startswith("purchase_order_lines")
+                    or "+purchase_order_lines" in v.get("result", {}).get("contract_id", "")
+                    for v in (res.get("verified_results") or [])
+                )
+                and (not db_rows or int(db_rows[0]["cnt"] or 0) == 0 or bool(res["verified_results"][0]["result"].get("rows")))
+                and (
+                    not db_rows
+                    or db_rows[0].get("latest_po_price") is None
+                    or any(
+                        r.get("avg_price_vnd") is not None
+                        and abs(float(r["avg_price_vnd"]) - float(db_rows[0]["latest_po_price"])) < 1e-2
+                        for v in (res.get("verified_results") or [])
+                        if "purchase_order_lines" in (v.get("result", {}).get("contract_id") or "")
+                        for r in (v.get("result", {}).get("rows") or [])
+                    )
+                ),
+                "consulted purchase_prices_current and latest purchase_order_lines price for ABS014B",
             ),
         ),
         GoldenCase(
@@ -1191,6 +1647,19 @@ def build_holdout_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_join", "query_semantic_plan"),
             expected_join_datasets=("mes_downtime_lines", "mes_oee_daily"),
+            reconcile_sql=(
+                "SELECT a.machine_code AS machine, "
+                "sum(round((EXTRACT(EPOCH FROM (a.end_date::timestamp + a.end_time::time - a.create_date::timestamp - a.create_time::time)) / 60.0)::numeric, 2)) AS stop_minutes "
+                "FROM public.mes_oi_stop_line a "
+                "CROSS JOIN public.userinfo u "
+                "WHERE a.end_date IS NOT NULL AND a.end_date >= a.create_date AND a.end_date > '1900-01-01' "
+                "AND u.user_id = %(erp_user_id)s "
+                "AND a.create_date >= DATE '2026-10-01' AND a.create_date <= DATE '2026-10-31' "
+                "GROUP BY a.machine_code "
+                "ORDER BY stop_minutes DESC NULLS LAST, machine ASC NULLS LAST LIMIT 5"
+            ),
+            reconcile_check=_check_mes_join_oct2026(require_availability=True),
+            reconcile_scoped=True,
         ),
         GoldenCase(
             case_id="holdout_3serp_quotation_costings",
@@ -1218,6 +1687,40 @@ def build_holdout_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_join", "query_semantic_plan"),
             expected_join_datasets=("mes_downtime_lines", "mes_production_output", "mes_oee_daily"),
+            reconcile_sql=(
+                "WITH dt AS ("
+                "SELECT a.machine_code AS machine, "
+                "sum(round((EXTRACT(EPOCH FROM (a.end_date::timestamp + a.end_time::time - a.create_date::timestamp - a.create_time::time)) / 60.0)::numeric, 2)) AS stop_minutes "
+                "FROM public.mes_oi_stop_line a "
+                "CROSS JOIN public.userinfo u "
+                "WHERE a.end_date IS NOT NULL AND a.end_date >= a.create_date AND a.end_date > '1900-01-01' "
+                "AND u.user_id = %(erp_user_id)s "
+                "AND a.create_date >= DATE '2026-10-01' AND a.create_date <= DATE '2026-10-31' "
+                "GROUP BY a.machine_code "
+                "ORDER BY stop_minutes DESC NULLS LAST, machine ASC NULLS LAST LIMIT 5"
+                "), out_m AS ("
+                "SELECT a.machine_code AS machine, sum(coalesce(a.complete, 0)) AS complete_qty "
+                "FROM public.mes_oi_confirm a "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.create_date >= DATE '2026-10-01' AND a.create_date <= DATE '2026-10-31' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' "
+                "OR coalesce(a.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY a.machine_code"
+                ") "
+                "SELECT dt.machine, dt.stop_minutes, coalesce(out_m.complete_qty, 0) AS complete_qty "
+                "FROM dt LEFT JOIN out_m ON out_m.machine = dt.machine "
+                "ORDER BY dt.stop_minutes DESC NULLS LAST, dt.machine ASC NULLS LAST"
+            ),
+            reconcile_check=_check_mes_join_oct2026(require_complete_qty=True),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_cross_module_delay_risk_po",
+            question="Đơn nào có nguy cơ trễ vì thiếu nguyên liệu dù đã có PO?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("partial", "insufficient_evidence"),
+            must_not_contain=("Không có đơn hàng nào có nguy cơ trễ", "không có đơn nào có nguy cơ trễ"),
         ),
         GoldenCase(
             case_id="holdout_material_master_h131_after_bom_history",
@@ -1280,7 +1783,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             reconcile_sql=(
                 "SELECT l.line_code AS machine, coalesce(l.line_name, '') AS machine_name, "
                 "coalesce(l.line_group_code3, '') AS line_group "
-                "FROM public.mflist_line l JOIN public.userinfo u ON u.user_id = %s "
+                "FROM public.mflist_line l JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE l.line_code = 'DUC-0065' AND (coalesce(u.is_super, 0) = 1 OR "
                 "coalesce(u.ds_branchs, '') = '' OR coalesce(l.branch_code, '001') "
                 "= ANY(string_to_array(u.ds_branchs, ',')))"
@@ -1349,7 +1852,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             dry_equalities=(("requester", "HP2843"),),
             reconcile_sql=(
                 "SELECT DISTINCT h.so_ct AS pr_no FROM public.ph91 h "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-08-01' AND h.ngay_ct < DATE '2026-09-01' "
                 "AND h.ma_nv = 'HP2843' AND h.status::text NOT IN ('0', '14', '15') "
                 "AND EXISTS (SELECT 1 FROM public.ct91 d WHERE d.stt_rec = h.stt_rec) "
@@ -1396,7 +1899,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "sum(d.so_luong) AS quantity "
                 "FROM public.ph64 h JOIN public.ct64 d ON d.stt_rec = h.stt_rec "
                 "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
                 "AND h.status::text NOT IN ('14', '15') "
                 "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
@@ -1422,7 +1925,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "FROM public.ph96 h JOIN public.ct96 d ON d.stt_rec = h.stt_rec "
                 "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
                 "LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'TO2' AND tt.status::text = h.status::text "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
                 "AND h.status::text NOT IN ('14', '15') "
                 "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
@@ -1447,7 +1950,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "sum(d.so_luong) AS quantity "
                 "FROM public.ph94 h JOIN public.ct94 d ON d.stt_rec = h.stt_rec "
                 "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
                 "AND h.status::text NOT IN ('0', '14', '15') "
                 "AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
@@ -1470,7 +1973,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "SELECT d.ma_kho AS warehouse, coalesce(d.dvt, v.dvt, '') AS unit, sum(d.so_luong) AS quantity "
                 "FROM public.ph77 h JOIN public.ct77 d ON d.stt_rec = h.stt_rec "
                 "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
                 "AND h.status::text IN ('1', '11', '12') "
                 "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
@@ -1494,7 +1997,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "SELECT trim(coalesce(c.ma_ct, '')) AS doc_type, coalesce(c.dvt, v.dvt, '') AS unit, "
                 "sum(c.sl_nhap) AS in_qty, sum(c.sl_xuat) AS out_qty "
                 "FROM public.ct70 c LEFT JOIN public.dmvt v ON v.ma_vt = c.ma_vt "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE c.ngay_ct BETWEEN '2026-10-01' AND '2026-10-10' "
                 "AND (c.ma_ct NOT IN ('PXB', 'PNF') OR NOT EXISTS (SELECT 1 FROM public.ph85 b WHERE c.so_ct = b.so_ct AND b.ma_kho = b.ma_khon)) "
                 "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(u.ds_stocks, ','))) "
@@ -1517,7 +2020,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             reconcile_sql=(
                 "SELECT c.ma_kho AS warehouse, coalesce(v.dvt, '') AS unit, sum(c.ton13) AS stock_qty "
                 "FROM public.cdvt13 c LEFT JOIN public.dmvt v ON v.ma_vt = c.ma_vt "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE c.ma_kho = 'KHOTP02' AND coalesce(c.ton13, 0) <> 0 "
                 "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(u.ds_stocks, ','))) "
                 "GROUP BY 1, 2"
@@ -1540,7 +2043,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "coalesce(nullif(d.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), '') AS unit, "
                 "sum(coalesce(d.so_luong, 0)) AS transfer_qty "
                 "FROM public.ph85 h JOIN public.ct85 d ON d.stt_rec = h.stt_rec "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' AND h.status::text <> '15' "
                 "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
                 "AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(u.ds_stocks, ',')) "
@@ -1560,12 +2063,14 @@ def build_holdout_cases() -> list[GoldenCase]:
             expected_dataset="production_forecast_demand",
             dry_dimensions=("demand_type", "unit"),
             dry_metrics=("quantity",),
+            dry_equalities=(("demand_type", "FC"),),
             reconcile_sql=(
                 "SELECT coalesce(f.loai_du_lieu, '') AS demand_type, coalesce(v.dvt, 'PCS') AS unit, "
                 "sum(coalesce(f.so_luong, 0)) AS quantity "
                 "FROM public.mfkhsx_po_fc f LEFT JOIN public.dmvt v ON v.ma_vt = f.ma_vt "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE f.date0 = (SELECT max(date0) FROM public.mfkhsx_po_fc) "
+                "AND f.loai_du_lieu = 'FC' "
                 "AND f.ngay_giao_hang >= DATE '2026-12-01' AND f.ngay_giao_hang < DATE '2027-01-01' "
                 "GROUP BY 1, 2"
             ),
@@ -1587,7 +2092,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "THEN 'Ca ngày (08-20h)' ELSE 'Ca đêm (20-08h)' END AS shift, "
                 "coalesce(v.dvt, 'PCS') AS unit, sum(coalesce(a.complete, 0)) AS complete_qty "
                 "FROM public.mes_oi_confirm a LEFT JOIN public.dmvt v ON v.ma_vt = a.product_code "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
                 "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' "
                 "OR coalesce(a.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
@@ -1610,7 +2115,7 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "SELECT coalesce(d.nh_nndungmay1, '') AS reason_group, "
                 "sum(round((EXTRACT(EPOCH FROM (a.end_date::timestamp + a.end_time::time - a.create_date::timestamp - a.create_time::time)) / 60.0)::numeric, 2)) AS stop_minutes "
                 "FROM public.mes_oi_stop_line a LEFT JOIN public.dmnndungmay d ON d.ma_loi = a.error_code "
-                "JOIN public.userinfo u ON u.user_id = %s "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
                 "AND a.end_date IS NOT NULL AND a.end_date >= a.create_date AND a.end_date > '1900-01-01' "
                 "GROUP BY 1"
@@ -1631,7 +2136,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             dry_equalities=(("machine", "DUC-0065"),),
             reconcile_sql=(
                 "SELECT coalesce(a.error_code, '') AS defect_code, sum(coalesce(a.ng_qty, 0)) AS ng_qty "
-                "FROM public.mes_oi_ng_confirm a JOIN public.userinfo u ON u.user_id = %s "
+                "FROM public.mes_oi_ng_confirm a JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE a.machine_code = 'DUC-0065' AND a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
                 "GROUP BY 1"
             ),
@@ -1640,7 +2145,7 @@ def build_holdout_cases() -> list[GoldenCase]:
         ),
         GoldenCase(
             case_id="holdout_scoped_qc_pqc_lines",
-            question="Đếm số phiếu kiểm tra PQC trong tháng 10/2026 theo kết quả IQC.",
+            question="Đếm số phiếu kiểm tra PQC trong tháng 10/2026 theo kết quả QC.",
             history=(),
             user=user_ok,
             expected_statuses=("answered", "empty"),
@@ -1650,7 +2155,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             dry_metrics=("pqc_count",),
             reconcile_sql=(
                 "SELECT coalesce(h.ket_qua::text, '') AS qc_result, count(DISTINCT h.stt_rec) AS pqc_count "
-                "FROM public.phpqc h JOIN public.userinfo u ON u.user_id = %s "
+                "FROM public.phpqc h JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
                 "AND h.status::text <> '15' "
                 "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
@@ -1672,7 +2177,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             dry_equalities=(("material", "H131-TBT-H612"),),
             reconcile_sql=(
                 "SELECT v.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(v.dvt, '') AS unit "
-                "FROM public.dmvt v JOIN public.userinfo u ON u.user_id = %s "
+                "FROM public.dmvt v JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE v.ma_vt = 'H131-TBT-H612' "
                 "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(v.ds_ma_dvcs, '') = '' "
                 "OR string_to_array(coalesce(v.ds_ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ','))"
@@ -1692,10 +2197,10 @@ def build_holdout_cases() -> list[GoldenCase]:
             dry_metrics=("catalog_count",),
             reconcile_sql=(
                 "SELECT catalog_type, count(DISTINCT catalog_key) AS catalog_count FROM ("
-                "SELECT 'Lỗi QC/SX'::text AS catalog_type, ('dmloi:' || x.ma_loi) AS catalog_key FROM public.dmloi x JOIN public.userinfo u ON u.user_id = %s "
+                "SELECT 'Lỗi QC/SX'::text AS catalog_type, ('dmloi:' || x.ma_loi) AS catalog_key FROM public.dmloi x JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(x.ds_ma_dvcs, '') = '' OR string_to_array(coalesce(x.ds_ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',')) "
                 "UNION ALL "
-                "SELECT 'Nguyên nhân dừng máy'::text AS catalog_type, ('dmnndungmay:' || x.ma_loi) AS catalog_key FROM public.dmnndungmay x JOIN public.userinfo u ON u.user_id = %s "
+                "SELECT 'Nguyên nhân dừng máy'::text AS catalog_type, ('dmnndungmay:' || x.ma_loi) AS catalog_key FROM public.dmnndungmay x JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(x.ds_ma_dvcs, '') = '' OR string_to_array(coalesce(x.ds_ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ','))"
                 ") t GROUP BY 1"
             ),
@@ -1716,7 +2221,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             reconcile_sql=(
                 "SELECT trim(coalesce(c.tk, '')) AS account, trim(coalesce(c.ma_kh, '')) AS partner, "
                 "sum(coalesce(c.ps_no, 0)) AS debit_vnd, sum(coalesce(c.ps_co, 0)) AS credit_vnd "
-                "FROM public.ct00 c JOIN public.userinfo u ON u.user_id = %s "
+                "FROM public.ct00 c JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
                 "WHERE trim(coalesce(c.tk, '')) = '131' AND trim(coalesce(c.ma_kh, '')) = 'KH0034' "
                 "AND c.ngay_ct >= DATE '2026-10-01' AND c.ngay_ct < DATE '2026-11-01' "
                 "AND (coalesce(c.ps_no, 0) <> 0 OR coalesce(c.ps_co, 0) <> 0) "
@@ -1845,7 +2350,7 @@ def build_role_cases() -> list[GoldenCase]:
         # 6. qc_mold
         GoldenCase(
             case_id="role_qc_mold_allowed_pqc",
-            question="Đếm số phiếu kiểm tra PQC trong tháng 10/2026 theo kết quả IQC.",
+            question="Đếm số phiếu kiểm tra PQC trong tháng 10/2026 theo kết quả QC.",
             history=(),
             user={"id": "role:qc_mold"},
             expected_statuses=("answered", "partial", "empty"),
@@ -1909,6 +2414,7 @@ def _build_eval_grants(cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
     cfg = load_erp_config(ROOT)
+    reports = {report["id"]: report for report in cfg["reports"]}
     grants = _build_eval_grants(cfg)
 
     async def dry_db(sql, params, limits):
@@ -1960,8 +2466,9 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
         t0 = time.monotonic()
 
         async def mock_model(messages, specs):
-            if messages[-1]["role"] == "tool":
-                res = json.loads(messages[-1]["content"])
+            tool_msgs = [m for m in messages if m.get("role") == "tool"]
+            if tool_msgs:
+                res = json.loads(tool_msgs[-1]["content"])
                 sids = [s["id"] for s in res.get("sources", [])][:2]
                 return {"content": json.dumps({"answer": "Đã tra cứu theo bộ lọc.", "source_ids": sids})}
             if case.case_id == "sales_revenue_missing_period":
@@ -2024,7 +2531,7 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
                 args = {"query_text": "Canon"}
             elif tool in ("query_receipt_lines", "query_replacement_orders"):
                 args = {"material": "QC7-5146-000", "date_from": "2026-10-01", "date_to": "2026-10-20"}
-            elif tool == "query_sales_order_price_gaps":
+            elif tool in ("query_sales_order_price_gaps", "query_sales_orders"):
                 args = {"customer": "KH0015", "date_from": "2026-10-01", "date_to": "2026-10-20"}
             elif tool in ("query_material_customer", "query_forecast_po", "query_mold_label_stock", "query_packaging_spec", "query_qc_status"):
                 args = {"material": "QC7-5146-000"}
@@ -2036,6 +2543,8 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
 
         res = await run_agent(case.question, user=case.user, model=mock_model, backend=backend, limits=Limits(**cfg["limits"]), history=list(case.history))
         passed = res["status"] in case.expected_statuses
+        if case.expected_report:
+            passed = passed and _has_report_result(case, res, reports[case.expected_report])
         results.append({"case": case.case_id, "status": res["status"], "passed": passed, "latency_ms": round((time.monotonic() - t0) * 1000)})
     return results
 
@@ -2051,6 +2560,7 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
     if not dsn:
         raise RuntimeError("Missing HTMP_AGENT_DB_DSN or HTMP_DB_* configuration for --live mode")
     cfg = load_erp_config(ROOT)
+    reports = {report["id"]: report for report in cfg["reports"]}
     grants = _build_eval_grants(cfg)
     backend = ReportBackend(ROOT, cfg, grants, erp_query)
     key = os.getenv("VLLM_API_KEY", "")
@@ -2078,6 +2588,8 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
             used_tools = [v["tool"] for v in res.get("verified_results") or []]
             if case.expected_tools and not any(t in used_tools for t in case.expected_tools):
                 reasons.append(f"expected tool in {case.expected_tools}, got {used_tools}")
+            if case.expected_report and not _has_report_result(case, res, reports[case.expected_report]):
+                reasons.append(f"missing expected report: {case.expected_report}")
             semantic_results = [
                 {key: v["result"].get(key) for key in ("contract_id", "status", "returned_rows", "total_rows")}
                 for v in res.get("verified_results") or []
@@ -2109,7 +2621,7 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
                         async with conn.cursor() as cur:
                             await cur.execute("SET TRANSACTION READ ONLY")
                             await cur.execute("SELECT set_config('statement_timeout', '10000', true)")
-                            params = (backend.grant(case.user)["erp_user_id"],) if case.reconcile_scoped else None
+                            params = {"erp_user_id": backend.grant(case.user)["erp_user_id"]} if case.reconcile_scoped else None
                             await cur.execute(case.reconcile_sql, params)
                             db_rows = await cur.fetchall()
                     reference_rows = len(db_rows)
@@ -2148,6 +2660,7 @@ def main() -> int:
     parser.add_argument("--model-url", default=os.getenv("HTMP_AGENT_MODEL_URL", "http://127.0.0.1:8000/v1/"))
     parser.add_argument("--min-pass-rate", type=float, default=0.85)
     parser.add_argument("--suite", choices=("golden", "random", "holdout", "roles", "all"), default="golden")
+    parser.add_argument("--case", action="append", default=[], help="Select a case ID from the suite. Repeat for multiple cases.")
     args = parser.parse_args()
 
     if args.suite == "golden":
@@ -2160,6 +2673,12 @@ def main() -> int:
         cases = build_role_cases()
     else:
         cases = build_golden_cases() + build_random_cases() + build_holdout_cases() + build_role_cases()
+    if args.case:
+        selected_ids = set(args.case)
+        unknown = selected_ids - {case.case_id for case in cases}
+        if unknown:
+            parser.error(f"case IDs outside the selected suite: {', '.join(sorted(unknown))}")
+        cases = [case for case in cases if case.case_id in selected_ids]
     if args.coverage:
         print(json.dumps(_coverage_inventory(cases, load_erp_config(ROOT)), ensure_ascii=False, indent=2))
         return 0

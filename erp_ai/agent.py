@@ -15,7 +15,9 @@ from .context_hints import select_active_history
 from .presentation import receipt_blocks, render_markdown
 from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan, parse_plan_arguments
 from .semantic_query import PlanError
-from .semantic_request import RequestPlanError, missing_turn_metrics, requests_full_list, require_semantic_request
+from .semantic_request import (
+    RequestPlanError, missing_turn_metrics, requests_full_grouping, requests_full_list, require_semantic_request,
+)
 
 LOG = logging.getLogger("erp_ai.agent")
 SYSTEM = """Bạn là trợ lý ERP/MES chỉ đọc bằng tiếng Việt (NGHIÊM CẤM dùng chữ Hán hoặc ngôn ngữ khác).
@@ -106,8 +108,32 @@ _MULTI_PART_RE = re.compile(
 )
 
 
+_CROSS_MODULE_EVIDENCE_LEGS = (
+    ("đơn hàng/lệnh SX", frozenset({"sales_order_lines", "sales_delivery_orders", "production_orders", "production_forecast_demand", "query_sales_orders"})),
+    ("BOM hiệu lực", frozenset({"bom_materials", "planning_bom_and_alternatives", "query_bom_structure"})),
+    ("tồn kho đạt", frozenset({"planning_stock_snapshot", "inventory_stock_lots", "inventory_movements", "query_inventory_balance", "query_inventory_by_warehouse"})),
+    ("PO chờ về", frozenset({"planning_pending_po", "purchase_order_lines", "purchase_delivery_schedules"})),
+)
+
+
+def _missing_cross_module_evidence(verified: list[dict]) -> list[str]:
+    """Return missing cross-module risk-check legs across verified tool calls."""
+    covered_ids: set[str] = set()
+    for item in verified:
+        tool = item.get("tool")
+        if isinstance(tool, str) and tool:
+            covered_ids.add(tool)
+        cid = str((item.get("result") or {}).get("contract_id") or "")
+        for part in cid.split("+"):
+            if part:
+                covered_ids.add(part)
+    return [label for label, ids in _CROSS_MODULE_EVIDENCE_LEGS if not (covered_ids & ids)]
+
+
 def _is_multi_part_question(question: str, seed: dict) -> bool:
     hints = (seed or {}).get("context_hints") or {}
+    if hints.get("cross_module_guard"):
+        return True
     recs = hints.get("recommended_datasets") or []
     joins = hints.get("available_joins") or []
     if len(recs) < 2 and not joins:
@@ -140,9 +166,11 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
     counts = {"rounds": 0, "tools": 0, "db_queries": 0, "tool_errors": 0}
     backend_config = getattr(backend, "config", None)
     completeness_nudged = False
+    full_grouping = False
+    has_cross_module_guard = False
 
     def finish(status, answer="Chưa đủ dữ liệu để trả lời.", cited=(), *, note: str = ""):
-        if status == "answered" and requests_full_list(question) and any(
+        if status == "answered" and (full_grouping or requests_full_list(question)) and any(
             item["tool"] in ("query_semantic_plan", "query_semantic_join")
             and item["result"].get("has_more")
             for item in verified
@@ -174,10 +202,18 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         seed = backend.retrieve(question, user, history=history)
     except TypeError:
         seed = backend.retrieve(question, user)
+    has_cross_module_guard = bool((seed.get("context_hints") or {}).get("cross_module_guard"))
     if (seed.get("context_hints") or {}).get("requested_filters_by_dataset"):
         history = ()
+    context_codes: set[str] = {
+        str(v).strip()
+        for v in ((seed.get("context_hints") or {}).get("detected_entities") or {}).values()
+        if isinstance(v, str) and v.strip()
+    }
     model_specs_fn = getattr(backend, "model_specs", None)
-    if callable(model_specs_fn):
+    if (seed.get("context_hints") or {}).get("permission_scope_warning"):
+        specs = []
+    elif callable(model_specs_fn):
         specs = model_specs_fn(question, history=history, user=user)
     else:
         specs = backend.specs
@@ -201,6 +237,33 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         for d in (seed.get("semantic_datasets") or ())
         if isinstance(d, dict) and d.get("id")
     ]
+    def _incomplete_evidence_outcome(answer_text: str, cited_ids):
+        missing_reqs = missing_turn_metrics(
+            question if isinstance(question, str) else "",
+            verified,
+            candidate_datasets,
+            backend_config,
+        )
+        missing_cm = _missing_cross_module_evidence(verified) if has_cross_module_guard else []
+        if not missing_reqs and not missing_cm:
+            return None
+        parts: list[str] = []
+        if missing_reqs:
+            parts.append(
+                "Chưa truy vấn đủ chỉ tiêu yêu cầu: "
+                + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
+            )
+        if missing_cm:
+            parts.append(
+                "Chưa đối chiếu đủ các phân hệ (" + ", ".join(missing_cm)
+                + "; cần nối qua BOM hiệu lực `bom_materials`, tồn kho đạt trừ NG, ngày cần và ngày hàng về PO)"
+            )
+        note = ". ".join(parts) + "."
+        has_rows = any(bool((v.get("result") or {}).get("rows")) for v in verified)
+        if missing_cm and not has_rows:
+            return finish("insufficient_evidence", f"Chưa đủ căn cứ kết luận cuối cùng. {note}", cited_ids, note=note)
+        return finish("partial", (answer_text[:5800] + " " + note)[:6000], cited_ids, note=note)
+
     try:
         for _ in range(limits.rounds):
             if len(encode(messages)) > limits.context_chars:
@@ -226,12 +289,19 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                         raise ValueError()
                     if any(x in answer.lower() for x in ("http:", "https:", "](")):
                         raise ValueError()
+                    explicit_clarification = False
                     if not cited:
                         if verified:
                             tool_sources = [s["id"] for v in verified for s in v.get("result", {}).get("sources", []) if s.get("id") in sources]
                             if tool_sources:
                                 cited = tool_sources[:3]
+                                explicit_clarification = "?" in answer or any(
+                                    tok in answer.lower()
+                                    for tok in ("khoảng thời gian", "ngày nào", "tháng nào", "chỉ định ngày", "cung cấp khoảng")
+                                )
                         if not cited:
+                            if (seed.get("context_hints") or {}).get("permission_scope_warning"):
+                                return finish("forbidden", (answer.strip() or "Người dùng chưa được cấp quyền truy cập phân hệ hoặc tập dữ liệu này.")[:6000])
                             return finish("insufficient_evidence")
                     # Schema and documentation can guide the lookup but do not
                     # establish that operational ERP records were retrieved.
@@ -252,23 +322,32 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                         candidate_datasets,
                         backend_config,
                     )
-                    if missing_reqs:
-                        missing_desc = "; ".join(
-                            f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs
-                        )
-                        if not completeness_nudged and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
-                            completeness_nudged = True
-                            messages.append({"role": "assistant", "content": message.get("content") or ""})
-                            messages.append({
-                                "role": "user",
-                                "content": (
-                                    f"Câu hỏi còn yêu cầu chỉ tiêu chưa được truy vấn: {missing_desc}. "
-                                    "Hãy gọi tiếp `query_semantic_plan` (hoặc `query_semantic_join`) để lấy đủ các chỉ tiêu còn thiếu trước khi trả lời."
-                                ),
-                            })
-                            continue
-                        partial_note = f"Chưa truy vấn được đủ chỉ tiêu yêu cầu: {missing_desc}."
-                        return finish("partial", (answer[:5800] + " " + partial_note)[:6000], cited, note=partial_note)
+                    missing_cm = _missing_cross_module_evidence(verified) if has_cross_module_guard else []
+                    if (missing_reqs or missing_cm) and not completeness_nudged and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
+                        nudges: list[str] = []
+                        if missing_reqs:
+                            nudges.append(
+                                "chỉ tiêu còn thiếu: " + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
+                            )
+                        if missing_cm:
+                            nudges.append(
+                                "phân hệ đối chiếu còn thiếu: " + ", ".join(missing_cm)
+                            )
+                        completeness_nudged = True
+                        messages.append({"role": "assistant", "content": message.get("content") or ""})
+                        messages.append({
+                            "role": "user",
+                            "content": (
+                                f"Câu hỏi chưa kiểm tra đủ ({'; '.join(nudges)}). "
+                                "Hãy gọi tiếp `query_semantic_plan` (hoặc `query_semantic_join`) để đối chiếu trước khi kết luận."
+                            ),
+                        })
+                        continue
+                    incomplete = _incomplete_evidence_outcome(answer, cited)
+                    if incomplete is not None:
+                        return incomplete
+                    if explicit_clarification:
+                        return finish("partial", answer[:6000], cited, note=answer[:6000])
                     return finish("answered", answer[:6000], cited)
                 except (ValueError, KeyError, TypeError):
                     content = (message.get("content") or "").strip()
@@ -284,19 +363,23 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             tool_sources = [s["id"] for v in verified for s in v.get("result", {}).get("sources", []) if s.get("id") in sources]
                             record_sources = [s for s in tool_sources if s.startswith("records:")]
                             if record_sources:
-                                missing_reqs = missing_turn_metrics(
-                                    question if isinstance(question, str) else "",
-                                    verified,
-                                    candidate_datasets,
-                                    backend_config,
-                                )
-                                if missing_reqs:
-                                    missing_desc = "; ".join(
-                                        f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs
-                                    )
-                                    partial_note = f"Chưa truy vấn được đủ chỉ tiêu yêu cầu: {missing_desc}."
-                                    return finish("partial", (content[:5800] + " " + partial_note)[:6000], record_sources[:3], note=partial_note)
+                                incomplete = _incomplete_evidence_outcome(content, record_sources[:3])
+                                if incomplete is not None:
+                                    return incomplete
                                 return finish("answered", content[:6000], record_sources[:3])
+                        elif (seed.get("context_hints") or {}).get("permission_scope_warning"):
+                            text_out = content
+                            if "{" in text_out:
+                                try:
+                                    parsed_obj, _ = json.JSONDecoder().raw_decode(text_out[text_out.find("{"):])
+                                    if isinstance(parsed_obj, dict) and isinstance(parsed_obj.get("answer"), str):
+                                        text_out = parsed_obj["answer"].strip()
+                                except ValueError:
+                                    text_out = ""
+                            return finish(
+                                "forbidden",
+                                (text_out or "Người dùng chưa được cấp quyền truy cập phân hệ hoặc tập dữ liệu này.")[:6000],
+                            )
                         elif not any(ch in content for ch in "{}") and (
                             "?" in content
                             or any(tok in content.lower() for tok in ("khoảng thời gian", "thời gian", "ngày nào", "tháng nào", "cần xem", "vui lòng cho biết", "bổ sung"))
@@ -332,14 +415,19 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             max_rows=limits.rows,
                             question=question,
                         )
-                        require_semantic_request(question, [semantic_plan], backend.config)
+                        require_semantic_request(question, [semantic_plan], backend.config, inherited_codes=context_codes)
+                        if semantic_plan.get("metrics") and requests_full_grouping(
+                            question, [contracts.get(semantic_plan.get("dataset"), {})], backend.config.get("field_catalog") or {},
+                        ):
+                            full_grouping = True
+                            semantic_plan["limit"] = limits.rows
                         args = {"plan_json": json.dumps(semantic_plan, ensure_ascii=False)}
                     elif name == "query_semantic_join":
                         contracts = backend.config.get("semantic_contracts", {})
                         args = normalize_joined_plan(args, contracts, max_rows=limits.rows, question=question)
                         require_semantic_request(
                             question, [args["left"], args["right"], *args.get("extra_legs", [])],
-                            backend.config, joined=True,
+                            backend.config, joined=True, inherited_codes=context_codes,
                         )
                     fingerprint = encode([name, sorted(args.items())])
                     if fingerprint in seen:
@@ -371,6 +459,13 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             counts["db_queries"] = max(0, counts["db_queries"] - 1)
                     else:
                         verified.append({"tool": name, "arguments": args, "result": result})
+                        for row in result.get("rows") or ():
+                            if isinstance(row, dict):
+                                for val in row.values():
+                                    if isinstance(val, str):
+                                        clean_val = val.strip()
+                                        if 1 <= len(clean_val) <= 80:
+                                            context_codes.add(clean_val)
                         for source in result.get("sources", []):
                             sources[source["id"]] = source
                 except PlanError as exc:
@@ -405,6 +500,46 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                          tool=name if name in backend.names else "invalid", error=result.get("error"),
                          source_ids=[s["id"] for s in result.get("sources", [])],
                          elapsed_ms=round((time.monotonic() - tool_started) * 1000))))
+            # Guide multi-part queries immediately when verified rows omit another requested metric.
+            if calls and verified and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
+                last_msg = messages[-1]
+                last_res = verified[-1].get("result") or {}
+                if (
+                    isinstance(last_msg, dict)
+                    and last_msg.get("role") == "tool"
+                    and verified[-1].get("tool") in ("query_semantic_plan", "query_semantic_join")
+                    and not last_res.get("error")
+                    and not last_res.get("hint")
+                    and (last_res.get("status") != "empty" or has_cross_module_guard)
+                ):
+                    missing_reqs = missing_turn_metrics(
+                        question if isinstance(question, str) else "",
+                        verified,
+                        candidate_datasets,
+                        backend_config,
+                    )
+                    missing_cm = _missing_cross_module_evidence(verified) if has_cross_module_guard else []
+                    if missing_reqs or missing_cm:
+                        note_bits: list[str] = []
+                        if missing_reqs:
+                            note_bits.append(
+                                "chỉ tiêu chưa lấy: " + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
+                            )
+                        if missing_cm:
+                            note_bits.append(
+                                "vế liên phân hệ chưa đối chiếu: " + ", ".join(missing_cm)
+                            )
+                        try:
+                            payload = json.loads(last_msg["content"])
+                        except ValueError:
+                            payload = None
+                        if isinstance(payload, dict) and payload.get("sources") == last_res.get("sources") and "next_step_note" not in payload:
+                            payload["next_step_note"] = (
+                                f"Đã truy vấn xong phần hiện tại; còn {'; '.join(note_bits)}. "
+                                "KHÔNG gọi lại truy vấn vừa rồi — hãy gọi TIẾP query_semantic_plan cho dataset còn thiếu "
+                                "(có thể lọc theo các mã đã có ở trên) hoặc query_semantic_join đủ vế với extra_legs."
+                            )
+                            last_msg["content"] = encode(payload)
             # Never let a language model present a partial or NULL aggregate as
             # a complete result. Preserve evidence, but state the actual limit.
             multi_part_question = _is_multi_part_question(question if isinstance(question, str) else "", seed)
