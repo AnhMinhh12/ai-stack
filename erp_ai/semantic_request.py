@@ -19,6 +19,19 @@ _METRIC_VERBS = {"sum": "tong", "count": "dem", "count_distinct": "dem", "avg": 
 _ISO_OR_DMY = re.compile(r"^(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}/\d{4})$")
 _DOC_NUMBER_RE = re.compile(r"\b\d{3}-\d{4}-\d{6}\b")
 _CODE_WORD = re.compile(r"[a-z0-9]+(?:[-_./][a-z0-9]+)*")
+_PLACEHOLDER_FILTER_TOKENS = frozenset({
+    "kh", "vt", "ncc", "sp", "kho", "wo", "so", "po", "pr", "to", "sq", "nv", "nsx", "all",
+})
+_STRICT_ENUM_FIELDS = frozenset({
+    "event_type", "wo_status", "status_name", "entry_type", "qc_doc_type", "doc_type", "demand_type",
+})
+_CODE_ID_FIELDS = frozenset({
+    "customer", "supplier", "material", "warehouse", "machine", "mold", "product_code",
+    "doc_no", "so_no", "po_no", "pr_no", "work_order", "schedule_code", "lot_no", "serial_tem",
+})
+_ENUM_STOPWORDS = frozenset({
+    "cho", "moi", "cac", "cua", "vao", "theo", "trong", "may", "loai", "nhom", "da", "trang", "thai",
+})
 
 
 def _is_code_token(value: str) -> bool:
@@ -163,8 +176,31 @@ def _require_grounded_codes(question, plan, contract, catalog, inherited_codes):
     markers = set(_CODE_WORD.findall(normalize_text(contract.get("title") or "")))
     markers.update(normalize_text(cue) for key in ("cues", "secondary_cues") for cue in contract.get(key) or ())
     markers.update(normalize_text(tbl) for tbl in extract_source_tables(contract.get("source_sql") or ""))
+    cue_tokens = {
+        tok
+        for key in ("cues", "secondary_cues")
+        for cue in contract.get(key) or ()
+        for tok in _CODE_WORD.findall(normalize_text(cue))
+    }
+    compact_cues = {
+        re.sub(r"\s+", "", normalize_text(cue))
+        for key in ("cues", "secondary_cues")
+        for cue in contract.get(key) or ()
+        if isinstance(cue, str) and cue.strip()
+    }
     explicit = explicit_code_filters(question, contract, catalog)
+    groups, _ = requested_projection(question, [contract], catalog)
+    inherited_norm = {normalize_text(code) for code in inherited_codes}
+    mentioned_tokens = set(re.findall(r"[a-z0-9]+", text))
     definitions = contract.get("filters") or {}
+
+    def _dim_keep_note(target_field: str) -> str:
+        if target_field in groups:
+            return f"giữ '{target_field}' trong dimensions"
+        if groups:
+            return f"KHÔNG thêm '{target_field}' vào dimensions (giữ đúng {', '.join(sorted(groups))})"
+        return f"KHÔNG thêm '{target_field}' vào dimensions"
+
     for item in filters:
         if not isinstance(item, dict):
             continue
@@ -172,6 +208,7 @@ def _require_grounded_codes(question, plan, contract, catalog, inherited_codes):
             if not isinstance(leaf, dict):
                 continue
             field = leaf.get("field")
+            op = leaf.get("op")
             definition = definitions.get(field) or {}
             if definition.get("type") != "text":
                 continue
@@ -183,32 +220,76 @@ def _require_grounded_codes(question, plan, contract, catalog, inherited_codes):
                 if not isinstance(value, str):
                     continue
                 code = normalize_text(value)
-                if not _CODE_WORD.fullmatch(code) or not _is_code_token(code):
+                if not code:
                     continue
-                if code in explicit.get(field, ()) or (code in mentioned and code not in markers):
+                if code in explicit.get(field, ()) or code in inherited_norm:
                     continue
                 if any(
                     normalize_text(str(target)) == code and has_word_cue(text, normalize_text(alias))
                     for alias, target in aliases.items()
                 ):
                     continue
-                if leaf.get("op") == "contains" and definition.get("parent_prefix_fallback") and any(
-                    code == candidate.rsplit("-", 1)[0] and "-" in candidate for candidate in mentioned - markers
+                if code in _PLACEHOLDER_FILTER_TOKENS and (
+                    field in groups
+                    or not _is_code_token(code)
+                    and not re.search(rf"\b(?:ma|ten)\s+{re.escape(code)}\s+{re.escape(code)}\b", text)
+                    and re.search(rf"\b(?:theo\s+(?:tung\s+)?(?:ma\s+|ten\s+)?|ma\s+|ten\s+){re.escape(code)}\b", text)
                 ):
-                    continue
-                if code in markers:
+                    raise RequestPlanError(
+                        "ungrounded_code_filter",
+                        f"'{value}' chỉ là tên trường/loại thực thể, KHÔNG phải giá trị cụ thể cho '{field}'. "
+                        f"Hãy BỎ điều kiện '{field}' khỏi filters (KHÔNG hỏi lại người dùng), {_dim_keep_note(field)} và gọi lại ngay.",
+                    )
+                if field in _STRICT_ENUM_FIELDS and op in ("eq", "contains", "in"):
+                    spaced = code.replace("_", " ").strip()
+                    enum_tokens = [
+                        tok for tok in re.findall(r"[a-z0-9]+", spaced)
+                        if len(tok) >= 3 and tok not in _ENUM_STOPWORDS
+                    ]
+                    if (
+                        has_word_cue(text, code)
+                        or (spaced != code and has_word_cue(text, spaced))
+                        or any(tok in mentioned_tokens for tok in enum_tokens)
+                    ):
+                        continue
+                    raise RequestPlanError(
+                        "ungrounded_code_filter",
+                        f"Giá trị lọc '{value}' của trường '{field}' không có trong câu hỏi hoặc ngữ cảnh. "
+                        f"KHÔNG tự đoán/bịa giá trị cho '{field}' (KHÔNG hỏi lại người dùng); "
+                        f"hãy BỎ điều kiện '{field}' khỏi filters, {_dim_keep_note(field)} và gọi lại ngay.",
+                    )
+                is_dataset_marker = code in markers or (
+                    field in _CODE_ID_FIELDS
+                    and (
+                        code in cue_tokens
+                        or code.replace(" ", "") in compact_cues
+                        or (
+                            not _is_code_token(code)
+                            and op in ("eq", "in")
+                            and (" " in code or any(ord(ch) > 127 for ch in value))
+                        )
+                    )
+                )
+                if is_dataset_marker:
                     raise RequestPlanError(
                         "ungrounded_code_filter",
                         f"'{value}' là tên bảng, loại chứng từ hoặc từ khóa của tập dữ liệu '{plan.get('dataset')}', "
                         f"KHÔNG phải giá trị của trường '{field}'. Hãy BỎ điều kiện '{field}' khỏi filters "
-                        f"(không hỏi lại người dùng) và giữ các điều kiện ngày/lọc có căn cứ còn lại.",
+                        f"(KHÔNG hỏi lại người dùng), {_dim_keep_note(field)} và giữ các điều kiện ngày/lọc có căn cứ còn lại.",
                     )
+                if not _CODE_WORD.fullmatch(code) or not _is_code_token(code):
+                    continue
+                if code in mentioned:
+                    continue
+                if leaf.get("op") == "contains" and definition.get("parent_prefix_fallback") and any(
+                    code == candidate.rsplit("-", 1)[0] and "-" in candidate for candidate in mentioned - markers
+                ):
+                    continue
                 raise RequestPlanError(
                     "ungrounded_code_filter",
                     f"Bộ lọc {field} dùng mã không được xác nhận trong câu hỏi hoặc ngữ cảnh. "
-                    f"Chỉ giữ điều kiện có căn cứ; nếu câu hỏi không nêu mã '{field}' cụ thể "
-                    f"(chỉ yêu cầu nhóm/tra cứu theo '{field}'), hãy BỎ điều kiện '{field}' khỏi filters, "
-                    f"đưa '{field}' vào dimensions và gọi lại ngay.",
+                    f"Chỉ giữ điều kiện có căn cứ (KHÔNG hỏi lại người dùng); nếu câu hỏi không nêu mã '{field}' cụ thể, "
+                    f"hãy BỎ điều kiện '{field}' khỏi filters, {_dim_keep_note(field)} và gọi lại ngay.",
                 )
 
 
@@ -238,6 +319,8 @@ def requested_turn_metrics(question: str, candidate_contracts: list[tuple[str, d
     if alias_phrases:
         pattern = "|".join(re.escape(p) for p in sorted(alias_phrases, key=len, reverse=True))
         for match in re.finditer(rf"\b(?:{pattern})\b", text):
+            if match[0].startswith("gia ") and text[:match.start()].rstrip().endswith("bang"):
+                continue
             fields = alias_phrases[match[0]]
             if len(fields) == 1:
                 matched_metrics.add(next(iter(fields)))

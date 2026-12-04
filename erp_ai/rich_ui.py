@@ -120,7 +120,8 @@ def render_erp_embed(result, downloads=(), show_table=True):
                 if block.get("excel_rows") and any(item.get("name", "").endswith(".xlsx") for item in downloads or ()):
                     sections.append(f'<p class="warning">Chỉ hiển thị {len(block.get("rows") or [])} dòng{detail}. File Excel có đủ {len(block["excel_rows"])} dòng.</p>')
                 else:
-                    sections.append(f'<p class="warning">Chỉ hiển thị {len(block.get("rows") or [])} dòng{detail}; bảng và file tải xuống chưa đầy đủ (tổng số liệu được tính trên toàn bộ kết quả).</p>')
+                    extra_excel_hint = f' Nếu cần đủ toàn bộ {total} dòng, hãy nhắn "xuất toàn bộ ra Excel".' if isinstance(total, int) and 50 < total <= 200 else ""
+                    sections.append(f'<p class="warning">Chỉ hiển thị {len(block.get("rows") or [])} dòng{detail}; bảng và file tải xuống chưa đầy đủ (tổng số liệu được tính trên toàn bộ kết quả).{extra_excel_hint}</p>')
         elif kind == "chart":
             index = len(chart_data)
             points = block.get("points") or []

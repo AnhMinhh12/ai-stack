@@ -2231,6 +2231,915 @@ def build_holdout_cases() -> list[GoldenCase]:
             reconcile_check=_exact_semantic_rows("gl_account_movements", "account", "partner", "debit_vnd", "credit_vnd"),
             reconcile_scoped=True,
         ),
+        GoldenCase(
+            case_id="holdout_scoped_ecn_and_bom_changes",
+            question="Đếm số lần thay đổi BOM và ECN theo loại thay đổi là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="ecn_and_bom_changes",
+            dry_dimensions=("change_type",),
+            dry_metrics=("change_count",),
+            reconcile_sql=(
+                "SELECT change_type, count(DISTINCT row_key) AS change_count FROM ("
+                "SELECT 'ECN'::text AS change_type, ('ECN|' || h.stt_rec || '|' || coalesce(d.ln::text, '0')) AS row_key "
+                "FROM public.phecn h JOIN public.ctecn d ON d.stt_rec = h.stt_rec "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "UNION ALL "
+                "SELECT ('BOM: ' || coalesce(b.type_change::text, 'Cập nhật'))::text, "
+                "('BOM|' || coalesce(b.product_code, '') || '|' || coalesce(b.bom_code, '') || '|' || coalesce(b.date_change::text, '') || '|' || coalesce(b.time_change::text, '')) "
+                "FROM public.history_bom_change b JOIN public.userinfo u ON u.user_id = %(erp_user_id)s"
+                ") t GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("ecn_and_bom_changes", "change_type", "change_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_label_eero_print_logs",
+            question="Đếm số tem/serial EERO có ngày sản xuất từ 2026-11-24 đến 2026-11-26 theo mã KH là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="label_eero_print_logs",
+            dry_dimensions=("customer",),
+            dry_metrics=("label_count",),
+            reconcile_sql=(
+                "SELECT coalesce(e.ma_kh, '') AS customer, count(e.qrcode) AS label_count "
+                "FROM public.intemeerolog e JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE e.ngay_sx BETWEEN DATE '2026-11-24' AND DATE '2026-11-26' "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("label_eero_print_logs", "customer", "label_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_carton_packing",
+            question="Tổng SL đóng gói thùng thành phẩm MES trong tháng 10/2026 theo trạm SX là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_carton_packing",
+            dry_dimensions=("station",),
+            dry_metrics=("packing_qty",),
+            reconcile_sql=(
+                "SELECT coalesce(a.station_code, '') AS station, sum(coalesce(a.quantity, 0)) AS packing_qty "
+                "FROM public.mes_oi_dong_thung a JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_carton_packing", "station", "packing_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_machine_logs_and_cavity",
+            question="Đếm số lần tạm dừng trên nhật ký máy ép trong tháng 10/2026 theo loại sự kiện MES là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_machine_logs_and_cavity",
+            dry_dimensions=("event_type",),
+            dry_metrics=("pause_count",),
+            reconcile_sql=(
+                "SELECT event_type, count(row_key) AS pause_count FROM ("
+                "SELECT 'DOI_CAVITY'::text AS event_type, date0 AS day, ('DC|' || id_oi || '|' || id_change_cavity || '|' || ma_khuon || '|' || ma_sp || '|' || date0::text || '|' || time0::text) AS row_key FROM public.mes_oi_change_cativity "
+                "UNION ALL SELECT 'TAT_DEN_THAP'::text, date0, ('TL|' || id_oi || '|' || date0::text || '|' || time0::text) FROM public.mes_oi_towerlightoff "
+                "UNION ALL SELECT 'TAM_DUNG_SETUP'::text, create_date, ('SP|' || id_pause) FROM public.mes_oi_setup_may_pause "
+                "UNION ALL SELECT 'TAM_DUNG_KHUON'::text, create_date, ('KP|' || id_pause) FROM public.mes_oi_van_hanh_khuon_pause "
+                "UNION ALL SELECT 'TRANG_THAI_MAY'::text, create_date, ('MC|' || id) FROM public.mes_oi_machine WHERE create_date BETWEEN '2020-01-01' AND CURRENT_DATE + 1"
+                ") l JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE l.day >= DATE '2026-10-01' AND l.day < DATE '2026-11-01' GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_machine_logs_and_cavity", "event_type", "pause_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_material_ng_and_adjustments",
+            question="Tổng số lượng NG nguyên vật liệu và điều chỉnh MES trong tháng 10/2026 theo loại sự kiện MES là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_material_ng_and_adjustments",
+            dry_dimensions=("event_type",),
+            dry_metrics=("ng_qty",),
+            reconcile_sql=(
+                "SELECT event_type, sum(ng_qty) AS ng_qty FROM ("
+                "SELECT 'NG_NVL'::text AS event_type, create_date AS day, coalesce(ng_qty, 0) AS ng_qty FROM public.mes_oi_ng_materrial "
+                "UNION ALL SELECT 'BU_SAN_LUONG'::text, date0, 0::numeric FROM public.mes_oi_add_quantity "
+                "UNION ALL SELECT 'BAN_GIAO_INBOUND'::text, create_date, 0::numeric FROM public.mes_oi_inbound "
+                "UNION ALL SELECT 'DOI_SOAT_NVL'::text, o.create_date, 0::numeric FROM public.mes_oi_material_history h JOIN public.mes_oi_confirm o ON o.id_oi = h.id_oi"
+                ") m JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE m.day >= DATE '2026-10-01' AND m.day < DATE '2026-11-01' GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_material_ng_and_adjustments", "event_type", "ng_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_material_usage",
+            question="Tổng SL sử dụng nguyên vật liệu của máy DUC-0065 trong tháng 10/2026 theo mã máy và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_material_usage",
+            dry_dimensions=("machine", "unit"),
+            dry_metrics=("used_qty",),
+            dry_equalities=(("machine", "DUC-0065"),),
+            reconcile_sql=(
+                "SELECT a.machine_code AS machine, coalesce(NULLIF(a.dvt, ''), vm.dvt, '') AS unit, "
+                "sum(coalesce(a.sl_su_dung, 0)) AS used_qty "
+                "FROM public.mes_oi_material a LEFT JOIN public.dmvt vm ON vm.ma_vt = a.material_code "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.machine_code = 'DUC-0065' AND a.create_date >= DATE '2026-10-01' AND a.create_date < DATE '2026-11-01' "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_material_usage", "machine", "unit", "used_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_operators_output",
+            question="Tổng SL thực hiện nhân sự đứng máy MES trong tháng 10/2026 theo công đoạn là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_operators_output",
+            dry_dimensions=("step",),
+            dry_metrics=("actual_qty",),
+            reconcile_sql=(
+                "SELECT coalesce(a.step_code, '') AS step, sum(coalesce(a.sl_th, 0)) AS actual_qty "
+                "FROM public.mes_oi_nv_dung_may a JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.date0 >= DATE '2026-10-01' AND a.date0 < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(a.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_operators_output", "step", "actual_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_preproduction_prep",
+            question="Đếm số dòng KH chuẩn bị sản xuất MES trong tháng 10/2026 theo loại sự kiện MES là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_preproduction_prep",
+            dry_dimensions=("event_type",),
+            dry_metrics=("line_count",),
+            reconcile_sql=(
+                "SELECT event_type, count(row_key) AS line_count FROM ("
+                "SELECT 'CBSX'::text AS event_type, c.date0 AS day, ('CB|' || c.id_cbsx) AS row_key FROM public.new_oi_cbsx c "
+                "UNION ALL SELECT 'CAP_CHUAN_BI_NVL'::text, m.create_date, ('MP|' || m.id_material) FROM public.mes_oi_material_prepare m"
+                ") p JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE p.day >= DATE '2026-10-01' AND p.day < DATE '2026-11-01' GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_preproduction_prep", "event_type", "line_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_scheduling_plan",
+            question="Tổng SL kế hoạch điều độ MES trong tháng 10/2026 theo phân xưởng và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_scheduling_plan",
+            dry_dimensions=("work_center", "unit"),
+            dry_metrics=("schedule_qty",),
+            reconcile_sql=(
+                "SELECT coalesce(d.work_center_code, h.work_center_code, '') AS work_center, "
+                "coalesce(d.uom, v.dvt, 'PCS') AS unit, sum(coalesce(d.quantity, 0)) AS schedule_qty "
+                "FROM public.mes_scheduling h JOIN public.mes_scheduling_output d ON d.stt_rec = h.stt_rec "
+                "LEFT JOIN public.dmvt v ON v.ma_vt = d.product_code "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND d.start_date >= DATE '2026-10-01' AND d.start_date < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(h.ma_dvcs, d.factory_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_scheduling_plan", "work_center", "unit", "schedule_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_setup_and_mold_ops",
+            question="Đếm số lượt setup của máy DUC-0065 trong tháng 10/2026 theo mã máy và trạng thái là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_setup_and_mold_ops",
+            dry_dimensions=("machine", "status_name"),
+            dry_metrics=("setup_count",),
+            dry_equalities=(("machine", "DUC-0065"),),
+            reconcile_sql=(
+                "SELECT machine_code AS machine, coalesce(status_name, '') AS status_name, count(DISTINCT row_key) AS setup_count FROM ("
+                "SELECT machine_code, status::text AS status_name, create_date AS day, ('SU|' || id_setup) AS row_key FROM public.mes_oi_setup_may "
+                "UNION ALL SELECT machine_code, status::text, create_date, ('VH|' || id_vh) FROM public.mes_oi_van_hanh_khuon"
+                ") o JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE o.machine_code = 'DUC-0065' AND o.day >= DATE '2026-10-01' AND o.day < DATE '2026-11-01' GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_setup_and_mold_ops", "machine", "status_name", "setup_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_shot_rejections",
+            question="Tổng số shot bỏ trên MES trong tháng 10/2026 theo trạm SX là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_shot_rejections",
+            dry_dimensions=("station",),
+            dry_metrics=("skip_shots",),
+            reconcile_sql=(
+                "SELECT coalesce(a.station_code, '') AS station, sum(coalesce(a.quantity, 0)) AS skip_shots "
+                "FROM public.mes_oi_bo_shot a JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.date0 >= DATE '2026-10-01' AND a.date0 < DATE '2026-11-01' GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_shot_rejections", "station", "skip_shots"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mes_work_orders",
+            question="Đếm số lệnh WO trên MES trong tháng 10/2026 theo trạng thái WO là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mes_work_orders",
+            dry_dimensions=("wo_status",),
+            dry_metrics=("wo_count",),
+            reconcile_sql=(
+                "SELECT coalesce(s.statusname, a.status_wo::text, '') AS wo_status, "
+                "count(DISTINCT a.mes_scheduling_code) AS wo_count "
+                "FROM public.mes_scheduling_output a LEFT JOIN public.mes_scheduling b ON b.stt_rec = a.stt_rec "
+                "LEFT JOIN public.sys_dmtt s ON s.ma_ct = 'WOMS' AND s.status = a.status_wo "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE a.start_date >= DATE '2026-10-01' AND a.start_date < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(b.ma_dvcs, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("mes_work_orders", "wo_status", "wo_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_mold_incident_status",
+            question="Đếm số khuôn theo loại sự cố khuôn và trạng thái là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="mold_incident_status",
+            dry_dimensions=("incident_type", "status_name"),
+            dry_metrics=("mold_count",),
+            reconcile_sql=(
+                "SELECT coalesce(t.loai_su_co, '') AS incident_type, coalesce(t.trang_thai, '') AS status_name, "
+                "count(DISTINCT t.ma_khuon) AS mold_count "
+                "FROM public.mfkhsx_thongtin_khuon t LEFT JOIN public.dmhosokhuon h ON h.ma_khuon = t.ma_khuon "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE t.date0 = (SELECT max(date0) FROM public.mfkhsx_thongtin_khuon) "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(h.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("mold_incident_status", "incident_type", "status_name", "mold_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_planning_bom_and_alternatives",
+            question="Đếm số dòng KH định mức BOM KHSX của mã vật tư PC-2805 theo phiên bản BOM là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_bom_and_alternatives",
+            dry_dimensions=("bom_version",),
+            dry_metrics=("line_count",),
+            dry_equalities=(("material", "PC-2805"),),
+            reconcile_sql=(
+                "SELECT bom_version, count(row_key) AS line_count FROM ("
+                "SELECT b.ma_vt AS material, coalesce(b.bom_version, '') AS bom_version, ('KB|' || b.id || '|' || b.stt::text) AS row_key FROM public.mfkhsx_bom b WHERE b.date0 = (SELECT max(date0) FROM public.mfkhsx_bom) "
+                "UNION ALL SELECT t.ma_vt, coalesce(t.bom_version, ''), ('BT|' || t.id || '|' || t.stt::text) FROM public.mfkhsx_bom_nhua_tron t WHERE t.date0 = (SELECT max(date0) FROM public.mfkhsx_bom_nhua_tron) "
+                "UNION ALL SELECT p.ma_vt, coalesce(p.bom_version, ''), ('VP|' || p.id || '|' || p.stt::text) FROM public.mfkhsx_bom_vat_tu_phu p WHERE p.date0 = (SELECT max(date0) FROM public.mfkhsx_bom_vat_tu_phu) "
+                "UNION ALL SELECT n.ma_vt, ''::text, ('NT|' || n.id || '|' || n.stt::text) FROM public.mfkhsx_nhua_thay_the n WHERE n.date0 = (SELECT max(date0) FROM public.mfkhsx_nhua_thay_the) "
+                "UNION ALL SELECT r.main_material_code, coalesce(r.bom_code, ''), ('BR|' || r.product_code || '|' || r.main_material_code || '|' || r.material_code || '|' || r.valid_from::text) FROM public.mfbom_material_replace r WHERE coalesce(r.status::text, '1') <> '15' "
+                "UNION ALL SELECT i.material_code, coalesce(i.bom_version, ''), ('BI|' || i.bom_code || '|' || i.material_code || '|' || i.ln::text) FROM public.mfbom_material_indirect i"
+                ") bm JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE bm.material = 'PC-2805' GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("planning_bom_and_alternatives", "bom_version", "line_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_planning_btp_forecast",
+            question="Tổng số lượng nhu cầu PO và dự báo BTP (PO/FCST) trong tháng 12/2026 theo loại nhu cầu và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_btp_forecast",
+            dry_dimensions=("demand_type", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(f.loai_du_lieu, '') AS demand_type, coalesce(v.dvt, 'PCS') AS unit, "
+                "sum(coalesce(f.so_luong, 0)) AS quantity "
+                "FROM public.mfkhsx_po_fc_btp f LEFT JOIN public.dmvt v ON v.ma_vt = f.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE f.date0 = (SELECT max(date0) FROM public.mfkhsx_po_fc_btp) "
+                "AND f.ngay_giao_hang >= DATE '2026-12-01' AND f.ngay_giao_hang < DATE '2027-01-01' GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("planning_btp_forecast", "demand_type", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_planning_customer_forecast_headers",
+            question="Tổng số lượng hồ sơ đợt Forecast khách hàng theo kiểu Forecast là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_customer_forecast_headers",
+            dry_dimensions=("fc_type",),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(m.kieu_fc::text, '') AS fc_type, sum(coalesce(m.t_so_luong, 0)) AS quantity "
+                "FROM public.mfdmfc m JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE coalesce(m.status::text, '') <> '15' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR m.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("planning_customer_forecast_headers", "fc_type", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_planning_machine_and_resin_stock",
+            question="Tổng SL tồn kho nhựa và linh kiện tại máy theo loại tồn kho và mã kho là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_machine_and_resin_stock",
+            dry_dimensions=("stock_type", "warehouse"),
+            dry_metrics=("stock_qty",),
+            reconcile_sql=(
+                "SELECT stock_type, warehouse, sum(stock_qty) AS stock_qty FROM ("
+                "SELECT 'Tồn tại máy'::text AS stock_type, ''::text AS warehouse, coalesce(so_luong, 0) AS stock_qty FROM public.mfkhsx_ton_tai_may WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_tai_may) "
+                "UNION ALL SELECT 'Nhựa tại máy'::text, ''::text, coalesce(so_luong, 0) FROM public.mfkhsx_ton_nhua_tai_may WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_nhua_tai_may) "
+                "UNION ALL SELECT 'Linh kiện tại máy'::text, ''::text, coalesce(so_luong, 0) FROM public.mfkhsx_ton_linhkien_tai_may WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_linhkien_tai_may) "
+                "UNION ALL SELECT 'Nhựa yêu cầu'::text, coalesce(ma_kho, ''), coalesce(ts_dung, 0) FROM public.mfkhsx_ton_nhua_yc WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_nhua_yc) "
+                "UNION ALL SELECT 'Nhựa NG theo kho'::text, coalesce(ma_kho, ''), 0::numeric FROM public.mfkhsx_ton_nhua_theokho WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_nhua_theokho) "
+                "UNION ALL SELECT 'Linh kiện NG theo kho'::text, coalesce(ma_kho, ''), 0::numeric FROM public.mfkhsx_ton_linhkien_theokho WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_linhkien_theokho)"
+                ") s JOIN public.userinfo u ON u.user_id = %(erp_user_id)s GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("planning_machine_and_resin_stock", "stock_type", "warehouse", "stock_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_planning_material_leadtime_moq",
+            question="Thống kê đếm số dòng trong danh mục tham số KHSX nhựa và linh kiện theo nhóm vật tư là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_material_leadtime_moq",
+            dry_dimensions=("item_type",),
+            dry_metrics=("line_count",),
+            reconcile_sql=(
+                "SELECT item_type, count(row_key) AS line_count FROM ("
+                "SELECT 'Nhựa'::text AS item_type, ('NH|' || n.id || '|' || n.stt::text) AS row_key FROM public.mfkhsx_nhua n WHERE n.date0 = (SELECT max(date0) FROM public.mfkhsx_nhua) "
+                "UNION ALL SELECT 'Linh kiện'::text, ('LK|' || l.id || '|' || l.stt::text) FROM public.mfkhsx_linh_kien l WHERE l.date0 = (SELECT max(date0) FROM public.mfkhsx_linh_kien)"
+                ") p JOIN public.userinfo u ON u.user_id = %(erp_user_id)s GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("planning_material_leadtime_moq", "item_type", "line_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_planning_pending_po",
+            question="Tổng SL còn pending trên PO chờ giao hiện nay theo nhóm vật tư pending là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_pending_po",
+            dry_dimensions=("pending_type",),
+            dry_metrics=("pending_qty",),
+            reconcile_sql=(
+                "SELECT pending_type, sum(pending_qty) AS pending_qty FROM ("
+                "SELECT 'Linh kiện'::text AS pending_type, coalesce(so_luong, 0) AS pending_qty FROM public.mfkhsx_po_pending_linhkien WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_po_pending_linhkien) "
+                "UNION ALL SELECT 'Nhựa'::text, coalesce(so_luong, 0) FROM public.mfkhsx_po_nhua_pending WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_po_nhua_pending)"
+                ") p JOIN public.userinfo u ON u.user_id = %(erp_user_id)s GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("planning_pending_po", "pending_type", "pending_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_planning_stock_snapshot",
+            question="Tổng SL tồn kho KHSX snapshot hiện hành theo loại tồn kho là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="planning_stock_snapshot",
+            dry_dimensions=("stock_type",),
+            dry_metrics=("stock_qty",),
+            reconcile_sql=(
+                "SELECT s.stock_type, sum(coalesce(s.so_luong, 0)) AS stock_qty FROM ("
+                "SELECT 'Nhựa'::text AS stock_type, ma_kho, so_luong FROM public.mfkhsx_ton_nhua WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_nhua) "
+                "UNION ALL SELECT 'Linh kiện'::text, ma_kho, so_luong FROM public.mfkhsx_ton_linhkien WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_linhkien) "
+                "UNION ALL SELECT 'Kho OK'::text, ma_kho, so_luong FROM public.mfkhsx_ton_kho_ok WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_kho_ok) "
+                "UNION ALL SELECT 'Kho NG'::text, ma_kho, so_luong FROM public.mfkhsx_ton_kho_ng WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_ton_kho_ng)"
+                ") s JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR coalesce(s.ma_kho, '') = '' OR s.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))) "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("planning_stock_snapshot", "stock_type", "stock_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_production_order_materials_and_steps",
+            question="Tổng SL kế hoạch nguyên vật liệu và công đoạn PD1 trong tháng 10/2026 theo loại giao dịch/ghi nhận và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="production_order_materials_and_steps",
+            dry_dimensions=("entry_type", "unit"),
+            dry_metrics=("planned_qty",),
+            reconcile_sql=(
+                "SELECT entry_type, unit, sum(planned_qty) AS planned_qty FROM ("
+                "SELECT 'NVL_LSX'::text AS entry_type, coalesce(d.dvt, 'PCS') AS unit, h.ngay_ct AS day, coalesce(d.so_luong, 0) AS planned_qty, h.ma_dvcs AS branch FROM public.phlsx h JOIN public.ctlsxvt d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15' "
+                "UNION ALL SELECT 'CONG_DOAN_LSX'::text, ''::text, h.ngay_ct, coalesce(q.ty_le_ht, 0), h.ma_dvcs FROM public.phlsx h JOIN public.ctlsxqt q ON q.stt_rec = h.stt_rec WHERE h.status::text <> '15'"
+                ") p JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE p.day >= DATE '2026-10-01' AND p.day < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR p.branch = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("production_order_materials_and_steps", "entry_type", "unit", "planned_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_purchase_delivery_schedules",
+            question="Tổng SL cần cấp theo lịch hẹn giao hàng có ngày NCC hứa giao (ngay_hua_nh) từ 2026-11-01 đến 2026-11-05 theo bộ phận và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_delivery_schedules",
+            dry_dimensions=("department", "unit"),
+            dry_metrics=("needed_qty",),
+            reconcile_sql=(
+                "SELECT coalesce(d.ma_bp, '') AS department, coalesce(nullif(d.dvt_yc, ''), v.dvt, 'PCS') AS unit, "
+                "sum(coalesce(d.so_luong_yc, 0)) AS needed_qty "
+                "FROM public.ph94 h JOIN public.ctkhnh d ON d.stt_rec = h.stt_rec "
+                "LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' AND d.ngay_hua_nh BETWEEN DATE '2026-11-01' AND DATE '2026-11-05' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_delivery_schedules", "department", "unit", "needed_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_purchase_prices_current",
+            question="Đếm số dòng trong bảng giá mua NCC hiện hành theo loại tiền và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_prices_current",
+            dry_dimensions=("currency", "unit"),
+            dry_metrics=("line_count",),
+            reconcile_sql=(
+                "SELECT trim(coalesce(d.ma_nt, '')) AS currency, coalesce(v.dvt, '') AS unit, "
+                "count((coalesce(d.ma_kh, '') || '|' || coalesce(d.ma_vt, '') || '|' || coalesce(d.ngay_bd::text, ''))) AS line_count "
+                "FROM public.dmgiamuact d LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE d.status::text = '1' GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_prices_current", "currency", "unit", "line_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_purchase_receipt_requests",
+            question="Tổng số lượng phiếu yêu cầu nhập hàng mua (YCN) trong tháng 11/2026 theo trạng thái và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_receipt_requests",
+            dry_dimensions=("status_name", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'YCN' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, "
+                "coalesce(d.dvt, v.dvt, '') AS unit, sum(coalesce(d.so_luong, 0)) AS quantity "
+                "FROM public.phycn h JOIN public.ctycn d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' AND h.ngay_ct >= DATE '2026-11-01' AND h.ngay_ct < DATE '2026-12-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(coalesce(d.ma_kho, h.ma_kho), '') = '' OR coalesce(d.ma_kho, h.ma_kho) = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_receipt_requests", "status_name", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_purchase_return_requests",
+            question="Tổng SL trả lại trên phiếu yêu cầu đổi trả hàng mua (RQ2) theo trạng thái và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_return_requests",
+            dry_dimensions=("status_name", "unit"),
+            dry_metrics=("return_qty",),
+            reconcile_sql=(
+                "SELECT coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'RQ2' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, "
+                "coalesce(d.dvt, v.dvt, '') AS unit, sum(coalesce(d.so_luong, 0)) AS return_qty "
+                "FROM public.ph67 h JOIN public.ct67 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_return_requests", "status_name", "unit", "return_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_purchase_returns",
+            question="Tổng SL trả lại trên phiếu xuất trả nhà cung cấp (PXC) theo trạng thái và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="purchase_returns",
+            dry_dimensions=("status_name", "unit"),
+            dry_metrics=("return_qty",),
+            reconcile_sql=(
+                "SELECT coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'PXC' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, "
+                "coalesce(d.dvt, v.dvt, '') AS unit, sum(coalesce(d.so_luong, 0)) AS return_qty "
+                "FROM public.ph86 h JOIN public.ct86 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("purchase_returns", "status_name", "unit", "return_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_qc_inspection_criteria_lines",
+            question="Đếm số lượt đo kiểm chất lượng IQC/PQC trong tháng 10/2026 theo loại kiểm tra (IQC/PQC) và đánh giá chỉ tiêu là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="qc_inspection_criteria_lines",
+            dry_dimensions=("qc_doc_type", "eval_result"),
+            dry_metrics=("check_count",),
+            reconcile_sql=(
+                "SELECT c.qc_doc_type, c.eval_result, count(c.row_key) AS check_count FROM ("
+                "SELECT 'IQC'::text AS qc_doc_type, coalesce(nullif(d.kq_danh_gia, ''), d.ket_qua, '') AS eval_result, d.ngay_ct AS day, ('IQ|' || d.stt_rec || '|' || d.ln::text) AS row_key, coalesce(h.ma_dvcs, '001') AS branch "
+                "FROM public.phiqc h JOIN public.ctiqc d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15' "
+                "UNION ALL SELECT 'PQC'::text, coalesce(nullif(d.kq_danh_gia, ''), d.ket_qua, ''), d.ngay_ct, ('PQ|' || d.stt_rec || '|' || d.ln::text), coalesce(h.ma_dvcs, '001') "
+                "FROM public.phpqc h JOIN public.ctpqc d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15'"
+                ") c JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE c.day >= DATE '2026-10-01' AND c.day < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR c.branch = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("qc_inspection_criteria_lines", "qc_doc_type", "eval_result", "check_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_resin_mixing_operations",
+            question="Tổng số lượng lệnh và phiếu trộn nhựa (PD2/QLT) theo loại chứng từ và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="resin_mixing_operations",
+            dry_dimensions=("doc_type", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT m.doc_type, m.unit, sum(m.quantity) AS quantity FROM ("
+                "SELECT 'PD2'::text AS doc_type, coalesce(nullif(d.dvt, ''), 'KG') AS unit, coalesce(d.so_luong, 0) AS quantity, h.ma_dvcs AS branch FROM public.phlsxtron h JOIN public.ctlsxtron d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15' "
+                "UNION ALL SELECT 'QLT'::text, 'KG'::text, coalesce(d.so_luong, 0), h.ma_dvcs FROM public.phqlt h JOIN public.ctqltnvl d ON d.stt_rec = h.stt_rec WHERE h.status::text <> '15'"
+                ") m JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR m.branch = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("resin_mixing_operations", "doc_type", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_delivery_lots",
+            question="Tổng số lượng chỉ thị lô xuất TO2 từ 2026-11-20 đến 2026-11-26 theo mã kho và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_lots",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(d.ma_kho, '') AS warehouse, "
+                "coalesce(nullif(d.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), 'PCS') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS quantity "
+                "FROM public.ph96 h JOIN public.ct96lo d ON d.stt_rec = h.stt_rec JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' AND h.ngay_ct BETWEEN DATE '2026-11-20' AND DATE '2026-11-26' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(d.ma_kho, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_delivery_lots", "warehouse", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_delivery_serials",
+            question="Tổng số lượng serial tem xuất kho bán hàng HDA trong tháng 11/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_serials",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(d.ma_kho, '') AS warehouse, "
+                "coalesce((SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = d.ma_vt LIMIT 1), 'PCS') AS unit, "
+                "sum(CASE WHEN trim(coalesce(d.so_luong, '')) ~ '^[0-9]+(\\.[0-9]+)?$' THEN trim(d.so_luong)::numeric ELSE 0::numeric END) AS quantity "
+                "FROM public.ph81 h JOIN public.ct81tem d ON d.stt_rec = h.stt_rec JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND h.ngay_ct >= DATE '2026-11-01' AND h.ngay_ct < DATE '2026-12-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(d.ma_kho, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_delivery_serials", "warehouse", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_delivery_tools",
+            question="Tổng số lượng công cụ dụng cụ xuất kèm giao hàng bán trong tháng 10/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_delivery_tools",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(d.ma_kho, '') AS warehouse, coalesce(d.dvt, v.dvt, 'PCS') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS quantity "
+                "FROM public.ph81 h JOIN public.ct81ccdc d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR coalesce(d.ma_kho, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_delivery_tools", "warehouse", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_prices_current",
+            question="Thống kê đếm số dòng trên bảng giá bán hiện hành của khách hàng Canon theo mã bảng giá, loại tiền và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_prices_current",
+            dry_dimensions=("price_list_id", "currency", "unit"),
+            dry_metrics=("line_count",),
+            reconcile_sql=(
+                "SELECT d.ma_bang_gia AS price_list_id, trim(coalesce(d.ma_nt, '')) AS currency, "
+                "coalesce(d.dvt, v.dvt, '') AS unit, "
+                "count((coalesce(d.ma_bang_gia, '') || '|' || coalesce(d.ma_kh, '') || '|' || coalesce(d.ma_vt, '') || '|' || coalesce(d.sl_min::text, '0'))) AS line_count "
+                "FROM public.dmbanggiact d JOIN public.dmbanggia h ON h.ma_bang_gia = d.ma_bang_gia "
+                "LEFT JOIN public.dmkh k ON k.ma_kh = d.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text = '1' AND strpos(lower(coalesce(k.ten_kh, '')), 'canon') > 0 "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(h.ma_dvcs, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2, 3"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_prices_current", "price_list_id", "currency", "unit", "line_count"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_quotation_costings",
+            question="Thống kê trung bình trọng lượng SP và trung bình trọng lượng runner trong chiết tính giá báo giá tháng 10/2026 theo mã KH là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_quotation_costings",
+            dry_dimensions=("customer",),
+            dry_metrics=("part_weight", "runner_weight"),
+            reconcile_sql=(
+                "SELECT coalesce(nullif(d.ma_kh, ''), h.ma_kh, '') AS customer, "
+                "avg(coalesce(d.part_weight, 0)) AS part_weight, "
+                "avg(coalesce(d.runner_weight_shot, 0)) AS runner_weight "
+                "FROM public.ph61 h JOIN public.ct61tg d ON d.stt_rec = h.stt_rec "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND d.ngay_ct >= DATE '2026-10-01' AND d.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_quotation_costings", "customer", "part_weight", "runner_weight"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_quotations",
+            question="Tổng số lượng báo giá bán (SQ1) trong tháng 10/2026 theo số chứng từ và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_quotations",
+            dry_dimensions=("doc_no", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT h.so_ct AS doc_no, coalesce(d.dvt, v.dvt, '') AS unit, sum(coalesce(d.so_luong, 0)) AS quantity "
+                "FROM public.ph61 h JOIN public.ct61 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_quotations", "doc_no", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_return_requests",
+            question="Tổng SL trả lại trên phiếu yêu cầu đổi trả hàng bán (RQ1) trong tháng 10/2026 theo mã KH và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_return_requests",
+            dry_dimensions=("customer", "unit"),
+            dry_metrics=("return_qty",),
+            reconcile_sql=(
+                "SELECT h.ma_kh AS customer, coalesce(d.dvt, v.dvt, '') AS unit, sum(coalesce(d.so_luong, 0)) AS return_qty "
+                "FROM public.ph66 h JOIN public.ct66 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_return_requests", "customer", "unit", "return_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_sales_returns",
+            question="Tổng SL trả lại hàng bán (HDF) trong tháng 10/2026 theo mã KH và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="sales_returns",
+            dry_dimensions=("customer", "unit"),
+            dry_metrics=("return_qty",),
+            reconcile_sql=(
+                "SELECT h.ma_kh AS customer, coalesce(d.dvt, v.dvt, '') AS unit, sum(coalesce(d.so_luong, 0)) AS return_qty "
+                "FROM public.ph76 h JOIN public.ct76 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("sales_returns", "customer", "unit", "return_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_supplier_quotations",
+            question="Tổng số lượng báo giá nhà cung cấp (BG0) trong tháng 10/2026 theo trạng thái và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="supplier_quotations",
+            dry_dimensions=("status_name", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT coalesce(tt.statusname, h.status::text, '') AS status_name, coalesce(d.dvt, v.dvt, '') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS quantity "
+                "FROM public.phbgncc h JOIN public.ctbgncc d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'BG0' AND tt.status::text = h.status::text "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text NOT IN ('14', '15') AND h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("supplier_quotations", "status_name", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_internal_issues",
+            question="Tổng SL xuất kho nội bộ (PXA) trong tháng 10/2026 theo loại chứng từ và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_internal_issues",
+            dry_dimensions=("doc_type", "unit"),
+            dry_metrics=("out_qty",),
+            reconcile_sql=(
+                "SELECT trim(coalesce(h.ma_ct, '')) AS doc_type, coalesce(d.dvt, v.dvt, '') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS out_qty "
+                "FROM public.ph84 h JOIN public.ct84 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' AND h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_internal_issues", "doc_type", "unit", "out_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_internal_receipts",
+            question="Tổng SL nhập kho nội bộ (PND) trong tháng 10/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_internal_receipts",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("in_qty",),
+            reconcile_sql=(
+                "SELECT d.ma_kho AS warehouse, coalesce(d.dvt, v.dvt, '') AS unit, "
+                "sum(coalesce(d.so_luong, 0)) AS in_qty "
+                "FROM public.ph74 h JOIN public.ct74 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE h.status::text <> '15' AND h.ngay_ct >= DATE '2026-10-01' AND h.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_internal_receipts", "warehouse", "unit", "in_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_pallet_packing",
+            question="Tổng SL đóng gói Pallet từ 2026-11-20 đến 2026-11-26 theo đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_pallet_packing",
+            dry_dimensions=("unit",),
+            dry_metrics=("packing_qty",),
+            reconcile_sql=(
+                "SELECT coalesce(nullif(c.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = c.ma_vt LIMIT 1), 'PCS') AS unit, "
+                "sum(coalesce(c.so_luong, 0)) AS packing_qty "
+                "FROM public.pallet p JOIN public.palletct c ON c.id_pallet = p.id_pallet JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE coalesce(p.status::text, '') <> '15' AND p.date0 BETWEEN DATE '2026-11-20' AND DATE '2026-11-26' "
+                "GROUP BY 1"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_pallet_packing", "unit", "packing_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_requests",
+            question="Tổng số lượng phiếu yêu cầu kho (DNV/DXV) trong tháng 10/2026 theo loại phiếu YC và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_requests",
+            dry_dimensions=("request_type", "unit"),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT q.request_type, coalesce(q.dvt, v.dvt, '') AS unit, sum(coalesce(q.so_luong, 0)) AS quantity FROM ("
+                "SELECT 'DNV'::text AS request_type, h.ma_dvcs, d.ma_kho, d.ma_vt, d.dvt, h.ngay_ct, d.so_luong FROM public.phdnv h JOIN public.ctdnv d ON d.stt_rec = h.stt_rec WHERE h.status::text NOT IN ('14', '15') "
+                "UNION ALL SELECT 'DXV'::text, h.ma_dvcs, d.ma_kho, d.ma_vt, d.dvt, h.ngay_ct, d.so_luong FROM public.phdxnvl h JOIN public.ctdxnvl d ON d.stt_rec = h.stt_rec WHERE h.status::text NOT IN ('14', '15')"
+                ") q LEFT JOIN public.dmvt v ON v.ma_vt = q.ma_vt JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE q.ngay_ct >= DATE '2026-10-01' AND q.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR (q.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR q.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_requests", "request_type", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_stock_detail_ledger",
+            question="Tổng SL nhập trên sổ chi tiết kho (ct70bsp) trong tháng 10/2026 theo mã nhập xuất (NX) và đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_stock_detail_ledger",
+            dry_dimensions=("txn_code", "unit"),
+            dry_metrics=("in_qty",),
+            reconcile_sql=(
+                "SELECT coalesce(c.ma_nx, '') AS txn_code, "
+                "coalesce(nullif(c.dvt, ''), (SELECT v.dvt FROM public.dmvt v WHERE v.ma_vt = c.ma_vt LIMIT 1), '') AS unit, "
+                "sum(coalesce(c.sl_nhap, 0)) AS in_qty "
+                "FROM public.ct70bsp c JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE c.ngay_ct >= DATE '2026-10-01' AND c.ngay_ct < DATE '2026-11-01' "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_stock_detail_ledger", "txn_code", "unit", "in_qty"),
+            reconcile_scoped=True,
+        ),
     ]
 
 

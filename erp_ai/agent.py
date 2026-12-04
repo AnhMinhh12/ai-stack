@@ -116,6 +116,43 @@ _CROSS_MODULE_EVIDENCE_LEGS = (
 )
 
 
+_ENTITY_DATASET_REQUIREMENTS = (
+    ("ma_khuon", "mold", "mã khuôn", frozenset({"query_mold_profile", "query_mold_label_stock"})),
+    ("ma_may", "machine", "mã máy", frozenset()),
+)
+
+
+def _missing_entity_datasets(seed: dict, verified: list[dict], config: dict | None) -> list[dict]:
+    """Identify explicit mold/machine entities that none of the verified queries support."""
+    hints = (seed or {}).get("context_hints") or {}
+    detected = hints.get("detected_entities") or {}
+    recs = hints.get("recommended_datasets") or ()
+    contracts = (config or {}).get("semantic_contracts") or {}
+    covered_datasets = {
+        part
+        for item in verified
+        for part in str((item.get("result") or {}).get("contract_id") or "").split("+")
+        if part
+    }
+    covered_tools = {item.get("tool") for item in verified if item.get("tool")}
+    missing = []
+    for ent_key, filter_field, label, legacy_tools in _ENTITY_DATASET_REQUIREMENTS:
+        ent_val = detected.get(ent_key)
+        if not ent_val:
+            continue
+        if covered_tools & legacy_tools:
+            continue
+        if any(filter_field in ((contracts.get(ds_id) or {}).get("filters") or {}) for ds_id in covered_datasets):
+            continue
+        target_ds = [
+            d["id"] for d in recs
+            if isinstance(d, dict) and filter_field in (d.get("filters") or ()) and d.get("id") not in covered_datasets
+        ]
+        if target_ds:
+            missing.append({"field": filter_field, "label": label, "value": ent_val, "datasets": target_ds[:2]})
+    return missing
+
+
 def _missing_cross_module_evidence(verified: list[dict]) -> list[str]:
     """Return missing cross-module risk-check legs across verified tool calls."""
     covered_ids: set[str] = set()
@@ -166,6 +203,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
     counts = {"rounds": 0, "tools": 0, "db_queries": 0, "tool_errors": 0}
     backend_config = getattr(backend, "config", None)
     completeness_nudged = False
+    empty_retry_nudged = False
     full_grouping = False
     has_cross_module_guard = False
 
@@ -237,7 +275,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         for d in (seed.get("semantic_datasets") or ())
         if isinstance(d, dict) and d.get("id")
     ]
-    def _incomplete_evidence_outcome(answer_text: str, cited_ids):
+    def _missing_evidence():
         missing_reqs = missing_turn_metrics(
             question if isinstance(question, str) else "",
             verified,
@@ -245,13 +283,23 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
             backend_config,
         )
         missing_cm = _missing_cross_module_evidence(verified) if has_cross_module_guard else []
-        if not missing_reqs and not missing_cm:
+        missing_ents = _missing_entity_datasets(seed, verified, backend_config)
+        return missing_reqs, missing_cm, missing_ents
+
+    def _incomplete_evidence_outcome(answer_text: str, cited_ids):
+        missing_reqs, missing_cm, missing_ents = _missing_evidence()
+        if not missing_reqs and not missing_cm and not missing_ents:
             return None
         parts: list[str] = []
         if missing_reqs:
             parts.append(
                 "Chưa truy vấn đủ chỉ tiêu yêu cầu: "
                 + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
+            )
+        if missing_ents:
+            parts.append(
+                "Chưa tra cứu dữ liệu cho thực thể đã nêu: "
+                + "; ".join(f"{e['label']} {e['value']} ({', '.join(e['datasets'])})" for e in missing_ents)
             )
         if missing_cm:
             parts.append(
@@ -316,18 +364,16 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     )
                     if all_empty_ambiguous and "?" in answer:
                         return finish("insufficient_evidence", answer[:6000], cited, note=answer[:6000])
-                    missing_reqs = missing_turn_metrics(
-                        question if isinstance(question, str) else "",
-                        verified,
-                        candidate_datasets,
-                        backend_config,
-                    )
-                    missing_cm = _missing_cross_module_evidence(verified) if has_cross_module_guard else []
-                    if (missing_reqs or missing_cm) and not completeness_nudged and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
+                    missing_reqs, missing_cm, missing_ents = _missing_evidence()
+                    if (missing_reqs or missing_cm or missing_ents) and not completeness_nudged and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
                         nudges: list[str] = []
                         if missing_reqs:
                             nudges.append(
                                 "chỉ tiêu còn thiếu: " + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
+                            )
+                        if missing_ents:
+                            nudges.append(
+                                "thực thể chưa tra cứu: " + "; ".join(f"{e['label']} {e['value']} ({', '.join(e['datasets'])})" for e in missing_ents)
                             )
                         if missing_cm:
                             nudges.append(
@@ -346,6 +392,21 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     incomplete = _incomplete_evidence_outcome(answer, cited)
                     if incomplete is not None:
                         return incomplete
+                    empty_with_hint = (
+                        bool(verified)
+                        and all((v.get("result") or {}).get("status") == "empty" for v in verified)
+                        and isinstance((verified[-1].get("result") or {}).get("hint"), str)
+                        and bool((verified[-1].get("result") or {}).get("hint").strip())
+                    )
+                    if empty_with_hint and not empty_retry_nudged and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
+                        empty_retry_nudged = True
+                        hint_text = verified[-1]["result"]["hint"].strip()
+                        messages.append({"role": "assistant", "content": message.get("content") or ""})
+                        messages.append({
+                            "role": "user",
+                            "content": f"Truy vấn vừa rồi trả 0 dòng và hệ thống đã có gợi ý sửa: {hint_text} Hãy gọi lại tool theo gợi ý trước khi kết luận.",
+                        })
+                        continue
                     if explicit_clarification:
                         return finish("partial", answer[:6000], cited, note=answer[:6000])
                     return finish("answered", answer[:6000], cited)
@@ -512,18 +573,16 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     and not last_res.get("hint")
                     and (last_res.get("status") != "empty" or has_cross_module_guard)
                 ):
-                    missing_reqs = missing_turn_metrics(
-                        question if isinstance(question, str) else "",
-                        verified,
-                        candidate_datasets,
-                        backend_config,
-                    )
-                    missing_cm = _missing_cross_module_evidence(verified) if has_cross_module_guard else []
-                    if missing_reqs or missing_cm:
+                    missing_reqs, missing_cm, missing_ents = _missing_evidence()
+                    if missing_reqs or missing_cm or missing_ents:
                         note_bits: list[str] = []
                         if missing_reqs:
                             note_bits.append(
                                 "chỉ tiêu chưa lấy: " + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
+                            )
+                        if missing_ents:
+                            note_bits.append(
+                                "thực thể chưa lấy: " + "; ".join(f"{e['label']} {e['value']} ({', '.join(e['datasets'])})" for e in missing_ents)
                             )
                         if missing_cm:
                             note_bits.append(

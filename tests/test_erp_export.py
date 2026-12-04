@@ -95,6 +95,15 @@ class ExportTests(unittest.TestCase):
         html = render_erp_embed({"blocks": blocks})
         self.assertIn('Chỉ hiển thị 1 dòng trên tổng 5 dòng', html)
         self.assertIn('file tải xuống chưa đầy đủ', html)
+        self.assertNotIn('xuất toàn bộ ra Excel', html)
+
+        blocks_medium = blocks_from_rows({"rows": [{"so_ct": "A"}], "total_rows": 75, "truncated": True})
+        html_medium = render_erp_embed({"blocks": blocks_medium})
+        self.assertIn('xuất toàn bộ ra Excel', html_medium)
+
+        blocks_large = blocks_from_rows({"rows": [{"so_ct": "A"}], "total_rows": 250, "truncated": True})
+        html_large = render_erp_embed({"blocks": blocks_large})
+        self.assertNotIn('xuất toàn bộ ra Excel', html_large)
 
     def test_blocks_from_rows_cleans_trailing_zeros(self):
         payload = {

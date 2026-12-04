@@ -42,7 +42,30 @@ TRANSACTION = re.compile(
     re.I,
 )
 CUSTOMER = re.compile(
-    r"(?:khách\s*hàng|khach\s*hang|khách|khach|mã\s*kh|ma\s*kh)\s*[:#-]?\s*([a-z0-9]+)\b|\b(KH\d+|NCC\d+)\b",
+    r"\b(?:mã|ma)\s*kh(?:ách(?:\s*hàng)?|ach(?:\s*hang)?)?\b(?:\s*[:#=-]\s*|\s+)([a-z0-9][a-z0-9_-]*)\b"
+    r"|\b(?:khách\s*hàng|khach\s*hang|khách|khach)\b\s*[:#=-]?\s*(?=[a-z0-9_-]*\d)([a-z0-9][a-z0-9_-]*)\b"
+    r"|\b(KH\d+|NCC\d+)\b",
+    re.I,
+)
+
+_CUSTOMER_NON_CODES = frozenset({
+    "trong", "theo", "va", "và", "la", "là", "cua", "của", "ve", "về",
+    "tai", "tại", "o", "ở", "nao", "nào", "nay", "này", "nhung", "những",
+    "cac", "các", "hay", "hoac", "hoặc", "tu", "từ", "den", "đến",
+    "bang", "bằng", "nhu", "như", "voi", "với", "con", "còn", "duoc", "được",
+    "khong", "không", "co", "có", "ten", "tên", "ma", "mã", "kho", "vt", "sp",
+})
+
+_NON_MATERIAL_CODES = frozenset({
+    "SO1", "TO2", "PO1", "PR0", "PR1", "SQ1", "BG0", "PD1", "PD2",
+    "RQ1", "RQ2", "HDA", "HDF", "YCN", "PXC", "PXA", "PXB", "PND", "PNF",
+    "DNV", "DXV", "QLT", "ECN", "IQC", "PQC", "WOMS",
+    "CT64", "CT70", "CT77", "CT81", "CT91", "CT94", "CT96",
+    "CT70BSP", "CT96LO", "CT61TG", "PH64", "PH77", "PH81", "PH91", "PH94", "PH96",
+    "3SERP",
+})
+_EXPLICIT_MATERIAL_PREFIX = re.compile(
+    r"\b(?:mã|ma)\s*(?:vật\s*tư|vat\s*tu|vt|hàng|hang|sản\s*phẩm|san\s*pham|sp)\s*[:#-]?\s*$",
     re.I,
 )
 
@@ -62,8 +85,17 @@ def extract_entities(text: str) -> dict[str, str]:
     """Return explicit identifiers; never infer values from similar records."""
     value = text or ""
     document = DOCUMENT.search(value)
-    customer = CUSTOMER.search(value)
-    customer_code = (customer.group(1) or customer.group(2)).upper() if customer else ""
+    customer_code = ""
+    for customer in CUSTOMER.finditer(value):
+        cand_customer = (customer.group(1) or customer.group(2) or customer.group(3)).upper()
+        if (
+            customer.group(1)
+            and cand_customer.lower() in _CUSTOMER_NON_CODES
+            and not re.search(r"[:#=-]\s*$", value[:customer.start(1)])
+        ):
+            continue
+        customer_code = cand_customer
+        break
     mold_match = MOLD.search(value)
     mold_code = (mold_match.group(1) or mold_match.group(2)).upper() if mold_match else ""
     machine_match = MACHINE.search(value)
@@ -93,6 +125,12 @@ def extract_entities(text: str) -> dict[str, str]:
                 if not warehouse_code:
                     warehouse_code = candidate
                 continue
+        cand_parts = candidate.split("/")
+        if (
+            candidate in _NON_MATERIAL_CODES
+            or (len(cand_parts) > 1 and all(part in _NON_MATERIAL_CODES for part in cand_parts))
+        ) and not _EXPLICIT_MATERIAL_PREFIX.search(value[:m.start()]):
+            continue
         material = m
         break
 

@@ -4,6 +4,7 @@ services:
   registry:
     image: htmp/registry-service:sha-a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
     container_name: htmp-oci-registry
+    init: true
     restart: unless-stopped
     ports:
       - "127.0.0.1:5443:5000"

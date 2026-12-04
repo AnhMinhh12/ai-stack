@@ -696,8 +696,13 @@ class ReportBackend:
                 continue
             fname, val = item.get("field"), item.get("value")
             fdef = fdefs.get(fname)
-            if isinstance(fdef, dict) and fdef.get("type") == "text" and isinstance(val, str) and val.strip():
-                text_candidates.append((fname, fdef["column"], val.strip()))
+            if isinstance(fdef, dict) and fdef.get("type") == "text":
+                if isinstance(val, str) and val.strip():
+                    text_candidates.append((fname, fdef["column"], val.strip()))
+                elif isinstance(val, (list, tuple)):
+                    first_str = next((str(v).strip() for v in val if isinstance(v, str) and v.strip()), "")
+                    if first_str:
+                        text_candidates.append((fname, fdef["column"], first_str))
 
         ordered_candidates = [c for c in text_candidates if c[0] not in ("unit", "currency")]
         if not ordered_candidates and text_candidates:
@@ -902,6 +907,14 @@ class ReportBackend:
             )
         remaining_bad = [bf for bf in bad_fields if not (isinstance(bf, str) and bf.lower() in raw_aliases)]
         if not remaining_bad:
+            return
+        q_norm = normalize_text(question) if question.strip() else ""
+        if (
+            q_norm
+            and isinstance(c_meta, dict)
+            and c_meta.get("retrieval_role") == "specialized"
+            and any(has_word_cue(q_norm, normalize_text(str(cue))) for cue in (c_meta.get("cues") or ()) if cue)
+        ):
             return
         alt_ds = self._suggest_datasets_with_fields(
             user, exclude_ds=exclude_ds, required_fields=remaining_bad, section=section, question=question,
@@ -1207,6 +1220,40 @@ class ReportBackend:
                             f"Bắt buộc lọc trường ngày ({', '.join(d_fields)}) bằng 'eq' hoặc cặp 'gte' và 'lte' "
                             f"trong tối đa {max_span} ngày{extra}. HÃY GỌI LẠI NGAY query_semantic_plan."
                         )
+                        if question.strip() and isinstance(parsed_plan, dict):
+                            q_ctx = extract_context_hints(question)
+                            if not q_ctx.get("detected_dates_iso") and not q_ctx.get("detected_months"):
+                                scoring_all = self.semantic_datasets_for(user, include_cues=True)
+                                plan_metrics = {m for m in (parsed_plan.get("metrics") or ()) if isinstance(m, str)}
+                                plan_dims = {d for d in (parsed_plan.get("dimensions") or ()) if isinstance(d, str)}
+                                unbounded = [
+                                    ds for ds in scoring_all
+                                    if ds["id"] != ds_id
+                                    and not ds.get("require_bounded_date", True)
+                                    and plan_metrics.issubset(set(ds.get("metrics") or ()))
+                                    and plan_dims.issubset(set(ds.get("dimensions") or ()))
+                                ]
+                                current_ds = next((ds for ds in scoring_all if ds["id"] == ds_id), None)
+                                if unbounded and current_ds is not None:
+                                    ranked = rank_datasets(
+                                        question,
+                                        datasets=[current_ds, *unbounded],
+                                        contracts=self.config.get("semantic_contracts", {}),
+                                        field_catalog=self.config.get("field_catalog"),
+                                        vector_hits=(),
+                                    )
+                                    base_score = next((score for score, ds in ranked if ds["id"] == ds_id), 0.0)
+                                    unbounded_top = [
+                                        self._dataset_summary(ds)
+                                        for score, ds in ranked
+                                        if ds["id"] != ds_id and score > base_score and score > 0
+                                    ][:3]
+                                    if unbounded_top:
+                                        err["suggested_datasets"] = unbounded_top
+                                        err["hint"] += (
+                                            " Nếu câu hỏi không nêu khoảng ngày và thuộc phân hệ tương ứng, cân nhắc dataset không bắt buộc ngày trong `suggested_datasets`: "
+                                            f"{', '.join(d['id'] for d in unbounded_top)}."
+                                        )
                     if c_meta.get("notes"):
                         err["notes"] = c_meta["notes"]
                 elif str(exc) == "dataset_forbidden" or not isinstance(c_meta, dict):

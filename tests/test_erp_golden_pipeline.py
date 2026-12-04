@@ -251,7 +251,8 @@ class GoldenReconciliationTests(unittest.TestCase):
         self.assertEqual(inventory["reports"]["without_explicit_case"], [])
         self.assertEqual(inventory["roles"]["total"], 7)
         self.assertEqual(len(inventory["roles"]["fully_covered"]), 7)
-        self.assertGreaterEqual(len(inventory["datasets"]["with_scoped_sql_reference"]), 20)
+        self.assertEqual(len(inventory["datasets"]["with_scoped_sql_reference"]), 66)
+        self.assertEqual(len(inventory["reports"]["with_scoped_sql_reference"]), 20)
         self.assertIn("qc_iqc_lines", inventory["datasets"]["with_scoped_sql_reference"])
         self.assertIn("sales_delivery_lines", inventory["datasets"]["with_scoped_sql_reference"])
 
@@ -1056,6 +1057,24 @@ class ContextHintsAndToolPruningTests(unittest.IsolatedAsyncioTestCase):
         suggested_ids = [d["id"] for d in err_wrong_ds.get("suggested_datasets") or ()]
         self.assertIn("purchase_order_lines", suggested_ids)
         self.assertIn("purchase_requests", suggested_ids)
+
+        err_specialized = await self.backend.execute(
+            "query_semantic_plan",
+            {
+                "dataset": "sales_delivery_lots",
+                "dimensions": ["day", "doc_no", "status_name"],
+                "metrics": ["line_count"],
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-11-20"},
+                    {"field": "day", "op": "lte", "value": "2026-11-26"},
+                ],
+            },
+            {"id": "u"},
+            Limits(),
+            question="Thống kê chỉ thị lô xuất trên Lệnh giao hàng TO2 (ct96lo) từ ngày 20/11/2026 đến 26/11/2026.",
+        )
+        self.assertEqual(err_specialized.get("error_code"), "dimension_forbidden")
+        self.assertNotIn("suggested_datasets", err_specialized)
 
         # 6. Out-of-scope domain queries for restricted roles surface permission_scope_warning without unrelated datasets,
         # while allowed report lookups (e.g. finance -> sales_order_price_gaps) are not blocked.

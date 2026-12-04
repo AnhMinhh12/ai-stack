@@ -4365,6 +4365,7 @@
         "gia mua",
         "bang gia mua",
         "gia ncc",
+        "bang gia ncc",
         "dmgiamua"
       ],
       "secondary_cues": [
@@ -6867,7 +6868,7 @@
       "scope": "curated_scoped_subquery",
       "version": "2026-11-26-v1",
       "title": "Phiếu yêu cầu đổi / trả hàng mua (RQ2)",
-      "notes": "Phiếu đề nghị đổi trả hàng cho nhà cung cấp (ph67/ct67), ghi nhận lý do lỗi và số lượng duyệt trả. Không bắt buộc lọc ngày.",
+      "notes": "Phiếu đề nghị đổi trả hàng mua cho nhà cung cấp (RQ2: ph67/ct67), ghi nhận lý do lỗi và số lượng duyệt trả. Không bắt buộc lọc ngày.",
       "date_field": "day",
       "require_bounded_date": false,
       "cues": [
@@ -6877,7 +6878,8 @@
         "doi tra mua hang"
       ],
       "secondary_cues": [
-        "yeu cau tra nha cung cap"
+        "yeu cau tra nha cung cap",
+        "phieu yeu cau tra"
       ],
       "document_type": "RQ2",
       "user_param_count": 1,
@@ -7535,7 +7537,7 @@
       "scope": "curated_scoped_subquery",
       "version": "2026-11-26-v1",
       "title": "Chỉ thị lô xuất & vị trí kho trên Lệnh giao hàng (TO2 / ct96lo)",
-      "notes": "Chi tiết chỉ định số lô (lot_no), lô NCC và vị trí kho (location) gắn Lệnh giao hàng TO2 (ph96/ct96lo).",
+      "notes": "Chi tiết chỉ định số lô (lot_no), lô NCC và vị trí kho (location) gắn Lệnh giao hàng TO2 (ph96/ct96lo). Tập này đã là các dòng chỉ thị lô xuất kho, KHÔNG có cột trạng thái status_name.",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
@@ -7641,6 +7643,14 @@
           "type": "text",
           "ops": [
             "eq"
+          ]
+        },
+        "location": {
+          "column": "location",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
           ]
         },
         "unit": {
@@ -7887,7 +7897,7 @@
       "scope": "curated_scoped_subquery",
       "version": "2026-11-26-v1",
       "title": "Chiết tính giá thành & cấu thành chi phí báo giá (SQ1 / ct61tg)",
-      "notes": "Chứa thông số chiết tính giá thành trên báo giá SQ1: cavity, cycle_time, part_weight, chi phí NVL, khuôn, tổng giá thành và đơn giá USD/VND.",
+      "notes": "Chứa thông số chiết tính giá thành trên báo giá SQ1: cavity, cycle_time, part_weight, runner_weight (runner_weight_shot), chi phí NVL, khuôn, tổng giá thành và đơn giá USD/VND.",
       "date_field": "day",
       "require_bounded_date": true,
       "material_role": "product",
@@ -7896,14 +7906,17 @@
         "cau thanh gia thanh bao gia",
         "gia thanh sq1",
         "ct61tg",
-        "part weight"
+        "part weight",
+        "runner"
       ],
       "secondary_cues": [
         "tinh gia sq1",
-        "cau thanh bao gia"
+        "cau thanh bao gia",
+        "runner weight",
+        "trong luong san pham"
       ],
       "user_param_count": 1,
-      "source_sql": "SELECT h.so_ct AS doc_no, coalesce(nullif(d.ma_kh, ''), h.ma_kh, '') AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(nullif(d.ten_vt, ''), v.ten_vt, '') AS material_name, coalesce(d.model, '') AS model, coalesce(d.machine, '') AS machine, d.ngay_ct AS day, coalesce(d.cavity, 0) AS cavity, coalesce(d.cycle_time, 0) AS cycle_time, coalesce(d.part_weight, 0) AS part_weight, coalesce(d.t_cost_vt, 0) AS material_cost, coalesce(d.t_cost_khuon, 0) AS mold_cost, coalesce(d.total_cost, 0) AS cost_vnd, coalesce(d.unit_price_usd, 0) AS unit_price_usd, coalesce(d.unit_price_vnd, 0) AS unit_price_vnd, (h.stt_rec || '|' || d.ln::text) AS row_key FROM public.ph61 h JOIN public.ct61tg d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = coalesce(nullif(d.ma_kh, ''), h.ma_kh) LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
+      "source_sql": "SELECT h.so_ct AS doc_no, coalesce(nullif(d.ma_kh, ''), h.ma_kh, '') AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(nullif(d.ten_vt, ''), v.ten_vt, '') AS material_name, coalesce(d.model, '') AS model, coalesce(d.machine, '') AS machine, d.ngay_ct AS day, coalesce(d.cavity, 0) AS cavity, coalesce(d.cycle_time, 0) AS cycle_time, coalesce(d.part_weight, 0) AS part_weight, coalesce(d.runner_weight_shot, 0) AS runner_weight, coalesce(d.t_cost_vt, 0) AS material_cost, coalesce(d.t_cost_khuon, 0) AS mold_cost, coalesce(d.total_cost, 0) AS cost_vnd, coalesce(d.unit_price_usd, 0) AS unit_price_usd, coalesce(d.unit_price_vnd, 0) AS unit_price_vnd, (h.stt_rec || '|' || d.ln::text) AS row_key FROM public.ph61 h JOIN public.ct61tg d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = coalesce(nullif(d.ma_kh, ''), h.ma_kh) LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
         "doc_no": "doc_no",
         "customer": "customer",
@@ -7928,6 +7941,11 @@
         "part_weight": {
           "aggregate": "avg",
           "column": "part_weight",
+          "non_summable": true
+        },
+        "runner_weight": {
+          "aggregate": "avg",
+          "column": "runner_weight",
           "non_summable": true
         },
         "material_cost": {
@@ -8249,11 +8267,14 @@
         "ty le tai sinh",
         "moq nhua",
         "moq linh kien",
-        "khsx nhua"
+        "khsx nhua",
+        "khsx linh kien",
+        "nhua va linh kien"
       ],
       "secondary_cues": [
         "thoi gian giao hang nhua",
-        "tham so khsx"
+        "tham so khsx",
+        "danh muc nhua linh kien khsx"
       ],
       "user_param_count": 1,
       "source_sql": "SELECT item_type AS item_type, material AS material, material_name AS material_name, supplier AS supplier, supplier_short AS supplier_short, leadtime AS leadtime, leadtime_kfc AS leadtime_kfc, moq AS moq, regen_ratio AS regen_ratio, day AS day, row_key AS row_key FROM (SELECT 'Nhựa'::text AS item_type, n.ma_vt AS material, coalesce(n.ten_vt, '') AS material_name, coalesce(n.ma_ncc, '') AS supplier, coalesce(n.ten_viet_tat, '') AS supplier_short, coalesce(n.leadtime, 0) AS leadtime, coalesce(n.leadtime_kfc, 0) AS leadtime_kfc, coalesce(n.moq, 0) AS moq, coalesce(n.ty_le_tai_sinh, 0) AS regen_ratio, n.date0 AS day, ('NH|' || n.id || '|' || n.stt::text) AS row_key FROM public.mfkhsx_nhua n WHERE n.date0 = (SELECT max(date0) FROM public.mfkhsx_nhua) UNION ALL SELECT 'Linh kiện'::text AS item_type, l.ma_vt AS material, coalesce(l.ten_vt, '') AS material_name, coalesce(l.ma_ncc, '') AS supplier, coalesce(l.ten_viet_tat, '') AS supplier_short, coalesce(l.leadtime, 0) AS leadtime, coalesce(l.leadtime_kfc, 0) AS leadtime_kfc, coalesce(l.moq, 0) AS moq, 0::numeric AS regen_ratio, l.date0 AS day, ('LK|' || l.id || '|' || l.stt::text) AS row_key FROM public.mfkhsx_linh_kien l WHERE l.date0 = (SELECT max(date0) FROM public.mfkhsx_linh_kien)) p CROSS JOIN public.userinfo u WHERE u.user_id = %s",
@@ -10216,7 +10237,7 @@
       "type": "number"
     },
     "line_count": {
-      "label": "Số dòng KH",
+      "label": "Số dòng",
       "type": "number"
     },
     "debit_vnd": {
@@ -10513,11 +10534,19 @@
     },
     "part_weight": {
       "label": "Trọng lượng SP",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "trọng lượng sản phẩm",
+        "trọng lượng sp"
+      ]
     },
     "runner_weight": {
       "label": "Trọng lượng runner",
-      "type": "number"
+      "type": "number",
+      "request_aliases": [
+        "trọng lượng runner",
+        "runner"
+      ]
     },
     "tooling_life": {
       "label": "Tuổi thọ khuôn",

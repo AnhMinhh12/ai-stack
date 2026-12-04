@@ -643,7 +643,7 @@
       "type": "number"
     },
     "line_count": {
-      "label": "Số dòng KH",
+      "label": "Số dòng",
       "type": "number"
     },
     "debit_vnd": {
@@ -933,11 +933,13 @@
     },
     "part_weight": {
       "label": "Trọng lượng SP",
-      "type": "number"
+      "type": "number",
+      "request_aliases": ["trọng lượng sản phẩm", "trọng lượng sp"]
     },
     "runner_weight": {
       "label": "Trọng lượng runner",
-      "type": "number"
+      "type": "number",
+      "request_aliases": ["trọng lượng runner", "runner"]
     },
     "tooling_life": {
       "label": "Tuổi thọ khuôn",
@@ -2565,7 +2567,7 @@
     "purchase_return_requests": {
       "version": "2026-11-26-v1",
       "title": "Phiếu yêu cầu đổi / trả hàng mua (RQ2)",
-      "notes": "Phiếu đề nghị đổi trả hàng cho nhà cung cấp (ph67/ct67), ghi nhận lý do lỗi và số lượng duyệt trả. Không bắt buộc lọc ngày.",
+      "notes": "Phiếu đề nghị đổi trả hàng mua cho nhà cung cấp (RQ2: ph67/ct67), ghi nhận lý do lỗi và số lượng duyệt trả. Không bắt buộc lọc ngày.",
       "date_field": "day",
       "require_bounded_date": false,
       "cues": [
@@ -2575,7 +2577,8 @@
         "doi tra mua hang"
       ],
       "secondary_cues": [
-        "yeu cau tra nha cung cap"
+        "yeu cau tra nha cung cap",
+        "phieu yeu cau tra"
       ],
       "dimension_order": [
         "doc_no",
@@ -2719,6 +2722,7 @@
         "gia mua",
         "bang gia mua",
         "gia ncc",
+        "bang gia ncc",
         "dmgiamua"
       ],
       "secondary_cues": [
@@ -8255,7 +8259,7 @@
       "version": "2026-11-26-v1",
       "retrieval_role": "specialized",
       "title": "Chỉ thị lô xuất & vị trí kho trên Lệnh giao hàng (TO2 / ct96lo)",
-      "notes": "Chi tiết chỉ định số lô (lot_no), lô NCC và vị trí kho (location) gắn Lệnh giao hàng TO2 (ph96/ct96lo).",
+      "notes": "Chi tiết chỉ định số lô (lot_no), lô NCC và vị trí kho (location) gắn Lệnh giao hàng TO2 (ph96/ct96lo). Tập này đã là các dòng chỉ thị lô xuất kho, KHÔNG có cột trạng thái status_name.",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
@@ -8379,6 +8383,14 @@
           "type": "text",
           "ops": [
             "eq"
+          ]
+        },
+        "location": {
+          "column": "location",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
           ]
         },
         "unit": {
@@ -8678,7 +8690,7 @@
       "version": "2026-11-26-v1",
       "title": "Chiết tính giá thành & cấu thành chi phí báo giá (SQ1 / ct61tg)",
       "material_role": "product",
-      "notes": "Chứa thông số chiết tính giá thành trên báo giá SQ1: cavity, cycle_time, part_weight, chi phí NVL, khuôn, tổng giá thành và đơn giá USD/VND.",
+      "notes": "Chứa thông số chiết tính giá thành trên báo giá SQ1: cavity, cycle_time, part_weight, runner_weight (runner_weight_shot), chi phí NVL, khuôn, tổng giá thành và đơn giá USD/VND.",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
@@ -8686,11 +8698,14 @@
         "cau thanh gia thanh bao gia",
         "gia thanh sq1",
         "ct61tg",
-        "part weight"
+        "part weight",
+        "runner"
       ],
       "secondary_cues": [
         "tinh gia sq1",
-        "cau thanh bao gia"
+        "cau thanh bao gia",
+        "runner weight",
+        "trong luong san pham"
       ],
       "base_select": {
         "doc_no": "h.so_ct",
@@ -8704,6 +8719,7 @@
         "cavity": "coalesce(d.cavity, 0)",
         "cycle_time": "coalesce(d.cycle_time, 0)",
         "part_weight": "coalesce(d.part_weight, 0)",
+        "runner_weight": "coalesce(d.runner_weight_shot, 0)",
         "material_cost": "coalesce(d.t_cost_vt, 0)",
         "mold_cost": "coalesce(d.t_cost_khuon, 0)",
         "cost_vnd": "coalesce(d.total_cost, 0)",
@@ -8749,6 +8765,11 @@
         "part_weight": {
           "aggregate": "avg",
           "column": "part_weight",
+          "non_summable": true
+        },
+        "runner_weight": {
+          "aggregate": "avg",
+          "column": "runner_weight",
           "non_summable": true
         },
         "material_cost": {
@@ -9109,11 +9130,14 @@
         "ty le tai sinh",
         "moq nhua",
         "moq linh kien",
-        "khsx nhua"
+        "khsx nhua",
+        "khsx linh kien",
+        "nhua va linh kien"
       ],
       "secondary_cues": [
         "thoi gian giao hang nhua",
-        "tham so khsx"
+        "tham so khsx",
+        "danh muc nhua linh kien khsx"
       ],
       "base_select": {
         "item_type": "item_type",

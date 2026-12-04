@@ -221,7 +221,7 @@ SEMANTIC_FIELD_META = {
     "warranty_shots": ("Shot định mức BH", "number"),
     "remaining_warranty_shots": ("Shot BH còn lại", "number"),
     "product_links": ("Số mã SP gắn khuôn", "number"),
-    "line_count": ("Số dòng KH", "number"),
+    "line_count": ("Số dòng", "number"),
     "debit_vnd": ("Phát sinh Nợ (VND)", "number"),
     "credit_vnd": ("Phát sinh Có (VND)", "number"),
     "debit_orig": ("Phát sinh Nợ (NT)", "number"),

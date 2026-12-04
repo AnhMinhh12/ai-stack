@@ -746,6 +746,33 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ent_machine.get("ma_may"), "DUC-0065")
         self.assertEqual(ent_machine.get("ma_vt"), "")
 
+        ent_canon = extract_entities(
+            "Trong tháng 10/2026 khách hàng Canon có những đơn đặt hàng bán (SO1) nào, số lượng đặt bao nhiêu và đã giao hết chưa?"
+        )
+        self.assertEqual(ent_canon.get("ma_kh"), "")
+        self.assertEqual(ent_canon.get("ma_vt"), "")
+
+        ent_to2 = extract_entities(
+            "Thống kê chỉ thị lô xuất trên Lệnh giao hàng TO2 (ct96lo) trong tháng 11/2026 theo kho và vị trí."
+        )
+        self.assertEqual(ent_to2.get("ma_vt"), "")
+        self.assertEqual(
+            extract_entities("Tổng số lượng nhập mua hàng (PR1) trong tháng 10/2026 theo mã kho và đơn vị tính là bao nhiêu?").get("ma_kh"),
+            "",
+        )
+        self.assertEqual(extract_entities("Đếm số tem theo mã KH trong tháng 11/2026").get("ma_kh"), "")
+        self.assertEqual(
+            extract_entities("Tổng số lượng lệnh và phiếu trộn nhựa (PD2/QLT) theo loại chứng từ và đơn vị tính là bao nhiêu?").get("ma_vt"),
+            "",
+        )
+
+        self.assertEqual(extract_entities("Đơn hàng của mã kh C01 trong tháng 10/2026").get("ma_kh"), "C01")
+        self.assertEqual(extract_entities("Đơn hàng của khách hàng KH0015 trong tháng 10/2026").get("ma_kh"), "KH0015")
+        self.assertEqual(extract_entities("Tồn kho của mã vật tư SO1 tháng 10/2026").get("ma_vt"), "SO1")
+
+        self.assertIn("runner_weight", CONFIG["semantic_contracts"]["sales_quotation_costings"]["metrics"])
+        self.assertIn("location", CONFIG["semantic_contracts"]["sales_delivery_lots"]["filters"])
+
         # Retired report stays hidden when semantic contracts are granted; operational masters compile cleanly.
         backend = ReportBackend(
             ROOT,
@@ -1191,6 +1218,440 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("cross_module_guard", hints)
         self.assertIn("bom_materials", hints["cross_module_guard"])
+
+    async def test_entity_dataset_completeness_nudge_and_partial_guard(self):
+        loaded = load_erp_config(ROOT)
+
+        async def mock_db(sql, params, limits):
+            if "425-00107-2" in str(params):
+                return [{"material": "425-00107-2", "unit": "PCS", "quantity": 12000, "__total_rows": 1}]
+            if "K_425-00107-V2" in str(params):
+                return [{
+                    "mold": "K_425-00107-V2",
+                    "material": "425-00107-2",
+                    "cavity": 4,
+                    "remaining_warranty_shots": 150000,
+                    "__total_rows": 1,
+                }]
+            return []
+
+        backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 11, "reports": [], "semantic_datasets": sorted(loaded["semantic_contracts"])}},
+            mock_db,
+        )
+        question = "Khuôn K_425-00107-V2 còn chạy được khoảng bao nhiêu tháng nữa dựa theo FCST của mã 425-00107-2?"
+
+        round_partial = 0
+
+        async def stop_early_model(messages, specs):
+            nonlocal round_partial
+            round_partial += 1
+            if round_partial == 1:
+                return {
+                    "tool_calls": [{
+                        "id": "fc1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "production_forecast_demand",
+                                "dimensions": ["material", "unit"],
+                                "metrics": ["quantity"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-12-31"},
+                                    {"field": "material", "op": "eq", "value": "425-00107-2"},
+                                ],
+                            }),
+                        },
+                    }]
+                }
+            tool_payload = json.loads(next(m["content"] for m in reversed(messages) if m.get("role") == "tool"))
+            self.assertIn("mold_cavity_specs", tool_payload.get("next_step_note", ""))
+            return {"content": json.dumps({"answer": "Chỉ mới kiểm tra FCST.", "source_ids": [tool_payload["sources"][0]["id"]]})}
+
+        partial_res = await run_agent(question, user={"id": "u"}, model=stop_early_model, backend=backend)
+        self.assertEqual(partial_res["status"], "partial")
+        self.assertEqual(round_partial, 3)
+
+        complete_rounds = 0
+
+        async def complete_two_step_model(messages, specs):
+            nonlocal complete_rounds
+            complete_rounds += 1
+            if complete_rounds == 1:
+                return {
+                    "tool_calls": [{
+                        "id": "fc1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "production_forecast_demand",
+                                "dimensions": ["material", "unit"],
+                                "metrics": ["quantity"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-12-31"},
+                                    {"field": "material", "op": "eq", "value": "425-00107-2"},
+                                ],
+                            }),
+                        },
+                    }]
+                }
+            tool_payload = json.loads(messages[-1]["content"])
+            if complete_rounds == 2:
+                self.assertIn("mold_cavity_specs", tool_payload.get("next_step_note", ""))
+                return {
+                    "tool_calls": [{
+                        "id": "fc2",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "mold_cavity_specs",
+                                "dimensions": ["mold", "material"],
+                                "metrics": ["cavity", "remaining_warranty_shots"],
+                                "filters": [{"field": "mold", "op": "eq", "value": "K_425-00107-V2"}],
+                            }),
+                        },
+                    }]
+                }
+            self.assertNotIn("next_step_note", tool_payload)
+            sids = [
+                json.loads(m["content"])["sources"][0]["id"]
+                for m in messages
+                if m.get("role") == "tool" and json.loads(m["content"]).get("sources")
+            ]
+            return {"content": json.dumps({"answer": "Đã kiểm tra đủ FCST và thông số khuôn.", "source_ids": sids})}
+
+        ok_res = await run_agent(question, user={"id": "u"}, model=complete_two_step_model, backend=backend)
+        self.assertEqual(ok_res["status"], "answered")
+
+    async def test_placeholder_enum_guards_probe_in_and_empty_retry_nudge(self):
+        from erp_ai.semantic_request import RequestPlanError, require_semantic_request, requested_turn_metrics
+
+        loaded = load_erp_config(ROOT)
+        contracts = loaded["semantic_contracts"]
+        catalog = loaded["field_catalog"]
+
+        # 1. Placeholder filter value "KH" when grouping "theo mã KH" and invented enums/statuses are blocked before DB execution.
+        bad_cases = [
+            (
+                "Đếm số tem/serial EERO có ngày sản xuất từ 2026-11-24 đến 2026-11-26 theo mã KH là bao nhiêu?",
+                {
+                    "dataset": "label_eero_print_logs",
+                    "dimensions": ["customer"],
+                    "metrics": ["label_count"],
+                    "filters": [
+                        {"field": "customer", "op": "eq", "value": "KH"},
+                        {"field": "mfg_date", "op": "gte", "value": "2026-11-24"},
+                        {"field": "mfg_date", "op": "lte", "value": "2026-11-26"},
+                    ],
+                },
+            ),
+            (
+                "Đếm số lệnh WO trên MES trong tháng 10/2026 theo trạng thái WO là bao nhiêu?",
+                {
+                    "dataset": "mes_work_orders",
+                    "dimensions": ["wo_status"],
+                    "metrics": ["wo_count"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-10-01"},
+                        {"field": "day", "op": "lte", "value": "2026-10-31"},
+                        {"field": "wo_status", "op": "eq", "value": "open"},
+                    ],
+                },
+            ),
+            (
+                "Đếm số lần tạm dừng trên nhật ký máy ép trong tháng 10/2026 theo loại sự kiện MES là bao nhiêu?",
+                {
+                    "dataset": "mes_machine_logs_and_cavity",
+                    "dimensions": ["event_type"],
+                    "metrics": ["pause_count"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-10-01"},
+                        {"field": "day", "op": "lte", "value": "2026-10-31"},
+                        {"field": "event_type", "op": "eq", "value": "van_hanh_khuon_pause"},
+                    ],
+                },
+            ),
+            (
+                "Tổng số lượng NG nguyên vật liệu và điều chỉnh MES trong tháng 10/2026 theo loại sự kiện MES là bao nhiêu?",
+                {
+                    "dataset": "mes_material_ng_and_adjustments",
+                    "dimensions": ["event_type"],
+                    "metrics": ["ng_qty"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-10-01"},
+                        {"field": "day", "op": "lte", "value": "2026-10-31"},
+                        {"field": "event_type", "op": "in", "value": ["NG", "ADJUSTMENT"]},
+                    ],
+                },
+            ),
+            (
+                "Tổng số lượng báo giá bán (SQ1) trong tháng 10/2026 theo số chứng từ và đơn vị tính là bao nhiêu?",
+                {
+                    "dataset": "sales_quotations",
+                    "dimensions": ["doc_no", "unit"],
+                    "metrics": ["quantity"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-10-01"},
+                        {"field": "day", "op": "lte", "value": "2026-10-31"},
+                        {"field": "status_name", "op": "contains", "value": "Đã duyệt"},
+                    ],
+                },
+            ),
+            (
+                "Tổng số lượng nhập mua hàng (PR1) trong tháng 10/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+                {
+                    "dataset": "purchase_receipt_lines",
+                    "dimensions": ["unit", "warehouse"],
+                    "metrics": ["quantity"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-10-01"},
+                        {"field": "day", "op": "lte", "value": "2026-10-31"},
+                        {"field": "status_name", "op": "eq", "value": "Hoàn thành"},
+                    ],
+                },
+            ),
+            (
+                "Tổng số lượng serial tem xuất kho bán hàng HDA trong tháng 11/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+                {
+                    "dataset": "sales_delivery_serials",
+                    "dimensions": ["unit", "warehouse"],
+                    "metrics": ["quantity"],
+                    "filters": [
+                        {"field": "customer", "op": "eq", "value": "HDA"},
+                        {"field": "day", "op": "gte", "value": "2026-11-01"},
+                        {"field": "day", "op": "lte", "value": "2026-11-30"},
+                    ],
+                },
+            ),
+            (
+                "Tổng SL tồn kho nhựa và linh kiện tại máy theo loại tồn kho và mã kho là bao nhiêu?",
+                {
+                    "dataset": "planning_machine_and_resin_stock",
+                    "dimensions": ["stock_type", "warehouse"],
+                    "metrics": ["stock_qty"],
+                    "filters": [
+                        {"field": "material", "op": "in", "value": ["nhua", "linhkien"]},
+                        {"field": "warehouse", "op": "eq", "value": "may"},
+                    ],
+                },
+            ),
+            (
+                "Tổng số lượng công cụ dụng cụ xuất kèm giao hàng bán trong tháng 10/2026 theo mã kho và đơn vị tính là bao nhiêu?",
+                {
+                    "dataset": "sales_delivery_tools",
+                    "dimensions": ["unit", "warehouse"],
+                    "metrics": ["quantity"],
+                    "filters": [
+                        {"field": "day", "op": "gte", "value": "2026-10-01"},
+                        {"field": "day", "op": "lte", "value": "2026-10-31"},
+                        {"field": "material", "op": "in", "value": ["CỤC CÔNG CỤ", "DỤNG CỤ"]},
+                    ],
+                },
+            ),
+        ]
+        for q_text, bad_plan in bad_cases:
+            with self.subTest(dataset=bad_plan["dataset"]), self.assertRaises(RequestPlanError) as err_ctx:
+                require_semantic_request(q_text, [bad_plan], loaded)
+            self.assertEqual(str(err_ctx.exception), "ungrounded_code_filter")
+            if bad_plan["dataset"] == "purchase_receipt_lines":
+                self.assertIn("KHÔNG thêm 'status_name' vào dimensions", err_ctx.exception.hint)
+
+        # Valid enum filter explicitly requested in the question and alias-resolved demand_type pass.
+        require_semantic_request(
+            "Đếm số lệnh WO đã hoàn thành trong tháng 10/2026",
+            [{
+                "dataset": "mes_work_orders",
+                "dimensions": ["wo_status"],
+                "metrics": ["wo_count"],
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                    {"field": "wo_status", "op": "eq", "value": "Hoàn thành"},
+                ],
+            }],
+            loaded,
+        )
+        require_semantic_request(
+            "Tổng số lượng dự báo FCST tháng 12/2026 theo loại nhu cầu và đơn vị tính",
+            [{
+                "dataset": "production_forecast_demand",
+                "dimensions": ["demand_type", "unit"],
+                "metrics": ["quantity"],
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-12-01"},
+                    {"field": "day", "op": "lte", "value": "2026-12-31"},
+                    {"field": "demand_type", "op": "eq", "value": "FC"},
+                ],
+            }],
+            loaded,
+        )
+
+        # "bảng giá mua" refers to the table name, not the unit_price_vnd metric.
+        req_m = requested_turn_metrics(
+            "Đếm số dòng trong bảng giá mua NCC hiện hành theo loại tiền và đơn vị tính là bao nhiêu?",
+            [("purchase_prices_current", contracts["purchase_prices_current"])],
+            catalog,
+        )
+        self.assertEqual(set(req_m), {"line_count"})
+
+        # 2. _probe_distinct_filter_values supports list values from op='in' filters.
+        async def probe_db(sql, params, limits):
+            if "AS _probe" in sql:
+                return [{"val": "NG_NVL", "matched_field": None, "matched_val": None}]
+            if "NOT IN" in str(sql) or "mes_oi_ng_materrial" in sql:
+                if "cbsx_fake" in str(params):
+                    return []
+                return [{"wo_status": "Hoàn thành", "wo_count": 4, "__total_rows": 1}]
+            return []
+
+        backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 11, "reports": [], "semantic_datasets": sorted(contracts)}},
+            probe_db,
+        )
+        in_hint = await backend._probe_distinct_filter_values(
+            contracts["mes_material_ng_and_adjustments"],
+            {
+                "dataset": "mes_material_ng_and_adjustments",
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                    {"field": "event_type", "op": "in", "value": ["NG", "ADJUSTMENT"]},
+                ],
+            },
+            11,
+            Limits(),
+        )
+        self.assertIn("NG_NVL", in_hint)
+
+        err_unbounded = await backend.execute(
+            "query_semantic_plan",
+            {
+                "dataset": "sales_return_requests",
+                "dimensions": ["status_name", "unit"],
+                "metrics": ["return_qty"],
+                "filters": [],
+            },
+            {"id": "u"},
+            Limits(),
+            question="Tổng SL trả lại trên phiếu yêu cầu đổi trả hàng mua (RQ2) theo trạng thái và đơn vị tính là bao nhiêu?",
+        )
+        self.assertEqual(err_unbounded.get("error_code"), "bounded_date_range_required")
+        self.assertIn("purchase_return_requests", [d["id"] for d in err_unbounded.get("suggested_datasets") or ()])
+
+        # Period-less revenue questions still require date filters without unrelated unbounded dataset suggestions.
+        err_rev_missing_date = await backend.execute(
+            "query_semantic_plan",
+            {
+                "dataset": "sales_order_lines",
+                "dimensions": ["customer"],
+                "metrics": ["amount_vnd"],
+                "filters": [],
+            },
+            {"id": "u"},
+            Limits(),
+            question="Tổng doanh thu theo khách hàng là bao nhiêu?",
+        )
+        self.assertEqual(err_rev_missing_date.get("error_code"), "bounded_date_range_required")
+        self.assertNotIn("suggested_datasets", err_rev_missing_date)
+
+        # 3. Empty verified result with an actionable hint triggers one recovery nudge instead of answering empty.
+        async def nudge_db(sql, params, limits):
+            if "AS _probe" in sql:
+                return [{"val": "Hoàn thành", "matched_field": None, "matched_val": None}]
+            if "hoan" in str(params).lower() or ("chua" not in str(params).lower() and "open_fake" not in str(params).lower() and "hoan thanh" not in str(params).lower()):
+                return [{"wo_status": "Hoàn thành", "wo_count": 4, "__total_rows": 1}]
+            return []
+
+        nudge_backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["mes_work_orders"]}},
+            nudge_db,
+        )
+        # Seeded hint test: first return empty + hint, model tries to answer early -> agent nudges -> round 3 succeeds.
+        nudge_calls = 0
+
+        async def empty_then_retry_model(messages, specs):
+            nonlocal nudge_calls
+            nudge_calls += 1
+            if nudge_calls == 1:
+                return {
+                    "tool_calls": [{
+                        "id": "e1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "mes_work_orders",
+                                "dimensions": ["wo_status"],
+                                "metrics": ["wo_count"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                                    {"field": "wo_status", "op": "eq", "value": "open_fake_val"},
+                                ],
+                            }),
+                        },
+                    }]
+                }
+            if nudge_calls == 2:
+                return {"content": json.dumps({"answer": "Không có dữ liệu.", "source_ids": [json.loads(messages[-1]["content"])["sources"][0]["id"]]})}
+            if nudge_calls == 3:
+                self.assertIn("gợi ý sửa", messages[-1]["content"])
+                return {
+                    "tool_calls": [{
+                        "id": "e2",
+                        "type": "function",
+                        "function": {
+                            "name": "query_semantic_plan",
+                            "arguments": json.dumps({
+                                "dataset": "mes_work_orders",
+                                "dimensions": ["wo_status"],
+                                "metrics": ["wo_count"],
+                                "filters": [
+                                    {"field": "day", "op": "gte", "value": "2026-10-01"},
+                                    {"field": "day", "op": "lte", "value": "2026-10-31"},
+                                ],
+                            }),
+                        },
+                    }]
+                }
+            sid = json.loads(messages[-1]["content"])["sources"][0]["id"]
+            return {"content": json.dumps({"answer": "Có 4 lệnh.", "source_ids": [sid]})}
+
+        async def fake_exec(name, args, user, limits, **kw):
+            plan = json.loads(args["plan_json"])
+            if any(f.get("field") == "wo_status" for f in plan.get("filters") or ()):
+                return {
+                    "rows": [], "returned_rows": 0, "total_rows": 0, "has_more": False, "status": "empty",
+                    "contract_id": "mes_work_orders", "contract_version": "v1",
+                    "sources": [{"id": "records:empty1", "contract_id": "mes_work_orders"}],
+                    "hint": "Không có dữ liệu khớp 'wo_status=open_fake_val'. Giá trị thực tế: Hoàn thành.",
+                }
+            return {
+                "rows": [{"wo_status": "Hoàn thành", "wo_count": 4}], "returned_rows": 1, "total_rows": 1,
+                "has_more": False, "status": "complete", "contract_id": "mes_work_orders", "contract_version": "v1",
+                "sources": [{"id": "records:ok1", "contract_id": "mes_work_orders"}],
+            }
+
+        nudge_backend.execute = fake_exec
+        nudge_res = await run_agent(
+            "Đếm số lệnh WO trên MES open_fake_val trong tháng 10/2026 theo trạng thái WO?",
+            user={"id": "u"},
+            model=empty_then_retry_model,
+            backend=nudge_backend,
+        )
+        self.assertEqual(nudge_res["status"], "answered")
+        self.assertEqual(nudge_calls, 4)
 
 
 if __name__ == "__main__":
