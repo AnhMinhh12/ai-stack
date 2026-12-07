@@ -10,11 +10,25 @@ from .semantic_retriever import has_word_cue, normalize_text
 
 _MONTH = re.compile(r'\b(?:tháng|thang)\s*(\d{1,2})\s*(?:/|[-.]|\s+(?:năm|nam)\s+|\s+)(\d{4})\b', re.I)
 _LIST_REQUEST = re.compile(r"\b(?:liet ke|danh sach|toan bo|tat ca)\b")
-_RANKED_LIST = re.compile(r"\b(?:top\s+\d+|(?:\d+|mot)\s+\w+(?:\s+\w+){0,4}\s+(?:cao|thap|nhieu|it|gan|moi) nhat)\b")
-_EXPLICIT_ROW_COUNT = re.compile(r"\b(?:top\s*\d+|\d+\s+(?:dong|nhom|muc|ban ghi|ket qua)\b|(?:cao|thap|nhieu|it|gan|moi) nhat\b)")
+_RANKED_LIST = re.compile(r"\b(?:top\s+\d+|(?:\d+|mot)\s+\w+(?:\s+\w+){0,4}\s+(?:cao|thap|nhieu|it|gan|moi)\s+nhat)\b")
+_FIRST_RANK = re.compile(r"\b(?:dung dau do|xep hang nhat do|xep hang dau do)\b")
+_EXPLICIT_ROW_COUNT = re.compile(r"\b(?:top\s*\d+|\d+\s+(?:dong|nhom|muc|ban ghi|ket qua)\b|(?:cao|thap|nhieu|it|gan|moi)\s+nhat\b)")
 _LATEST_CUE = re.compile(r"\b(?:gan nhat|moi nhat|sau cung|lan cuoi|moi day|cuoi cung|latest)\b")
-_GROUP_START = re.compile(r"\btheo (?:tung )?")
+_RELATIVE_PERIOD_CUE = re.compile(
+    r"\b(?:hom nay|hom qua|ngay nay|tuan nay|tuan truoc|thang nay|thang truoc|nam nay|nam ngoai|quy\s*[1-4]|hien tai|hien hanh|gan day)\b"
+)
+_EXPLICIT_DATE_OR_YEAR = re.compile(
+    r"(?:\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b|\b(?:thang|nam)\s*\d{1,4}\b|\b20\d{2}\b)"
+)
+_GROUP_START = re.compile(r"\btheo (?:tung |moi )?")
+_GROUP_TAIL_CUT = re.compile(
+    r"\b(?:tinh|cho biet|kiem tra|xep top|sap xep|trong thang|trong nam|trong quy|trong khoang|tu ngay|den ngay|tu \d|den \d|ngay \d|thang \d|nam \d|cua khach|cua ma|cua nha|cua may|tai kho|o kho|voi dieu kien|hieu luc|so sanh)\b"
+    r"|,\s*(?:tinh|cho|kiem|xep|sap|gom|bao gom|neu)\b"
+)
 _GROUP_SEPARATOR = re.compile(r"\s*,\s*|\s+va\s+")
+_ORIGINAL_CURRENCY_VND_RE = re.compile(
+    r"\b(?:nguyen te|loai tien|tien te|tien goc|giao dich bang|chung tu bang|chi tinh tien|chi lay tien)\s+vnd\b"
+)
 _METRIC_VERBS = {"sum": "tong", "count": "dem", "count_distinct": "dem", "avg": "trung binh"}
 _ISO_OR_DMY = re.compile(r"^(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}/\d{4})$")
 _DOC_NUMBER_RE = re.compile(r"\b\d{3}-\d{4}-\d{6}\b")
@@ -80,9 +94,19 @@ def _requested_groups(text, contracts, field_catalog):
 
     grouping_text = re.sub(r" (?:la )?bao nhieu$", "", text)
     for start in _GROUP_START.finditer(grouping_text):
-        if start[0] == "theo " and not re.search(r"\b(?:tong|dem|thong ke|bao cao|nhom)\b", text[:start.start()]):
+        if start[0] == "theo " and not re.search(
+            r"\b(?:tong|dem|thong ke|bao cao|nhom|phan|doanh thu|so luong|san luong|thoi gian|phat sinh)\b",
+            text[:start.start()],
+        ):
             continue
-        names = _GROUP_SEPARATOR.split(grouping_text[start.end():])
+        tail = grouping_text[start.end():].strip()
+        tail = _GROUP_TAIL_CUT.split(tail, maxsplit=1)[0].strip(" ,.")
+        tail = re.sub(r"\s+(?:la )?bao nhieu$", "", tail).strip()
+        if not tail:
+            continue
+        if len(options := labels.get(tail, set())) == 1:
+            return set(options)
+        names = [re.sub(r"^(?:tung|moi|cac)\s+", "", part.strip()) for part in _GROUP_SEPARATOR.split(tail) if part.strip()]
         fields = [labels.get(name, set()) for name in names]
         if fields and all(len(options) == 1 for options in fields):
             return set().union(*fields)
@@ -144,9 +168,14 @@ def _plan_matches_code(filters: list, field: str, values: set[str]) -> bool:
         if not isinstance(item, dict) or item.get("field") != field:
             continue
         op, val = item.get("op"), item.get("value")
-        if op == "eq" and isinstance(val, str) and normalize_text(val) in values:
+        if op == "eq" and isinstance(val, str) and {normalize_text(val)} == values:
             return True
-        if op == "in" and isinstance(val, (list, tuple)) and any(isinstance(v, str) and normalize_text(v) in values for v in val):
+        if (
+            op == "in"
+            and isinstance(val, (list, tuple))
+            and all(isinstance(v, str) for v in val)
+            and {normalize_text(v) for v in val} == values
+        ):
             return True
     return False
 
@@ -160,7 +189,7 @@ def _require_explicit_codes(text, plan, contract, field_catalog):
         if not _plan_matches_code(filters, field, values):
             raise RequestPlanError(
                 "requested_code_not_preserved",
-                f"Giữ đúng mã người dùng ghi rõ bằng bộ lọc eq trên trường {field}.",
+                f"Giữ đủ và đúng các mã người dùng ghi rõ bằng bộ lọc eq hoặc in trên trường {field}.",
             )
 
 
@@ -398,7 +427,70 @@ def requested_projection(question: str, contracts: list[dict], catalog: dict) ->
     return _requested_groups(text, contracts, catalog), _requested_metrics(text, contracts, catalog)
 
 
-def require_semantic_request(question: str, plans: list[dict], config: dict, *, joined: bool = False, inherited_codes=()) -> None:
+def _require_grounded_currency_filter(question: str, plan: dict, contract: dict) -> None:
+    """Reject currency='VND' filters when querying *_vnd converted metrics unless original currency is asked."""
+    if not question or not isinstance(plan, dict) or not isinstance(contract, dict):
+        return
+    if "currency" not in (contract.get("filters") or {}):
+        return
+    if "currency" in (plan.get("dimensions") or ()):
+        return
+    metrics = [m for m in (plan.get("metrics") or ()) if isinstance(m, str)]
+    if not any(m.endswith("_vnd") for m in metrics) or any(m.endswith("_orig") for m in metrics):
+        return
+    filters = plan.get("filters") or ()
+    has_vnd_currency_filter = any(
+        isinstance(f, dict)
+        and f.get("field") == "currency"
+        and (
+            (f.get("op") == "eq" and isinstance(f.get("value"), str) and f["value"].strip().upper() == "VND")
+            or (
+                f.get("op") == "in"
+                and isinstance(f.get("value"), (list, tuple))
+                and [str(v).strip().upper() for v in f["value"]] == ["VND"]
+            )
+        )
+        for f in filters
+    )
+    if not has_vnd_currency_filter:
+        return
+    norm_q = normalize_text(question)
+    if _ORIGINAL_CURRENCY_VND_RE.search(norm_q):
+        return
+    raise RequestPlanError(
+        "ungrounded_currency_filter",
+        "Chỉ tiêu *_vnd đã được quy đổi về VND cho mọi giao dịch (kể cả USD/ngoại tệ). "
+        "KHÔNG lọc currency='VND' khi người dùng hỏi số quy đổi VND; hãy BỎ bộ lọc currency và gọi lại ngay.",
+    )
+
+
+def _question_has_period_or_key(question: str, plan: dict, contract: dict, inherited_dates: tuple[str, ...] = ()) -> bool:
+    if inherited_dates:
+        return True
+    norm_q = normalize_text(question or "")
+    if _EXPLICIT_DATE_OR_YEAR.search(norm_q) or _MONTH.search(question or "") or _RELATIVE_PERIOD_CUE.search(norm_q) or _LATEST_CUE.search(norm_q):
+        return True
+    plan_filters = plan.get("filters") or ()
+    eq_fields = {f.get("field") for f in plan_filters if isinstance(f, dict) and f.get("op") == "eq"}
+    doc_keys = set(contract.get("document_key_filters") or ())
+    latest_keys = set(contract.get("latest_lookup_filters") or ())
+    if eq_fields & doc_keys:
+        return True
+    if (eq_fields & latest_keys) and _LATEST_CUE.search(norm_q):
+        return True
+    return False
+
+
+def require_semantic_request(
+    question: str,
+    plans: list[dict],
+    config: dict,
+    *,
+    joined: bool = False,
+    inherited_codes=(),
+    inherited_dates: tuple[str, ...] = (),
+    require_question_period: bool = False,
+) -> None:
     """Check recognized requirements after normalization and before DB execution."""
     contracts = [config.get("semantic_contracts", {}).get(plan.get("dataset"), {}) for plan in plans]
     catalog = config.get("field_catalog") or {}
@@ -422,6 +514,17 @@ def require_semantic_request(question: str, plans: list[dict], config: dict, *, 
                 raise RequestPlanError(
                     "bounded_date_range_required",
                     "Câu hỏi không nêu khoảng ngày hoặc yêu cầu tra giao dịch gần nhất; hãy hỏi lại người dùng khoảng thời gian cần xem.",
+                )
+        elif require_question_period and not _question_has_period_or_key(question, plans[0], c0, inherited_dates):
+            notes_low = normalize_text(c0.get("notes") or "")
+            is_snapshot_or_forecast = any(
+                tok in notes_low for tok in ("du bao", "tuong lai", "snapshot", "mac dinh")
+            )
+            if not is_snapshot_or_forecast:
+                raise RequestPlanError(
+                    "ungrounded_date_range",
+                    "Câu hỏi chưa nêu ngày, tháng, năm hoặc khoảng thời gian cụ thể. "
+                    "TUYỆT ĐỐI KHÔNG tự chọn ngày/tháng mặc định — hãy trả lời ngay JSON hỏi lại người dùng khoảng thời gian cần xem với \"source_ids\": [].",
                 )
 
     groups, metrics = requested_projection(question, contracts, catalog)
@@ -464,7 +567,24 @@ def require_semantic_request(question: str, plans: list[dict], config: dict, *, 
     if not joined:
         _require_explicit_codes(normalize_text(question), plans[0], contracts[0], catalog)
     for plan, contract in zip(plans, contracts):
+        _require_grounded_currency_filter(question, plan, contract)
         _require_grounded_codes(question, plan, contract, catalog, inherited_codes)
+
+
+def is_intentional_ranked_request(question: str, returned_rows: int | None, plan: dict) -> bool:
+    text = normalize_text(question)
+    if not plan.get("order_by") or re.search(r"\b(?:tat ca|toan bo)\b", text):
+        return False
+    match = _RANKED_LIST.search(text)
+    if match:
+        words = match.group().split()
+        count = words[1] if words[0] == "top" else words[0]
+        requested = 1 if count == "mot" else int(count)
+    elif _FIRST_RANK.search(text) and not _LIST_REQUEST.search(text):
+        requested = 1
+    else:
+        return False
+    return requested == returned_rows == plan.get("limit")
 
 
 def requests_full_list(question: str) -> bool:

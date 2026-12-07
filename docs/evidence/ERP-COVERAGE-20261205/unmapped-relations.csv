@@ -1,0 +1,339 @@
+﻿table,relation_type,nonempty_pg_stat,review_category,sys_dmct_reference,historical_grid_screen,historical_menu_unopened,historical_function_text_candidate,grid_metadata_ids,business_validation
+_bom_code,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+_date_time,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+_ds_vt,table,False,function_candidate,,,,MfDemand · Tổng hợp nhu cầu,,pending_3serp_ui_and_real_user
+_id_pallet,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+_id_tem,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+_list_id_tem,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+_ma_nguyen_nhan,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+_stt,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+abclog,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+activity_stamps,table,True,grid_or_document_candidate,,ActivityStamp · Danh sách tem đang quét,,,ActivityStamp,pending_3serp_ui_and_real_user
+activity_stamps_to2,table,True,grid_metadata_only,,,,,ActivityStampTO2,pending_3serp_ui_and_real_user
+cdbsp,table,False,function_candidate,,,,"BCCanhBaoHSD · Báo cáo cảnh báo hạn sử dụng | INBCChenhLechKiemKe · Báo cáo chênh lệch kiểm kê | INBCGoiYLayHang · Gợi ý lấy hàng theo lệnh giao(chưa chỉ thị) | INBCHangDaChiThi · Gợi ý lấy hàng theo lệnh(đã chỉ thị) | INBCKSTonKhoLo · Báo cáo kiểm soát tồn kho số lượng và tồn lô | INBCTonLoTheoKho · Báo cáo tồn lô theo vị trí | INBCTonLoTheoViTriDemo · Báo cáo tồn lô theo vị trí tất các kho | INBCTuoiThoTheoLo · Báo cáo tuổi hàng theo lô | INBCViTriKhoTrong · Báo cáo vị trí kho chưa có hàng | INTonKhoTucThoi · Tính tồn kho tức thời | InBCTonTheoLo · Tổng hợp nhập xuất tồn theo lô | InBCTonTheoVitri · Tổng hợp nhập xuất tồn theo vị trí | MfBcPullInPushOut · Báo cáo cảnh bảo pull in, push out",CNTonKhoDauKyBSP | CNTonKhoDauKycdbsp,pending_3serp_ui_and_real_user
+cdbsp_20260430,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+cdvt13_20260430,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+cdvt_20260430,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+check_dmvt,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+columns,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+ct61file,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ct64_import,table,True,function_candidate,,,,SOBCLSDonHang · Báo cáo lịch sử đơn hàng,,pending_3serp_ui_and_real_user
+ct81bgt,table,False,grid_metadata_only,,,,,HDGct81bgt,pending_3serp_ui_and_real_user
+ct81th,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ct91file,table,True,grid_metadata_only,,,,,PR0ct91file,pending_3serp_ui_and_real_user
+ctck20,table,False,grid_metadata_only,,,,,HDActck20 | HDFctck20 | HDGctck20 | SO1ctck20,pending_3serp_ui_and_real_user
+ctck30,table,False,function_candidate,,,,POBKHoaDon · Bảng kê hóa đơn mua hàng,PNActck30 | PO1ctck30 | PR1ctck30 | PXCctck30 | YCNctck30,pending_3serp_ui_and_real_user
+ctcp20,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctcp30,table,True,function_candidate,,,,POBKNhap · Bảng kê phiếu nhập hàng | POBKYCNhap · Bảng kê phiếu yêu cầu nhập hàng,PNCctcp30 | PO1ctcp30 | PR1ctcp30 | YCNctcp30,pending_3serp_ui_and_real_user
+ctdg,table,False,grid_or_document_candidate,DG1 · Phiếu đánh giá nhà cung cấp,,,,DG1ctdg,pending_3serp_ui_and_real_user
+ctdsbh,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctdsmh,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctecn_doc,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctgiaomaufa,table,False,grid_or_document_candidate,FA1 · Ghi nhập thông tin giao mẫu FA và giao hàng event,BCTDNMD · Báo cáo theo dõi tiến độ NMD,,BCTDNMD · Báo cáo theo dõi tiến độ NMD,BCTDNMD | FA1ctgiaomaufa,pending_3serp_ui_and_real_user
+ctgt20,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctinpack,table,False,grid_or_document_candidate,IPL · Invoice packing list,SOBKInvoice · Bảng kê invoice,,,IPLctinpack | IPLctinpackct | SOBKInvoice1,pending_3serp_ui_and_real_user
+ctinpackct,table,False,grid_or_document_candidate,IPL · Invoice packing list,,,SOBKInvoice · Bảng kê invoice,IPLctinpackct,pending_3serp_ui_and_real_user
+ctiqc_doc,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctkhgh,table,True,grid_or_document_candidate,TO2 · Lệnh giao hàng,,,MfDemand · Tổng hợp nhu cầu | SOBCLSDonHang · Báo cáo lịch sử đơn hàng | SOBCTienDoGH · Báo cáo tiến độ giao hàng | SOBKDonHang · Bảng kê đơn hàng bán | SOBKInvoice · Bảng kê invoice | SOBKLenhGiaoHang · Bảng kê lệnh giao hàng,SO1ctkhgh | TO2ctkhgh,pending_3serp_ui_and_real_user
+ctkhnh_250312,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctkhnh_po1,table,True,function_candidate,,,,POBKYCMua · Bảng kê phiếu yêu cầu mua hàng,,pending_3serp_ui_and_real_user
+ctkk,table,False,grid_or_document_candidate,KK0 · Phiếu kiểm kê hàng hóa | KK1 · Chênh lệch kiểm kê hàng hóa,INBCSerialKiemKe · Báo cáo check serial kiểm kê | INBKKiemKe · Bảng kê phiếu kiểm kê | KK0 · Phiếu kiểm kê hàng hóa,,"INBCChenhLechKiemKe · Báo cáo chênh lệch kiểm kê | INBKKiemKe · Bảng kê phiếu kiểm kê | InTemLayMau · In tem lấy mẫu | InTemNVL · In tem NVL | InTemTK · In tem hàng thử khuôn, hàng Even | InTemTP · In tem TP/BTP",INBCSerialKiemKe1 | INBKKiemKe1 | KK0 | KK0ctkk | KK1ctkk,pending_3serp_ui_and_real_user
+ctkkbatch,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctkkcarton,table,False,function_candidate,,,,INBCSerialKiemKe · Báo cáo check serial kiểm kê,KK0ctkkcarton,pending_3serp_ui_and_real_user
+ctkkseri,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctlo_check_hil,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctpqc_doc,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctqcc,table,False,grid_or_document_candidate,QCC · Phiếu theo dõi thông tin phản hồi chất lượng khách hàng,,,,QCCctqcc,pending_3serp_ui_and_real_user
+ctqcchtmp,table,False,grid_metadata_only,,,,,QCCctqcchtmp,pending_3serp_ui_and_real_user
+ctqcckh,table,False,grid_metadata_only,,,,,QCCctqcckh,pending_3serp_ui_and_real_user
+ctqccngds,table,False,grid_metadata_only,,,,,QCCctqccngds,pending_3serp_ui_and_real_user
+ctqcctd,table,False,grid_metadata_only,,,,,QCCctqcctd,pending_3serp_ui_and_real_user
+ctqltdg,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ctqltdgct,table,True,grid_metadata_only,,,,,QLTctqltdgct,pending_3serp_ui_and_real_user
+ctqltnvlct,table,True,grid_metadata_only,,,,,QLTctqltdg | QLTctqltnvlct,pending_3serp_ui_and_real_user
+ctrewct,table,False,grid_metadata_only,,,,,REWctrewct,pending_3serp_ui_and_real_user
+cttchh,table,False,grid_or_document_candidate,PSR · Phiếu tuyển chọn hàng hóa,,,,PSRcttchh,pending_3serp_ui_and_real_user
+cttchhct,table,False,grid_metadata_only,,,,,PSRcttchhct | QCBKTemTheoPhieuTCHH,pending_3serp_ui_and_real_user
+cttchhsering,table,False,grid_metadata_only,,,,,PSRcttchhsering,pending_3serp_ui_and_real_user
+cttt20,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+cttt30,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+dataserial_tmp120720220500,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+dataserial_tmp2,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+dataserial_tmp_final,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+date,table,False,function_candidate,,,,"MfBcPullInPushOut · Báo cáo cảnh bảo pull in, push out | MfDemand · Tổng hợp nhu cầu | POBCLSGia · Báo cáo lịch sử thay đổi giá NCC",,pending_3serp_ui_and_real_user
+ddl_log,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+demo_mes_scheduling,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+dmbanggiact_280126,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+dmbomsale,table,False,grid_or_document_candidate,,DMBomSale · BOM List Sale,,,DMBomSale | LK_dmbomsale | LK_dmbomsale_intemtp,pending_3serp_ui_and_real_user
+dmbomsaleccdc,table,False,grid_metadata_only,,,,,DMBomSaleCCDC,pending_3serp_ui_and_real_user
+dmbomsalecdp,table,False,grid_metadata_only,,,,,DMBomSaleCDP,pending_3serp_ui_and_real_user
+dmbomsalevt,table,False,grid_metadata_only,,,,,DMBomSaleVT,pending_3serp_ui_and_real_user
+dmbomsalevtp,table,False,grid_metadata_only,,,,,DMBomSaleVTP,pending_3serp_ui_and_real_user
+dmbp,table,False,grid_or_document_candidate,,"DMBoPhan · Danh mục bộ phận | DMNVBH · Danh mục nhân viên bán hàng, thu ngân, vận chuyển | DNV · Phiếu yêu cầu nhập kho | DXV · Phiếu yêu cầu xuất kho | InBKXuat · Bảng kê phiếu xuất kho | POBKYCMua · Bảng kê phiếu yêu cầu mua hàng | PR0 · Phiếu yêu cầu mua hàng | UserList · Danh sách người sử dụng",,INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô | POBCNhap2Ct · Hàng nhập nhóm theo 2 chỉ tiêu | POBKDonHang · Bảng kê đơn hàng mua | POBKNhap · Bảng kê phiếu nhập hàng | POBKYCMua · Bảng kê phiếu yêu cầu mua hàng | POBKYCNhap · Bảng kê phiếu yêu cầu nhập hàng,DMBoPhan | DMNVBH | DNV | DXV | InBKXuat1 | InBKXuat2 | InBKXuat3 | LK_dmbp | LK_dmbp_me | LK_dmbpcon | LK_dmbpme | MfBKThongKe1 | POBKYCMua1 | PR0 | QC1 | REW | UserList | WO2,pending_3serp_ui_and_real_user
+dmca,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+dmcdgt,table,False,grid_metadata_only,,,,,LK_dmcdgt,pending_3serp_ui_and_real_user
+dmchitieuncc,table,False,grid_metadata_only,,,,,DMChiTieuNCC,pending_3serp_ui_and_real_user
+dmckmua,table,False,grid_metadata_only,,,,,DMCKMuaKH,pending_3serp_ui_and_real_user
+dmckmuact,table,False,grid_metadata_only,,,,,DMCKMuaKHCT,pending_3serp_ui_and_real_user
+dmcp,table,False,grid_or_document_candidate,,DMCP · Danh mục chi phí | InBKXuat · Bảng kê phiếu xuất kho,,POBKNhap · Bảng kê phiếu nhập hàng | POBKYCNhap · Bảng kê phiếu yêu cầu nhập hàng,DMCP | InBKXuat1 | InBKXuat2 | InBKXuat3 | LK_dmcp,pending_3serp_ui_and_real_user
+dmcsd,table,False,grid_or_document_candidate,,GLCSD · Chuyển số dư,,,GLCSD,pending_3serp_ui_and_real_user
+dmct,table,False,grid_metadata_only,,,,,InTHNXTCT | LK_soct_BG0 | LK_soct_TO2 | LK_soct_report,pending_3serp_ui_and_real_user
+dmday,table,False,grid_or_document_candidate,,DmDay · Danh mục dãy,,,DmDay,pending_3serp_ui_and_real_user
+dmdieukienep,table,False,grid_metadata_only,,,,,DMDieuKienEp | LK_phienban,pending_3serp_ui_and_real_user
+dmdieukienep_nvl,table,False,grid_metadata_only,,,,,DMDieuKienEpCT,pending_3serp_ui_and_real_user
+dmdieukienepct,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+dmdkthuongmai,table,False,grid_or_document_candidate,,DMDKThuongMai · Danh mục điều kiện thương mại,,SOBKInvoice · Bảng kê invoice,DMDKThuongMai | LK_dmdkthuongmai,pending_3serp_ui_and_real_user
+dmds,table,False,function_candidate,,,,SOBCTHKeHoachBH · Báo cáo tình hình thực hiện kế hoạch bán hàng,,pending_3serp_ui_and_real_user
+dmdsnvbh,table,False,grid_or_document_candidate,,DMDSNVBH · Khai báo kế hoạch doanh số theo nhân viên,,SOBCTHKeHoachBH · Báo cáo tình hình thực hiện kế hoạch bán hàng,DMDSNVBH | DMDSNVBHCT,pending_3serp_ui_and_real_user
+dmdungcudo,table,True,grid_metadata_only,,,,,DMDungCuDo | LK_dmchitieu | LK_dmchitieu_customfunction | LK_dmdungcu | QcDmNhChiTieuCT,pending_3serp_ui_and_real_user
+dmdvcs,table,False,grid_or_document_candidate,,DMDVCSList · Danh mục đơn vị cơ sở,,,DMDVCSList | LK_dmdvcs | LK_sys_dmdvcs,pending_3serp_ui_and_real_user
+dmdvt,table,False,grid_or_document_candidate,,DmDVT · Danh mục đơn vị tính,,,DmDVT | LK_dmdvt,pending_3serp_ui_and_real_user
+dmgiacdsale,table,False,grid_or_document_candidate,,DmGiaCDSale · Danh mục giá công đoạn,,,DmGiaCDSale | LK_cong_doan_sale,pending_3serp_ui_and_real_user
+dmgiacdsalect,table,False,grid_metadata_only,,,,,DmGiaCDSaleCT | DmGiaCDSaleCT1,pending_3serp_ui_and_real_user
+dmgiamua,table,True,grid_or_document_candidate,,DMGiaMuaKH · Danh mục giá mua nhà cung cấp,,POBCLSGia · Báo cáo lịch sử thay đổi giá NCC,DMGiaMuaKH,pending_3serp_ui_and_real_user
+dmgianhmaysale,table,False,grid_or_document_candidate,,DmGiaNhMaySale · Danh mục giá nguồn lực,,,DmGiaNhMaySale | LK_dmgianhmaysale,pending_3serp_ui_and_real_user
+dmgianhmaysalect,table,False,grid_metadata_only,,,,,DmGiaNhMaySaleCT,pending_3serp_ui_and_real_user
+dmgiavcsale,table,False,grid_or_document_candidate,,DmGiaVCSale · Danh mục giá vận chuyển,,,DmGiaVCSale | LK_dmgiavcsale,pending_3serp_ui_and_real_user
+dmgiavcsalect,table,False,grid_metadata_only,,,,,DmGiaVCSaleCT,pending_3serp_ui_and_real_user
+dmgiavtsale,table,False,grid_or_document_candidate,,DmGiaVTSale · Danh mục giá vật tư,,,DmGiaVTSale,pending_3serp_ui_and_real_user
+dmgiavtsalect,table,False,grid_metadata_only,,,,,DMTonTaiMayCT | DmGiaVTSaleCT,pending_3serp_ui_and_real_user
+dmhosokhuonsc,table,False,grid_metadata_only,,,,,DMHoSoKhuonSC,pending_3serp_ui_and_real_user
+dmhosokhuontt,table,False,grid_metadata_only,,,,,DMHoSoKhuonTT,pending_3serp_ui_and_real_user
+dmhttt,table,False,grid_or_document_candidate,,DMHTTT · Danh mục hình thức thanh toán,,,DMHTTT | LK_dmhttt,pending_3serp_ui_and_real_user
+dmhuyen,table,False,grid_or_document_candidate,,DmGiaVCSale · Danh mục giá vận chuyển,,,DmGiaVCSale | TemplateDMPhucTap,pending_3serp_ui_and_real_user
+dmkpisx,table,False,grid_metadata_only,,,,,DMKPISX,pending_3serp_ui_and_real_user
+dmkpisxct,table,False,grid_metadata_only,,,,,BCTHLDC1 | DMKPISXCT,pending_3serp_ui_and_real_user
+dmkykk,table,False,grid_or_document_candidate,,DmKyKK · Danh mục kỳ kiểm kê | KK0 · Phiếu kiểm kê hàng hóa | KK1 · Chênh lệch kiểm kê hàng hóa,,INBCChenhLechKiemKe · Báo cáo chênh lệch kiểm kê | INBKKiemKe · Bảng kê phiếu kiểm kê,DmKyKK | KK0 | KK1 | LK_dmkykk,pending_3serp_ui_and_real_user
+dmloaick,table,False,grid_or_document_candidate,,DMLoaiCK · Danh mục loại chiết khấu,,,DMLoaiCK | LK_dmck | LK_dmloaick,pending_3serp_ui_and_real_user
+dmloainx,table,True,grid_or_document_candidate,,DmLoaiNX · Danh mục loại nhập xuất | PND · Phiếu nhập kho,,INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô,DmLoaiNX | LK_dmloainx | LK_dmloainx_xuat | PND,pending_3serp_ui_and_real_user
+dmloaivt,table,False,grid_or_document_candidate,,DmLoaiVT · Danh mục loại vật tư,,,DmLoaiVT | LK_dmloaivt,pending_3serp_ui_and_real_user
+dmmack,table,False,grid_or_document_candidate,,DMMaCK · Danh mục mã chiết khấu,,,DMMaCK | LK_dmmack,pending_3serp_ui_and_real_user
+dmmauhd,table,False,grid_metadata_only,,,,,LK_dmmauhd,pending_3serp_ui_and_real_user
+dmmd,table,False,grid_or_document_candidate,,PR0 · Phiếu yêu cầu mua hàng,,,PR0,pending_3serp_ui_and_real_user
+dmnganhang,table,False,grid_or_document_candidate,,DMNganHang · Danh mục ngân hàng,,,DMNganHang | LK_dmnganhang,pending_3serp_ui_and_real_user
+dmnhcp,table,False,grid_or_document_candidate,,DMNhomCP · Danh mục nhóm chi phí,,,DMNhomCP | LK_dmnhcp,pending_3serp_ui_and_real_user
+dmnhkh,table,False,grid_or_document_candidate,,DMNhomKH · Danh mục nhóm khách hàng | DMNhomNCC · Danh mục nhóm nhà cung cấp,,POBCNhap2Ct · Hàng nhập nhóm theo 2 chỉ tiêu,DMNhomKH | DMNhomNCC | LK_dmnhbp | LK_dmnhbp1 | LK_dmnhbp2 | LK_dmnhbp3 | LK_dmnhbp4 | LK_dmnhkh,pending_3serp_ui_and_real_user
+dmnhloi,table,False,grid_metadata_only,,,,,QcDmNhLoi,pending_3serp_ui_and_real_user
+dmnhnndungmay,table,False,grid_metadata_only,,,,,BCTHLDC1 | DMNhomNNDungMay | LK_dmngnndungmay | LK_dmnhnndungmay_1 | LK_dmnhnndungmay_2 | LK_dmnhnndungmay_3,pending_3serp_ui_and_real_user
+dmnhthuoctinhvt,table,False,grid_or_document_candidate,,DmNhThuocTinhVT · Danh mục nhóm thuộc tính vật tư | DmVTThuocTinh · Khai báo giá trị thuộc tính vật tư,,INBCThuVienVT · Thư viện vật tư,DmNhThuocTinhVT | DmVTThuocTinh | LK_dmnhthuoctinhvt,pending_3serp_ui_and_real_user
+dmnhthuoctinhvtct,table,False,grid_metadata_only,,,,,DmNhThuocTinhVTCT,pending_3serp_ui_and_real_user
+dmnhvt,table,True,grid_or_document_candidate,,DMNhomVT · Danh mục nhóm hàng vật tư,,INBCTonLoTheoViTriDemo · Báo cáo tồn lô theo vị trí tất các kho | InBCTonKho · Báo cáo tồn kho | InBCTonTheoKho · Báo cáo tồn theo kho | POBCCostdown · Báo cáo costdown nhà cung cấp | POBCNhap2Ct · Hàng nhập nhóm theo 2 chỉ tiêu | POBKYCMua · Bảng kê phiếu yêu cầu mua hàng | POThNhap · Tổng hợp hàng nhập mua,DMNhomVT | LK_dmnhvt | LK_dmnhvt1 | LK_dmnhvt2 | LK_dmnhvt3 | LK_dmnhvt4 | LK_dmnhvt5 | LK_dmnhvt6 | LK_dmnhvt7,pending_3serp_ui_and_real_user
+dmnt,table,False,grid_metadata_only,,,,,LK_dmnt,pending_3serp_ui_and_real_user
+dmnvbh,table,False,grid_or_document_candidate,,"DMNVBH · Danh mục nhân viên bán hàng, thu ngân, vận chuyển",,,DMNVBH | LK_dmnvbh | LK_nhanvien_yc,pending_3serp_ui_and_real_user
+dmnvl_clear,table,False,grid_or_document_candidate,,DMNVLClear · Danh mục số lượng NVL có ECN cần clear,,,DMNVLClear,pending_3serp_ui_and_real_user
+dmquoctich,table,False,grid_or_document_candidate,,DMQuocTich · Danh mục xuất xứ,,,DMQuocTich | LK_dmquoctich,pending_3serp_ui_and_real_user
+dmsoseri,table,False,grid_metadata_only,,,,,LK_dmsoseri,pending_3serp_ui_and_real_user
+dmstt,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+dmtgnt,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+dmthue,table,False,grid_or_document_candidate,,DMThueGTGT · Danh mục thuế GTGT,,,DMThueGTGT | LK_dmthue,pending_3serp_ui_and_real_user
+dmthuenk,table,False,grid_or_document_candidate,,DMThueNK · Danh mục thuế nhập khẩu,,,DMThueNK | LK_dmthuenk,pending_3serp_ui_and_real_user
+dmthuoctinhvt,table,False,grid_or_document_candidate,,DmThuocTinhVT · Danh mục thuộc tính,,INBCThuVienVT · Thư viện vật tư,DmNhThuocTinhVTCT | DmThuocTinhVT | LK_dmthuoctinh,pending_3serp_ui_and_real_user
+dmtinh,table,False,grid_or_document_candidate,,DmGiaVCSale · Danh mục giá vận chuyển,,,DmGiaVCSale | LK_dmkh | TemplateDMPhucTap,pending_3serp_ui_and_real_user
+dmtknhkh,table,False,grid_or_document_candidate,,DMKhachHang · Danh mục khách hàng,,,DMKhachHang | DMKhachHangCT_NganHang,pending_3serp_ui_and_real_user
+dmtlnhuatron,table,False,grid_or_document_candidate,,DMTLNhuaTron · Danh mục tỷ lệ nhựa tái sinh tính tồn đầu KHNVL,,"MfBcPullInPushOut · Báo cáo cảnh bảo pull in, push out",DMTLNhuaTron,pending_3serp_ui_and_real_user
+dmtontaimay,table,False,grid_or_document_candidate,,DMTonTaiMay · Tính tồn tại máy,,,DMTonTaiMay,pending_3serp_ui_and_real_user
+dmtontaimayct,table,False,function_candidate,,,,"MfBcPullInPushOut · Báo cáo cảnh bảo pull in, push out",,pending_3serp_ui_and_real_user
+dmtt,table,False,grid_or_document_candidate,,DMThanhToan · Danh mục thanh toán,,,DMThanhToan | LK_dmtt,pending_3serp_ui_and_real_user
+dmvanchuyen,table,False,grid_or_document_candidate,,DMVanChuyen · Danh mục phương tiện vận chuyển,,,DMVanChuyen | LK_dmvanchuyen,pending_3serp_ui_and_real_user
+dmvitri,table,True,grid_or_document_candidate,,DmViTri · Danh mục vị trí kho hàng,,INBCTonKhoTheoSoKhuon · Báo cáo tồn kho theo số khuôn | INBCTonLoTheoViTriDemo · Báo cáo tồn lô theo vị trí tất các kho | INBCViTriKhoTrong · Báo cáo vị trí kho chưa có hàng | InBCTonTheoVitri · Tổng hợp nhập xuất tồn theo vị trí,DmViTri | LK_dmvitri | LK_dmvitri_n,pending_3serp_ui_and_real_user
+dmvitrigiaohangkh,table,False,grid_metadata_only,,,,,DMViTriGiaoHangKH | LK_dmvitrigiaohangkh,pending_3serp_ui_and_real_user
+dmvt_intem,table,True,function_candidate,,,,"InTemLayMau · In tem lấy mẫu | InTemNVL · In tem NVL | InTemTK · In tem hàng thử khuôn, hàng Even | InTemTP · In tem TP/BTP",LK_dmvt_intem | LK_dmvt_intem_ariston | LK_dmvt_intem_khuon,pending_3serp_ui_and_real_user
+dmvtthuoctinh,table,False,grid_or_document_candidate,,DmVTThuocTinh · Khai báo giá trị thuộc tính vật tư,,INBCThuVienVT · Thư viện vật tư,DmVTThuocTinh,pending_3serp_ui_and_real_user
+dmvtthuoctinhct,table,False,function_candidate,,,,INBCThuVienVT · Thư viện vật tư,DmVTThuocTinhCT_VatTu,pending_3serp_ui_and_real_user
+dmvv,table,True,function_candidate,,,,POBCNhap2Ct · Hàng nhập nhóm theo 2 chỉ tiêu | POBKDonHang · Bảng kê đơn hàng mua | POBKNhap · Bảng kê phiếu nhập hàng | POBKYCMua · Bảng kê phiếu yêu cầu mua hàng | POBKYCNhap · Bảng kê phiếu yêu cầu nhập hàng | SOBKYCDoiTra · Bảng kê phiếu yêu cầu đổi trả hàng bán,LK_dmvv | MfBKThongKe1,pending_3serp_ui_and_real_user
+dmxa,table,False,grid_metadata_only,,,,,TemplateDMPhucTap,pending_3serp_ui_and_real_user
+id_oi_sp,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+intem_ariston,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+intem_carton_log20261026,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+intem_log_20250110,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+intem_log_20250113,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+intem_log_20260817,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+intem_log_20260906,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+intem_log_20260914,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+intem_mau,table,True,function_candidate,,,,InTemLayMau · In tem lấy mẫu,,pending_3serp_ui_and_real_user
+intemeero,table,True,function_candidate,,,,InTemKhuon · In Tem Khuôn,,pending_3serp_ui_and_real_user
+intemlog_olđ,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+intemmatrix,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+intemmatrixlog,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_data_check,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_data_production,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_data_production_realtime,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_data_state_device,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_data_state_machine_realtime_v2,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_data_state_machine_v2,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_device,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_device_protocol,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_device_protocol_param,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_device_protocol_tag,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_machine,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_param,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+iot_protocol,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+log_pxb_exception,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mes_oi_allocation_stop_line,table,False,grid_or_document_candidate,PhanBoTGDung · Phân bổ thời gian dừng máy giữa 2 phiên,,,,PhanBoTGDungct,pending_3serp_ui_and_real_user
+mes_oi_cofirm_miss,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mes_oi_dong_thung1,table,False,grid_metadata_only,,,,,UpdateTemEero,pending_3serp_ui_and_real_user
+mes_oi_log_error_inprogessqty,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mes_oi_material_20260713,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+mes_oi_material_20260901,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+mes_oi_material_prepare_20260901,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+mes_oi_note,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mes_oi_setup_may_ct,table,False,grid_or_document_candidate,"CNSetupMay · Chức năng setup, vận hành máy",,,,,pending_3serp_ui_and_real_user
+mes_oi_setup_may_nvl,table,False,grid_metadata_only,,,,,CNSetupMay,pending_3serp_ui_and_real_user
+mes_oi_version,table,True,grid_metadata_only,,,,,MESBCVersionOI1,pending_3serp_ui_and_real_user
+mf_demand,table,False,grid_or_document_candidate,,MfDemand · Tổng hợp nhu cầu,,"MfBcPullInPushOut · Báo cáo cảnh bảo pull in, push out | MfDemand · Tổng hợp nhu cầu",MfDemand,pending_3serp_ui_and_real_user
+mf_demand_ct,table,False,function_candidate,,,,"MfBcPullInPushOut · Báo cáo cảnh bảo pull in, push out | MfDemand · Tổng hợp nhu cầu",,pending_3serp_ui_and_real_user
+mf_khnvl,table,False,grid_or_document_candidate,,MfKHNVL · Kế hoạch nguyên vật liệu | MfTKHNVL · Tính kế hoạch nguyên vật liệu,,,LK_khnvl | MfKHNVL | MfTKHNVL,pending_3serp_ui_and_real_user
+mf_khnvl_ct,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mf_khsx_ct,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mfbom_operation,table,True,grid_metadata_only,,,,,MfBOMCT2 | MfBomBopCT2,pending_3serp_ui_and_real_user
+mfbom_step,table,True,grid_metadata_only,,,,,LK_mfbom_step | MfBomBopCT3,pending_3serp_ui_and_real_user
+mfbom_step_doc1,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mfbom_step_material,table,True,grid_metadata_only,,,,,MfBomBopCT4,pending_3serp_ui_and_real_user
+mfbom_step_tools,table,False,grid_metadata_only,,,,,MfBomBopCT7,pending_3serp_ui_and_real_user
+mfdmfc1,table,True,function_candidate,,,,MfDemand · Tổng hợp nhu cầu,MfDmFcCT | SOBKDuBaoTieuThu,pending_3serp_ui_and_real_user
+mfdmkh_clearnvl,table,False,grid_or_document_candidate,,MfDmKHClearNVL · Khai báo tỷ lệ đặt NVL theo khách hàng,,MfDemand · Tổng hợp nhu cầu,MfDmKHClearNVL,pending_3serp_ui_and_real_user
+mfdmkhuon,table,True,grid_metadata_only,,,,,LK_dmkhuon | LK_dmkhuon1 | LK_dmkhuon2 | LK_dmkhuon_wo | ListDMKhuon,pending_3serp_ui_and_real_user
+mfdmkykh,table,False,grid_metadata_only,,,,,LK_dmkykh | LK_dmkykh_Y | MfDmKyKh,pending_3serp_ui_and_real_user
+mfdmlinesp,table,False,grid_metadata_only,,,,,MfDmLineSp,pending_3serp_ui_and_real_user
+mfdmlinesp1,table,False,grid_metadata_only,,,,,MfDmLineSpCT1,pending_3serp_ui_and_real_user
+mfdmlinesp2,table,False,grid_metadata_only,,,,,MfDmLineSpCT2,pending_3serp_ui_and_real_user
+mfdmloithaotac,table,False,grid_metadata_only,,,,,ListsMaloi | ListsMaloi1,pending_3serp_ui_and_real_user
+mfdmnangluctc,table,False,grid_metadata_only,,,,,MfDmNangLucTc,pending_3serp_ui_and_real_user
+mfdmnangluctcct,table,False,grid_metadata_only,,,,,MfDmNangLucTcCT | MfDmNangLucTcCT1,pending_3serp_ui_and_real_user
+mfdmngaynghile,table,False,grid_or_document_candidate,,MfDmNgayNghiLe · Khai báo ngày nghỉ lễ,,"MfBcPullInPushOut · Báo cáo cảnh bảo pull in, push out",MfDmNgayNghiLe,pending_3serp_ui_and_real_user
+mfdmnguonluc,table,False,grid_metadata_only,,,,,LK_dmnguonluc | MfDmNLNgayCT | MfDmNangLucTcCT | MfDmNangLucTcCT1 | MfDmNguonLuc,pending_3serp_ui_and_real_user
+mfdmnhnguonluc,table,False,grid_metadata_only,,,,,LK_dmnhnguonluc | MfDmNhNguonLuc,pending_3serp_ui_and_real_user
+mfdmnlngay,table,False,grid_metadata_only,,,,,MfDmNLNgay,pending_3serp_ui_and_real_user
+mfdmnlngayct,table,False,grid_metadata_only,,,,,MfDmNLNgayCT,pending_3serp_ui_and_real_user
+mfdmppmps,table,False,grid_metadata_only,,,,,LK_dmppsx | LK_mfdmppmps | MfDmPPMPS,pending_3serp_ui_and_real_user
+mfdmppmrp,table,False,grid_or_document_candidate,,MfDmPPMRP · Phương pháp tính kế hoạch NVL,,,LK_dmppnvl | MfDmPPMRP,pending_3serp_ui_and_real_user
+mfkhsx_dmkh,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mfkhsx_job,table,False,grid_or_document_candidate,,KHSXJob · Job khai báo giờ chạy KHSX,,,KHSXJob,pending_3serp_ui_and_real_user
+mflist_line_group,table,False,grid_metadata_only,,,,,LK_linegroup | LK_linegroup_all | LK_mflist_line_group_1 | LK_mflist_line_group_2 | LK_mflist_line_group_3 | MfListLineGr,pending_3serp_ui_and_real_user
+mflist_line_station,table,True,grid_metadata_only,,,,,MESBCVersionOI1 | MfListLine | MfListLineCT,pending_3serp_ui_and_real_user
+mflist_line_station_account,table,True,grid_metadata_only,,,,,MfListLine,pending_3serp_ui_and_real_user
+mflist_line_station_machine,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mflist_line_station_manager,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+mflist_machine,table,False,grid_metadata_only,,,,,DMMayDuc | LK_mflist_machine | LK_mflist_machine_duc | MfBomBopCT6 | MfListMachine | MfListStationCT1 | MfListStationMachine,pending_3serp_ui_and_real_user
+mflist_operation,table,False,grid_or_document_candidate,,MfListOperation · Danh mục công đoạn sản xuất,,,LK_mflist_operation | LK_mflist_operation2 | LK_mflist_routing | ListMOQChuyenCD | ListsMaloi | MfBOMCT2 | MfBomBopCT2 | MfListOperation | MfListRoutingCT | PD1ctlsxqt | PQC,pending_3serp_ui_and_real_user
+mflist_product_line,table,False,grid_metadata_only,,,,,ProductLineCapa,pending_3serp_ui_and_real_user
+mflist_product_line_ct1,table,False,grid_metadata_only,,,,,MFList_Product_Line_CT1,pending_3serp_ui_and_real_user
+mflist_product_line_ct2,table,False,grid_metadata_only,,,,,MFList_Product_Line_CT2,pending_3serp_ui_and_real_user
+mflist_routing,table,False,grid_or_document_candidate,,MfListRouting · Danh mục quy trình sản xuất,,,MfListRouting,pending_3serp_ui_and_real_user
+mflist_routing_detail,table,False,grid_metadata_only,,,,,MfListRoutingCT,pending_3serp_ui_and_real_user
+mflist_shift,table,False,function_candidate,,,,MfDemand · Tổng hợp nhu cầu,,pending_3serp_ui_and_real_user
+mflist_station,table,False,grid_metadata_only,,,,,LK_mflist_station | LK_mflist_station_line | MfListLineCT | MfListStation,pending_3serp_ui_and_real_user
+mflist_step,table,False,grid_metadata_only,,,,,LK_mflist_step | ListsMaloi | MfBomBopCT3 | MfListProcessGroupCT | MfListStep,pending_3serp_ui_and_real_user
+new_oi_cbsxct,table,True,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+ph94_25102024,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+phgiaomaufa,table,False,grid_or_document_candidate,FA1 · Ghi nhập thông tin giao mẫu FA và giao hàng event,BCTDNMD · Báo cáo theo dõi tiến độ NMD | FA1 · Ghi nhận thông tin giao mẫu FA và giao hàng event,,BCTDNMD · Báo cáo theo dõi tiến độ NMD,BCTDNMD | FA1,pending_3serp_ui_and_real_user
+phinpack,table,False,grid_or_document_candidate,IPL · Invoice packing list,IPL · Invoice & Packing list | SOBKInvoice · Bảng kê invoice,,SOBKInvoice · Bảng kê invoice,IPL | SOBKInvoice1,pending_3serp_ui_and_real_user
+phkk,table,False,grid_or_document_candidate,KK0 · Phiếu kiểm kê hàng hóa | KK1 · Chênh lệch kiểm kê hàng hóa,KK0 · Phiếu kiểm kê hàng hóa | KK1 · Chênh lệch kiểm kê hàng hóa,,INBCChenhLechKiemKe · Báo cáo chênh lệch kiểm kê | INBCSerialKiemKe · Báo cáo check serial kiểm kê | INBKKiemKe · Bảng kê phiếu kiểm kê,KK0 | KK1,pending_3serp_ui_and_real_user
+phqcc,table,False,grid_or_document_candidate,QCC · Phiếu theo dõi thông tin phản hồi chất lượng khách hàng,,,,QCC,pending_3serp_ui_and_real_user
+phtchh,table,False,grid_or_document_candidate,PSR · Phiếu tuyển chọn hàng hóa,,,,PSR,pending_3serp_ui_and_real_user
+qcdmdvdl,table,False,grid_metadata_only,,,,,IQCctiqc | LK_dmchitieu | LK_dmchitieu_customfunction | LK_dmdvdl | PQCctpqc | QcDmChiTieu | QcDmDVDL | QcDmNhChiTieuCT,pending_3serp_ui_and_real_user
+qcdmnhchitieu,table,True,grid_metadata_only,,,,,LK_bai_kiem_tra | LK_dmnhchitieu | QcDmNhChiTieu,pending_3serp_ui_and_real_user
+qcdmnhchitieuct,table,True,grid_metadata_only,,,,,QcDmNhChiTieuCT,pending_3serp_ui_and_real_user
+qcdmvt,table,True,grid_metadata_only,,,,,LK_QcDmVt | LK_bai_kiem_tra | QcDmVt | QcDmVtBTP,pending_3serp_ui_and_real_user
+qcdmvtct,table,True,grid_metadata_only,,,,,QcDmVtCT,pending_3serp_ui_and_real_user
+record_format,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+reports,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+result_ctdnv,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+schema_columns,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+schema_key_column_usage,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+start_date,table,False,function_candidate,,,,BCCanhBaoHSD · Báo cáo cảnh báo hạn sử dụng | INBCChenhLechKiemKe · Báo cáo chênh lệch kiểm kê | INBCGoiYLayHang · Gợi ý lấy hàng theo lệnh giao(chưa chỉ thị) | INBCHangDaChiThi · Gợi ý lấy hàng theo lệnh(đã chỉ thị) | INBCKSTonKhoLo · Báo cáo kiểm soát tồn kho số lượng và tồn lô | INBCTonKhoTheoChiThi · Báo cáo tồn kho theo chỉ thị xuất trên lệnh | INBCTonKhoTheoSoKhuon · Báo cáo tồn kho theo số khuôn | INBCTonLoTheoKho · Báo cáo tồn lô theo vị trí | INBCTonLoTheoViTriDemo · Báo cáo tồn lô theo vị trí tất các kho | INBCTonTheoThoiGian · Báo cáo tồn kho theo thời gian | INBCTuoiThoTheoLo · Báo cáo tuổi hàng theo lô | INBCViTriKhoTrong · Báo cáo vị trí kho chưa có hàng | InBCTHNXT · Tổng hợp nhập xuất tồn | InBCTonKho · Báo cáo tồn kho | InBCTonTheoKho · Báo cáo tồn theo kho | InBCTonTheoLo · Tổng hợp nhập xuất tồn theo lô | InBCTonTheoVitri · Tổng hợp nhập xuất tồn theo vị trí | SOBCTHKeHoachBH · Báo cáo tình hình thực hiện kế hoạch bán hàng,,pending_3serp_ui_and_real_user
+start_date1,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+sys_actionrights,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_advance_search_params,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_application,table,False,system_review,,,,,LK_module,pending_3serp_ui_and_real_user
+sys_batchserial_config,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_command,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_createidlist,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_dashboard_group,table,False,system_review,,,,,DashboardGroupList,pending_3serp_ui_and_real_user
+sys_dashboard_params,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_dashboard_view,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_dashboard_widget,table,False,system_review,,,,,LK_WIDGET_ITEM,pending_3serp_ui_and_real_user
+sys_db_id,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_devicetokens,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_dmct,table,False,system_review,,,,INBCTonLoTheoKho · Báo cáo tồn lô theo vị trí | INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô,LK_dmct,pending_3serp_ui_and_real_user
+sys_dmmagd,table,False,system_review,,"BG0 · Cập nhật báo giá NCC | DNV · Phiếu yêu cầu nhập kho | DX2 · Phiếu xuất kho giao hàng | DXV · Phiếu yêu cầu xuất kho | HDA · Phiếu xuất kho bán hàng | HDF · Phiếu nhận hàng bán bị trả lại | HDG · Phiếu xuất hóa đơn GTGT | INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô | InBKNhap · Bảng kê phiếu nhập kho | InBKXuat · Bảng kê phiếu xuất kho | KK0 · Phiếu kiểm kê hàng hóa | KK1 · Chênh lệch kiểm kê hàng hóa | PNA · Hóa đơn mua hàng | PNC · Phiếu nhập tiền chi phí | PND · Phiếu nhập kho | PNF · Phiếu nhập điều chuyển kho | PO1 · Đơn hàng mua | PR0 · Phiếu yêu cầu mua hàng | PR1 · Phiếu nhập hàng | PXA · Phiếu xuất kho | PXB · Phiếu xuất điều chuyển kho | PXC · Phiếu xuất trả lại NCC | PXE · Phiếu lắp ráp, xuất tách | RQ1 · Phiếu yêu cầu đổi, trả hàng bán | RQ2 · Phiếu yêu cầu xuất đổi, trả lại NCC | SO1 · Đơn hàng (Hợp đồng) | SOBKHoaDonBH · Bảng kê phiếu xuất kho bán hàng | SQ1 · Phiếu báo giá | TO1 · Lệnh điều chuyển kho | TO2 · Lệnh giao hàng | YCN · Phiếu yêu cầu nhập hàng",,INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô | SOBCQuyTrinhBH · Báo cáo quy trình bán hàng,BG0 | DG1 | DNV | DX2 | DXV | HDA | HDF | HDG | INBKNhapXuatTheoLo | IQC | InBCTonTheoMaChuanCT | InBKNhap1 | InBKXuat1 | InBKXuat2 | InBKXuat3 | KK0 | KK1 | LSX | PD1 | PD2 | PNA | PNC | PND | PNF | PO1 | PQC | PR0 | PR1 | PXA | PXB | PXC | PXE | QC1 | QCBKTemTheoPhieuTCHH | RQ1 | RQ2 | SO1 | SOBKHoaDonBH001 | SOBKHoaDonBH002 | SOBKHoaDonBH003 | SOBKHoaDonBH005 | SQ1 | TO1 | TO2 | YCN,pending_3serp_ui_and_real_user
+sys_dmnamtc,table,False,system_review,,DMNamTCList · Ngày bắt đầu năm tài chính và nhập liệu,,,DMNamTCList,pending_3serp_ui_and_real_user
+sys_dmsoct,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_document,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_excel_config,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_formulaid,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gantt_action,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gantt_label,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gantt_link,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gantt_notification,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gantt_project,table,False,system_review,,,,,DuyetNotify | GanttChartList | NoticeFromTask,pending_3serp_ui_and_real_user
+sys_gantt_projectlabel,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gantt_promember,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gantt_task,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_gridconfig,table,True,system_review,,,,BCTDECN · Báo cáo theo dõi tiến độ ECN | BCTDNMD · Báo cáo theo dõi tiến độ NMD | INBCTKTheoTTTem · Báo cáo tồn kho theo trạng thái tem | INBKKiemKe · Bảng kê phiếu kiểm kê | INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô | MfBcCauTrucSP · Báo cáo cấu trúc sản phẩm | POBKDonHang · Bảng kê đơn hàng mua | POBKHoaDon · Bảng kê hóa đơn mua hàng | POBKNhap · Bảng kê phiếu nhập hàng | POBKXuatTra · Bảng kê phiếu xuất trả lại NCC | POBKYCDoiTra · Bảng kê phiếu yêu cầu đổi trả NCC | POBKYCMua · Bảng kê phiếu yêu cầu mua hàng | POBKYCNhap · Bảng kê phiếu yêu cầu nhập hàng | SOBKBaoGia · Bảng kê giấy báo giá | SOBKCTHangTraLai · Bảng kê chi tiết hàng bán trả lại | SOBKDonHang · Bảng kê đơn hàng bán | SOBKInvoice · Bảng kê invoice | SOBKLenhGiaoHang · Bảng kê lệnh giao hàng | SOBKYCDoiTra · Bảng kê phiếu yêu cầu đổi trả hàng bán,SYS_LISTGRIDCONFIG,pending_3serp_ui_and_real_user
+sys_job_schedule_config,table,True,system_review,,,,,JobScheduleConfig,pending_3serp_ui_and_real_user
+sys_job_schedule_history,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_languages,table,True,system_review,,,,SOBCLSDonHang · Báo cáo lịch sử đơn hàng,,pending_3serp_ui_and_real_user
+sys_languages_data,table,True,system_review,,,,BCTDECN · Báo cáo theo dõi tiến độ ECN | BCTDNMD · Báo cáo theo dõi tiến độ NMD | INBCChenhLechKiemKe · Báo cáo chênh lệch kiểm kê | INBCKSTonKhoLo · Báo cáo kiểm soát tồn kho số lượng và tồn lô | INBCSerialKiemKe · Báo cáo check serial kiểm kê | INBCTonKhoTheoChiThi · Báo cáo tồn kho theo chỉ thị xuất trên lệnh | INBCTonTheoThoiGian · Báo cáo tồn kho theo thời gian | INBKKiemKe · Bảng kê phiếu kiểm kê | INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô | InBCTHNXT · Tổng hợp nhập xuất tồn | InBCTonKho · Báo cáo tồn kho | InBCTonTheoKho · Báo cáo tồn theo kho | InBCTonTheoLo · Tổng hợp nhập xuất tồn theo lô | InBCTonTheoVitri · Tổng hợp nhập xuất tồn theo vị trí | InSO1 · Thẻ kho/Sổ chi tiết vật tư | InTHNhap · Tổng hợp hàng nhập kho | InTHXuat · Tổng hợp hàng xuất kho | POBCCostdown · Báo cáo costdown nhà cung cấp | POBCNhap2Ct · Hàng nhập nhóm theo 2 chỉ tiêu | POBKDonHang · Bảng kê đơn hàng mua | POBKHoaDon · Bảng kê hóa đơn mua hàng | POBKNhap · Bảng kê phiếu nhập hàng | POBKYCDoiTra · Bảng kê phiếu yêu cầu đổi trả NCC | POBKYCMua · Bảng kê phiếu yêu cầu mua hàng | POBKYCNhap · Bảng kê phiếu yêu cầu nhập hàng | POStatus · Báo cáo tình trạng đơn hàng mua | POTHXuatTra · Tổng hợp hàng xuất trả lại NCC | POThNhap · Tổng hợp hàng nhập mua | SOBC2ChiTieu · Báo cáo bán hàng theo 2 chỉ tiêu | SOBCPTThoiGian · Báo cáo phân tích theo thời gian | SOBCQuyTrinhBH · Báo cáo quy trình bán hàng | SOBCTHKeHoachBH · Báo cáo tình hình thực hiện kế hoạch bán hàng | SOBCTienDoGH · Báo cáo tiến độ giao hàng | SOBCTongHopBH · Tổng hợp bán hàng theo tuần/tháng | SOBKBaoGia · Bảng kê giấy báo giá | SOBKCTHangTraLai · Bảng kê chi tiết hàng bán trả lại | SOBKDonHang · Bảng kê đơn hàng bán | SOBKInvoice · Bảng kê invoice | SOBKYCDoiTra · Bảng kê phiếu yêu cầu đổi trả hàng bán,JobScheduleConfig,pending_3serp_ui_and_real_user
+sys_listinfo,table,False,system_review,,,,MfBcCauTrucSP · Báo cáo cấu trúc sản phẩm,,pending_3serp_ui_and_real_user
+sys_listjoin,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_lockdata,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_lockdatauser,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_lookupconfig,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_lot_numberformat,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_mailprovider_setup,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_menuinfo,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_menuinfo_custom,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_menusubinfo,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_message,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_options,table,False,system_review,,DMOptionsDVCSList · Tham số theo ĐVCS | DMOptionsList · Tham số chung,,"INBKKiemKe · Bảng kê phiếu kiểm kê | InTemKhuon · In Tem Khuôn | InTemLayMau · In tem lấy mẫu | InTemNVL · In tem NVL | InTemTK · In tem hàng thử khuôn, hàng Even | InTemTP · In tem TP/BTP | POBKDonHang · Bảng kê đơn hàng mua | POBKNhap · Bảng kê phiếu nhập hàng | POBKXuatTra · Bảng kê phiếu xuất trả lại NCC | POBKYCDoiTra · Bảng kê phiếu yêu cầu đổi trả NCC | POBKYCMua · Bảng kê phiếu yêu cầu mua hàng | POBKYCNhap · Bảng kê phiếu yêu cầu nhập hàng | POTHXuatTra · Tổng hợp hàng xuất trả lại NCC | POThNhap · Tổng hợp hàng nhập mua | SOBCTHKeHoachBH · Báo cáo tình hình thực hiện kế hoạch bán hàng | SOBCTienDoGH · Báo cáo tiến độ giao hàng | SOBCTongHopBH · Tổng hợp bán hàng theo tuần/tháng | SOBKCTHangTraLai · Bảng kê chi tiết hàng bán trả lại | SOBKYCDoiTra · Bảng kê phiếu yêu cầu đổi trả hàng bán",DMOptionsDVCSList | DMOptionsList,pending_3serp_ui_and_real_user
+sys_options_numeric,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_optionsdvcs,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_overview_menusetting,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_overview_widget,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_process,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_reportoptconfig,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_reportparams,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_reportrights,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_reports,table,False,system_review,,,,"InTemTK · In tem hàng thử khuôn, hàng Even | InTemTP · In tem TP/BTP",LK_RepID | LK_RepID_Intem,pending_3serp_ui_and_real_user
+sys_role,table,False,system_review,,RoleList · Danh sách quyền,,,LK_sys_role | RoleList,pending_3serp_ui_and_real_user
+sys_role_actionrights,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_role_reportrights,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_roledt,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_roleuser,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_signalr_online,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_status,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_tokens,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_userrights,table,True,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_vertdata,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_vertdata_optconfig,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_vertdata_params,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_voucher_extmenu,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_voucher_numberformat,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_voucher_valdefault,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+sys_voucher_valdefault_handy,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+table_size_history,table,False,system_review,,,,,,pending_3serp_ui_and_real_user
+tem_mf_khnvl_ct,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+tem_mf_khsx_ct,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+temp1111111111112,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+temp_08102024,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+temp_bom_nvl,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+temp_demo_mes_scheduling,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+temp_log_updatetem,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+template_ct61,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+template_dmdongian,table,False,snapshot_staging_review,,,,,PivotGridDemo | TemplateDMDonGian | TemplateDMPhucTap | TemplateDMPhucTap_dmdongian,pending_3serp_ui_and_real_user
+template_dmphuctap1bang,table,False,snapshot_staging_review,,,,,PivotGridDemo | TemplateDMPhucTap,pending_3serp_ui_and_real_user
+template_ph61,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+test_export111,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+tmp1111111111,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+tmp_a,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+tmp_params,table,True,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+tmp_saveparam,table,True,snapshot_staging_review,,,,INBKNhapXuatTheoLo · Bảng kê nhập xuất theo lô | InTHXuat · Tổng hợp hàng xuất kho | MfBcCauTrucSP · Báo cáo cấu trúc sản phẩm,,pending_3serp_ui_and_real_user
+tmppaaaa,table,False,snapshot_staging_review,,,,,,pending_3serp_ui_and_real_user
+userinfopic,table,False,purpose_unverified,,,,,,pending_3serp_ui_and_real_user
+view_sys_languages,view,False,system_review,,,,,,pending_3serp_ui_and_real_user
+view_sys_languages_data,view,False,system_review,,,,,,pending_3serp_ui_and_real_user
+voucher_test,table,False,snapshot_staging_review,,,,,StateTemplateVC | TES,pending_3serp_ui_and_real_user
+voucher_test_ct,table,False,snapshot_staging_review,,,,,VCOverview,pending_3serp_ui_and_real_user
+voucher_test_dmvt,table,False,snapshot_staging_review,,,,,voucher_test_dmvt,pending_3serp_ui_and_real_user
+z_sys_languages_data,table,False,system_review,,,,,,pending_3serp_ui_and_real_user

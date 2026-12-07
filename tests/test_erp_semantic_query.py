@@ -324,7 +324,7 @@ class CuratedSubqueryAndPresentationTests(unittest.TestCase):
         from pathlib import Path
         cfg = json.loads((Path(__file__).resolve().parents[1] / 'config/erp-agent.json').read_text())
         contracts = cfg.get('semantic_contracts', {})
-        self.assertEqual(len(contracts), 66)
+        self.assertEqual(len(contracts), 68)
         for name, contract in contracts.items():
             self.assertEqual(contract.get('status'), 'approved')
             first_dim = next(d for d in contract['dimensions'] if d not in ('day', 'unit', 'currency'))
@@ -428,7 +428,9 @@ class CuratedSubqueryAndPresentationTests(unittest.TestCase):
                         'rows': [{'material': 'M1', 'unit': 'PCS', 'quantity': 50000}], 'sources': [{'id': 'records:2'}]}},
         ]
         blocks = receipt_blocks('Khuôn và FCST', verified, 'answered')
-        self.assertEqual([b['type'] for b in blocks], ['table', 'table'])
+        self.assertEqual([b['type'] for b in blocks], ['summary', 'table', 'summary', 'table'])
+        self.assertEqual(blocks[0]['source_ids'], ['records:1'])
+        self.assertEqual(blocks[2]['source_ids'], ['records:2'])
 
     def test_semantic_contains_accent_insensitive_and_purchase_requests(self):
         import json

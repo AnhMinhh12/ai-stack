@@ -1,4 +1,6 @@
 # HTMP ERP — Đề án cải tiến trợ lý AI nội bộ
+
+> Tài liệu nghiên cứu lưu theo giai đoạn lập đề án. Xem [kiến trúc ERP hiện hành](../erp.md) và [kết quả đối soát](../ERP_MES_COVERAGE.md) trước khi áp dụng quy trình hoặc tên công cụ trong tài liệu này.
 ## Nghiên cứu sản phẩm tham khảo, thiết kế kỹ thuật và kế hoạch nghiệm thu
 
 | Thuộc tính | Giá trị |

@@ -882,6 +882,8 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="mes_scheduling_plan",
+            dry_dimensions=("machine", "unit"),
+            dry_metrics=("schedule_qty", "wo_count"),
         ),
         GoldenCase(
             case_id="rand_qc_pqc_summary",
@@ -965,6 +967,8 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="warehouse_pallet_packing",
+            dry_dimensions=("material", "unit"),
+            dry_metrics=("packing_qty",),
         ),
         GoldenCase(
             case_id="rand_to2_delivery_lots_nov2026",
@@ -2004,6 +2008,52 @@ def build_holdout_cases() -> list[GoldenCase]:
                 "GROUP BY 1, 2"
             ),
             reconcile_check=_exact_semantic_rows("inventory_movements", "doc_type", "unit", "in_qty", "out_qty"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_stocktake_lines",
+            question="Phiếu kiểm kê KK0 ngày 01/09/2026 ghi nhận tổng số lượng kiểm đếm theo từng đơn vị tính là bao nhiêu?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_stocktake_lines",
+            dry_dimensions=("unit",),
+            dry_metrics=("quantity",),
+            reconcile_sql=(
+                "SELECT trim(d.dvt) AS unit, sum(d.so_luong) AS quantity "
+                "FROM public.ctkk d JOIN public.phkk h ON h.stt_rec = d.stt_rec AND h.ma_ct = d.ma_ct "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE d.ma_ct = 'KK0' AND h.ngay_ct::date = DATE '2026-09-01' "
+                "AND trim(d.ma_kho) = trim(h.ma_kho) "
+                "AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) "
+                "AND trim(d.ma_kho) = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))) "
+                "GROUP BY trim(d.dvt)"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_stocktake_lines", "unit", "quantity"),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_scoped_warehouse_location_master",
+            question="Trong danh mục vị trí kho DmViTri, mỗi kho có bao nhiêu vị trí đã khai báo?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_location_master",
+            dry_dimensions=("warehouse",),
+            dry_metrics=("location_count",),
+            reconcile_sql=(
+                "SELECT trim(v.ma_kho) AS warehouse, count(*) AS location_count "
+                "FROM public.dmvitri v JOIN public.dmkho k ON v.ma_kho = k.ma_kho "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE coalesce(u.is_super, 0) = 1 OR ("
+                "string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, ''), ',') "
+                "&& string_to_array(coalesce(u.ds_branchs, ''), ',') "
+                "AND v.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))) "
+                "GROUP BY trim(v.ma_kho)"
+            ),
+            reconcile_check=_exact_semantic_rows("warehouse_location_master", "warehouse", "location_count"),
             reconcile_scoped=True,
         ),
         GoldenCase(

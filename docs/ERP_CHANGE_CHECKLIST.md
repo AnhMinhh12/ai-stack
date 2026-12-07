@@ -81,6 +81,8 @@ So sánh cùng điều kiện trên màn 3SERP:
 
 Với Golden Eval đối soát danh sách, kiểm tra đủ khóa dòng theo cấp dữ liệu yêu cầu và các số lượng cần đối chiếu. Ca danh sách đầy đủ phải phát hiện dòng sai, thiếu, thừa và kết quả bị cắt.
 
+Với báo cáo nạp chậm, ghi thời điểm phản hồi dữ liệu và tổng số sau khi lưới nạp xong. Đối chiếu bằng cùng kho, ngày, mẫu báo cáo và cấp dữ liệu. Nếu chỉ khớp tổng số, ghi rõ các dòng chi tiết còn chờ kiểm.
+
 ## 7. Mẫu báo cáo hoàn tất
 
 ```text

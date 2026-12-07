@@ -227,6 +227,23 @@ class ReportBackend:
     def __init__(self, root, config, grants, db):
         self.root = Path(root).resolve()
         self.config, self.grants, self.db = config, grants, db
+        explicit_grant_datasets = {
+            dataset for dataset, contract in config.get("semantic_contracts", {}).items()
+            if isinstance(contract, dict) and contract.get("requires_explicit_grant") is True
+        }
+        wildcard = self.grants.get("*")
+        if (isinstance(wildcard, dict) and explicit_grant_datasets
+                and isinstance(wildcard.get("semantic_datasets"), (list, tuple))):
+            self.grants = {
+                **self.grants,
+                "*": {
+                    **wildcard,
+                    "semantic_datasets": [
+                        dataset for dataset in wildcard.get("semantic_datasets", [])
+                        if dataset not in explicit_grant_datasets
+                    ],
+                },
+            }
         self.reports = {r["id"]: r for r in config.get("reports", [])}
         self._report_by_tool: dict[str, str] = {}
         report_specs = []
@@ -394,11 +411,12 @@ class ReportBackend:
         reports_iter,
         *,
         include_retired_fallback: bool = False,
+        prior_state: dict | None = None,
     ) -> tuple[set[str], set[str], set[str]]:
         core_names: set[str] = set()
         retired_when_semantic: set[str] = set()
         selected_lookups: set[str] = set()
-        turn_ctx = resolve_turn_context(question, history)
+        turn_ctx = resolve_turn_context(question, history, prior_state=prior_state)
         text = _norm_hint_text(" ".join([*turn_ctx["topic_history"], question]))
         detected_keys = set(turn_ctx["detected_entities"])
         q_tokens_all = _tokenize(question or "", include_bigrams=True, drop_stopwords=True)
@@ -481,7 +499,7 @@ class ReportBackend:
         best_allowed_score = next((score for score, ds in ranked_all if ds["id"] in allowed_ids), 0.0)
         return best_all_score >= max(10.0, best_allowed_score * 2.5)
 
-    def retrieve(self, query, user, history=()):
+    def retrieve(self, query, user, history=(), *, prior_state=None):
         terms, allowed = tokens(query), self.allowed(user)
         candidates = [self.schema(r) for r in allowed.values()]
         scored = [(len(terms & tokens(json.dumps(s, ensure_ascii=False))), s) for s in candidates]
@@ -518,6 +536,7 @@ class ReportBackend:
             person_cues=self.config.get("person_cues"),
             person_lookup_tool=self.person_lookup_tool(),
             contracts=contracts,
+            prior_state=None if named_filters else prior_state,
         )
         if named_filters:
             hints["requested_filters_by_dataset"] = named_filters
@@ -573,7 +592,7 @@ class ReportBackend:
         )
         return bool(hints.get("available_joins"))
 
-    def model_specs(self, question="", history=(), user=None):
+    def model_specs(self, question="", history=(), user=None, *, prior_state=None):
         """Return a pruned, typed tool subset tailored to grants and config cues."""
         grant = self.grant(user) if user is not None else {}
         has_semantic = bool(grant.get("semantic_datasets"))
@@ -589,6 +608,7 @@ class ReportBackend:
         active_reports = self.allowed(user).values() if user is not None else self.reports.values()
         report_cores, retired_reports, selected_lookups = self._selected_lookup_tools(
             question, history, active_reports, include_retired_fallback=not allow_semantic,
+            prior_state=prior_state,
         )
         core_names = {"search_knowledge"} | report_cores
         if allow_semantic:

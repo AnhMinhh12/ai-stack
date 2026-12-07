@@ -307,6 +307,8 @@ def _as_cell(value):
 def _scope_note(block):
     count = len(block.get("rows") or [])
     total = block.get("total_rows")
+    if block.get("ranked_top"):
+        return f"Đã xuất Top {count} kết quả theo yêu cầu."
     if block.get("has_more") or (isinstance(total, int) and total > count):
         return f"Chỉ xuất {count} dòng đã trả về; báo cáo có thêm dòng chưa được xuất."
     return f"Số dòng xuất: {count}."

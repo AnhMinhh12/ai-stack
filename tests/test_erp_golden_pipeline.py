@@ -251,7 +251,7 @@ class GoldenReconciliationTests(unittest.TestCase):
         self.assertEqual(inventory["reports"]["without_explicit_case"], [])
         self.assertEqual(inventory["roles"]["total"], 7)
         self.assertEqual(len(inventory["roles"]["fully_covered"]), 7)
-        self.assertEqual(len(inventory["datasets"]["with_scoped_sql_reference"]), 66)
+        self.assertEqual(len(inventory["datasets"]["with_scoped_sql_reference"]), 68)
         self.assertEqual(len(inventory["reports"]["with_scoped_sql_reference"]), 20)
         self.assertIn("qc_iqc_lines", inventory["datasets"]["with_scoped_sql_reference"])
         self.assertIn("sales_delivery_lines", inventory["datasets"]["with_scoped_sql_reference"])

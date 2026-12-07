@@ -5193,11 +5193,11 @@
         "label_en": ""
       },
       "1": {
-        "label": "Bảng giá chuẩn",
+        "label": "Giá bán buôn",
         "label_en": ""
       },
       "2": {
-        "label": "Giá bán lẻ",
+        "label": "Bảng giá ngày",
         "label_en": ""
       },
       "3": {
@@ -5207,7 +5207,7 @@
     },
     "DMBomSale": {
       "1": {
-        "label": "In-house",
+        "label": "Poly bag/foam",
         "label_en": ""
       },
       "2": {
@@ -5241,7 +5241,7 @@
         "label_en": ""
       },
       "2": {
-        "label": "Giá trị",
+        "label": "Phí bán hàng",
         "label_en": ""
       },
       "3": {
@@ -5259,19 +5259,19 @@
     },
     "DMDieuKienEp": {
       "0": {
-        "label": "Không",
+        "label": "Use",
         "label_en": ""
       },
       "1": {
-        "label": "Manual",
+        "label": "OPN",
         "label_en": ""
       },
       "2": {
-        "label": "H/W",
+        "label": "BS80B",
         "label_en": ""
       },
       "3": {
-        "label": "CLMP",
+        "label": "75%",
         "label_en": ""
       },
       "4": {
@@ -5281,12 +5281,12 @@
     },
     "DMHoSoKhuon": {
       "0": {
-        "label": "OK",
-        "label_en": "OK"
+        "label": "Hòa Lạc",
+        "label_en": "Hòa Lạc"
       },
       "1": {
-        "label": "TNHH",
-        "label_en": "TNHH"
+        "label": "Pinpoint gate",
+        "label_en": "Pinpoint gate"
       },
       "10": {
         "label": "NG-CS",
@@ -5297,8 +5297,8 @@
         "label_en": "NG-CT"
       },
       "2": {
-        "label": "Bảo trì",
-        "label_en": "Service"
+        "label": "Nhám",
+        "label_en": "Nhám"
       },
       "3": {
         "label": "KH",
@@ -5331,12 +5331,12 @@
     },
     "DMKhachHang": {
       "1": {
-        "label": "By Air",
-        "label_en": "By Air"
+        "label": "Lấy giá theo PO",
+        "label_en": "Lấy giá theo PO"
       },
       "2": {
-        "label": "By Truck",
-        "label_en": "By Truck"
+        "label": "Lấy giá theo DO",
+        "label_en": "Lấy giá theo DO"
       },
       "3": {
         "label": "By Sea",
@@ -5413,8 +5413,8 @@
         "label_en": "No compensation of debts"
       },
       "1": {
-        "label": "Có bù trừ công nợ",
-        "label_en": "There clearing debt"
+        "label": "Chiết khấu trực tiếp",
+        "label_en": "Direct Discounting"
       },
       "2": {
         "label": "Chiết khấu trả sau",
@@ -5765,24 +5765,24 @@
     },
     "DmVatTu": {
       "0": {
-        "label": "Không tự động",
-        "label_en": "Không tự động"
+        "label": "0 - Không tính giá vốn",
+        "label_en": "0 - Không tính giá vốn"
       },
       "1": {
-        "label": "QC trước nhập kho",
-        "label_en": "QC trước nhập kho"
+        "label": "1 - Trên tất cả giao dịch",
+        "label_en": "1 - Trên tất cả giao dịch"
       },
       "2": {
-        "label": "QC sau nhập kho",
-        "label_en": "Qc sau nhập kho"
+        "label": "2 - QC sau nhập kho",
+        "label_en": "2 - QC sau nhập kho"
       },
       "3": {
-        "label": "Nhập trước xuất trước",
-        "label_en": "Nhập trước xuất trước"
+        "label": "3 - Nhập trước xuất trước",
+        "label_en": "3 - Nhập trước xuất trước"
       },
       "4": {
-        "label": "Trung bình di động",
-        "label_en": "Trung bình di động"
+        "label": "4 - Trung bình di động",
+        "label_en": "4 - Trung bình di động"
       }
     },
     "DMVT": {
@@ -5993,8 +5993,8 @@
         "label_en": "Đúng QC"
       },
       "2": {
-        "label": "Sai QC",
-        "label_en": "Sai QC"
+        "label": "Số lượng chưa chỉ thị",
+        "label_en": "Số lượng chưa chỉ thị"
       }
     },
     "InBCTonTheoKho": {
@@ -6003,20 +6003,20 @@
         "label_en": ""
       },
       "nh_vt2": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
-        "label_en": ""
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vt 2"
       },
       "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vt 3"
+      },
+      "nh_vt4": {
         "label": "dmnhvt,ma_nh,ten_nh,1",
         "label_en": ""
       },
-      "nh_vt4": {
-        "label": "Nhóm VT 4",
-        "label_en": "Nhóm vt 4"
-      },
       "nh_vt5": {
-        "label": "Nhóm VT 5",
-        "label_en": "Nhóm vt 5"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       }
     },
     "InBCTonTheoLo": {
@@ -6263,34 +6263,34 @@
     },
     "MESDmvt": {
       "0": {
-        "label": "Mua hàng",
-        "label_en": "Mua hàng"
+        "label": "Không tự động",
+        "label_en": "Không tự động"
       },
       "1": {
-        "label": "Số lượng cố định",
-        "label_en": "Số lượng cố định"
+        "label": "Tự động",
+        "label_en": "Tự động"
       },
       "2": {
-        "label": "Trên giao dịch xuất bán",
-        "label_en": "Trên giao dịch xuất bán"
+        "label": "2 - Trên giao dịch xuất bán",
+        "label_en": "2 - Trên giao dịch xuất bán"
       },
       "3": {
-        "label": "Nhập trước xuất trước",
-        "label_en": "Nhập trước xuất trước"
+        "label": "3 - Nhập trước xuất trước",
+        "label_en": "3 - Nhập trước xuất trước"
       },
       "4": {
-        "label": "Trung bình di động",
-        "label_en": "Trung bình di động"
+        "label": "4 - Trung bình di động",
+        "label_en": "4 - Trung bình di động"
       }
     },
     "MesOISCREEN": {
       "0": {
-        "label": "Hàng OK",
-        "label_en": "OK"
+        "label": "Nhân viên đứng máy",
+        "label_en": "Assign new employee"
       },
       "1": {
-        "label": "Tái chế",
-        "label_en": "Recycle"
+        "label": "Thay giờ ăn",
+        "label_en": "Lunch time"
       },
       "2": {
         "label": "Đổi nhân viên đứng máy",
@@ -6523,12 +6523,12 @@
     },
     "MfDmPPMRP": {
       "0": {
-        "label": "Tồn kho đầu kỳ",
-        "label_en": "Tồn kho đầu kỳ"
+        "label": "Dự báo",
+        "label_en": "Dự báo"
       },
       "1": {
-        "label": "Tồn kho kế hoạch",
-        "label_en": "Tồn kho kế hoạch"
+        "label": "Kế hoạch sản xuất",
+        "label_en": "Kế hoạch sản xuất"
       },
       "D": {
         "label": "Ngày",
@@ -6545,24 +6545,24 @@
     },
     "MfDmvt": {
       "0": {
-        "label": "Không tự động",
-        "label_en": "Không tự động"
+        "label": "0 - Không quản lý lô",
+        "label_en": "0 - Không quản lý lô"
       },
       "1": {
-        "label": "Trên tất cả giao dịch",
-        "label_en": "Trên tất cả giao dịch"
+        "label": "Tự động",
+        "label_en": "Tự động"
       },
       "2": {
-        "label": "Trên giao dịch xuất bán",
-        "label_en": "Trên giao dịch xuất bán"
+        "label": "2 - Đích danh",
+        "label_en": "2 - Đích danh"
       },
       "3": {
-        "label": "Nhập trước xuất trước",
-        "label_en": "Nhập trước xuất trước"
+        "label": "3 - Nhập trước xuất trước",
+        "label_en": "3 - Nhập trước xuất trước"
       },
       "4": {
-        "label": "Trung bình di động",
-        "label_en": "Trung bình di động"
+        "label": "4 - Trung bình di động",
+        "label_en": "4 - Trung bình di động"
       }
     },
     "MfListStation": {
@@ -6630,14 +6630,6 @@
       }
     },
     "OQC": {
-      "1": {
-        "label": "1 - Chờ QC",
-        "label_en": ""
-      },
-      "100": {
-        "label": "Tất cả",
-        "label_en": ""
-      },
       "11": {
         "label": "11- OK",
         "label_en": ""
@@ -6651,7 +6643,11 @@
         "label_en": ""
       },
       "3": {
-        "label": "3- OQC NG",
+        "label": "3 - OK",
+        "label_en": ""
+      },
+      "1": {
+        "label": "1 - Chờ QC",
         "label_en": ""
       },
       "5": {
@@ -6660,6 +6656,10 @@
       },
       "6": {
         "label": "6 - Chờ xử lý",
+        "label_en": ""
+      },
+      "100": {
+        "label": "Tất cả",
         "label_en": ""
       }
     },
@@ -6755,24 +6755,24 @@
     },
     "POBCNhap2Ct": {
       "ma_kh": {
-        "label": "Nhà cung cấp",
-        "label_en": "Nhà cung cấp"
+        "label": "dmkh,ma_kh,ten_kh,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
       },
       "nh_vt1": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
-        "label_en": "Sử dụng để group động trong báo cáo"
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vt 1"
       },
       "nh_vt2": {
         "label": "Nhóm VT 2",
         "label_en": "Nhóm vt 2"
       },
       "nh_vt3": {
-        "label": "Nhóm VT 3",
-        "label_en": "Nhóm vt 3"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_vt4": {
-        "label": "Nhóm VT 4",
-        "label_en": "Nhóm vt 4"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_vt5": {
         "label": "dmnhvt,ma_nh,ten_nh,1",
@@ -6783,8 +6783,8 @@
         "label_en": "Nhóm vt 6"
       },
       "nh_vt7": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
-        "label_en": ""
+        "label": "Nhóm VT 7",
+        "label_en": "Nhóm vt 7"
       }
     },
     "POBKXuatTra": {
@@ -6813,8 +6813,8 @@
         "label_en": "Nhà cung cấp"
       },
       "ma_vt": {
-        "label": "dmvt,ma_vt,ten_vt,0",
-        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+        "label": "Mã hàng",
+        "label_en": "Mã hàng"
       }
     },
     "POThNhap": {
@@ -6823,24 +6823,24 @@
         "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
       },
       "nh_vt1": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
-        "label_en": ""
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vật tư 1"
       },
       "nh_vt2": {
         "label": "Nhóm VT 2",
         "label_en": "Nhóm vật tư 2"
       },
       "nh_vt3": {
-        "label": "Nhóm VT 3",
-        "label_en": "Nhóm vật tư 3"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_vt4": {
         "label": "Nhóm VT 4",
         "label_en": "Nhóm vật tư 4"
       },
       "nh_vt5": {
-        "label": "Nhóm VT 5",
-        "label_en": "Nhóm vật tư 5"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       }
     },
     "PQC": {
@@ -6913,8 +6913,8 @@
         "label_en": "Không"
       },
       "1": {
-        "label": "PQC",
-        "label_en": "PQC"
+        "label": "Có",
+        "label_en": "Có"
       }
     },
     "QCC": {
@@ -6923,20 +6923,20 @@
         "label_en": "IQC"
       },
       "1": {
-        "label": "Sorting / Rework",
-        "label_en": "Sorting / Rework"
+        "label": "SQA",
+        "label_en": "IQC"
       },
       "2": {
-        "label": "ProLine",
-        "label_en": "ProLine"
+        "label": "Inform Destination",
+        "label_en": "Inform Destination"
       },
       "3": {
-        "label": "KH chấp nhận đặc biệt",
-        "label_en": "KH chấp nhận đặc biệt"
+        "label": "Khách hàng của Khách hàng",
+        "label_en": "Khách hàng của Khách hàng"
       },
       "4": {
-        "label": "Thuê ngoài sorting",
-        "label_en": "Thuê ngoài sorting"
+        "label": "Hủy",
+        "label_en": "Hủy"
       },
       "5": {
         "label": "Hủy tại khách hàng",
@@ -6953,8 +6953,8 @@
         "label_en": "Số nguyên"
       },
       "2": {
-        "label": "Số thập phân",
-        "label_en": "Số thập phân"
+        "label": ">",
+        "label_en": ">"
       },
       "3": {
         "label": "<",
@@ -6975,12 +6975,12 @@
     },
     "REPORT": {
       "0": {
-        "label": "Không",
-        "label_en": "Không"
+        "label": "Nhập",
+        "label_en": "Nhập"
       },
       "1": {
-        "label": "Có",
-        "label_en": "Có"
+        "label": "Chưa hoàn thành chỉ thị",
+        "label_en": "Not export"
       },
       "2": {
         "label": "Đã chỉ thị lô",
@@ -7075,11 +7075,11 @@
         "label_en": ""
       },
       "nh_vt1": {
-        "label": "Nhóm VT 1",
-        "label_en": ""
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": "Sử dụng để group động trong báo cáo"
       },
       "nh_vt2": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label": "Nhóm VT 2",
         "label_en": ""
       },
       "nh_vt3": {
@@ -7101,16 +7101,16 @@
         "label_en": "Nhóm vt 1"
       },
       "nh_vt2": {
-        "label": "Nhóm VT 2",
-        "label_en": "Nhóm vt 2"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_vt3": {
         "label": "dmnhvt,ma_nh,ten_nh,1",
         "label_en": ""
       },
       "nh_vt4": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
-        "label_en": ""
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vt 4"
       },
       "nh_vt5": {
         "label": "dmnhvt,ma_nh,ten_nh,1",
@@ -7169,24 +7169,24 @@
         "label_en": "Loại vật tư"
       },
       "nh_vt1": {
-        "label": "Nhóm VT 1",
-        "label_en": "Nhóm vật tư 1"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_vt2": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
-        "label_en": ""
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vật tư 2"
       },
       "nh_vt3": {
-        "label": "dmnhvt,ma_nh,ten_nh,1",
-        "label_en": ""
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vật tư 3"
       },
       "nh_vt4": {
         "label": "dmnhvt,ma_nh,ten_nh,1",
         "label_en": ""
       },
       "nh_vt5": {
-        "label": "Nhóm VT 5",
-        "label_en": "Nhóm vật tư 5"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       }
     },
     "SOBCTinhTrangDH": {
@@ -7233,16 +7233,16 @@
         "label_en": "Mã khách hàng"
       },
       "nh_kh1": {
-        "label": "Nhóm KH 1",
-        "label_en": "Nhóm khách hàng 1"
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_kh2": {
-        "label": "Nhóm KH 2",
-        "label_en": "Nhóm khách hàng 2"
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_kh3": {
-        "label": "Nhóm KH 3",
-        "label_en": "Nhóm khách hàng 3"
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
       },
       "nh_kh4": {
         "label": "dmnhkh,ma_nh,ten_nh,1",
@@ -7301,24 +7301,24 @@
         "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
       },
       "nh_vt1": {
-        "label": "Nhóm VT 1",
-        "label_en": "Nhóm vật tư 1"
-      },
-      "nh_vt2": {
-        "label": "Nhóm VT 2",
-        "label_en": "Nhóm vật tư 2"
-      },
-      "nh_vt3": {
-        "label": "Nhóm VT 3",
-        "label_en": "Nhóm vật tư 3"
-      },
-      "nh_vt4": {
         "label": "dmnhvt,ma_nh,ten_nh,1",
         "label_en": ""
       },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vật tư 4"
+      },
       "nh_vt5": {
-        "label": "Nhóm VT 5",
-        "label_en": "Nhóm vật tư 5"
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
       }
     },
     "SOThucHienDSKH": {
@@ -7381,20 +7381,20 @@
         "label_en": "September"
       },
       "1": {
-        "label": "1",
-        "label_en": "1"
+        "label": "sys_day1",
+        "label_en": "Sunday"
       },
       "10": {
         "label": "10",
         "label_en": "10"
       },
       "11": {
-        "label": "11",
-        "label_en": "11"
+        "label": "Tháng 11",
+        "label_en": "November"
       },
       "12": {
-        "label": "12",
-        "label_en": "12"
+        "label": "Tháng 12",
+        "label_en": "December"
       },
       "13": {
         "label": "13",
@@ -7425,8 +7425,8 @@
         "label_en": "19"
       },
       "2": {
-        "label": "sys_day2",
-        "label_en": "Monday"
+        "label": "2",
+        "label_en": "2"
       },
       "20": {
         "label": "20",
@@ -7473,8 +7473,8 @@
         "label_en": "29"
       },
       "3": {
-        "label": "3",
-        "label_en": "3"
+        "label": "sys_day3",
+        "label_en": "Tuesday"
       },
       "30": {
         "label": "30",
@@ -7485,8 +7485,8 @@
         "label_en": "31"
       },
       "4": {
-        "label": "Mẫu 4 thuế GTGT",
-        "label_en": "Mẫu 4 thuế GTGT"
+        "label": "4",
+        "label_en": "4"
       },
       "400": {
         "label": "400 - Bad Request",
@@ -7509,12 +7509,12 @@
         "label_en": "500 - Internal Server Error"
       },
       "6": {
-        "label": "6",
-        "label_en": "6"
+        "label": "sys_day6",
+        "label_en": "Friday"
       },
       "7": {
-        "label": "7",
-        "label_en": "7"
+        "label": "sys_day7",
+        "label_en": "Statuday"
       },
       "8": {
         "label": "8",
@@ -107811,6 +107811,3848 @@
     "zsys_getitemprice": {
       "result_type": "json",
       "arguments": "params json"
+    }
+  },
+  "list_options_by_type": {
+    "AUTOSERVICECONFIG:WEEK": {
+      "1": {
+        "label": "Tuần 1",
+        "label_en": "Tuần 1"
+      },
+      "2": {
+        "label": "Tuần 2",
+        "label_en": "Tuần 2"
+      },
+      "3": {
+        "label": "Tuần 3",
+        "label_en": "Tuần 3"
+      },
+      "4": {
+        "label": "Tuần 4",
+        "label_en": "Tuần 4"
+      },
+      "5": {
+        "label": "Tuần 5",
+        "label_en": "Tuần 5"
+      },
+      "6": {
+        "label": "Tuần 6",
+        "label_en": "Tuần 6"
+      }
+    },
+    "AUTOSERVICECONFIG:CYCLE_TYPE": {
+      "DAILY": {
+        "label": "Hàng ngày",
+        "label_en": "Hàng ngày"
+      },
+      "MONTHLY": {
+        "label": "Hàng tháng",
+        "label_en": "Hàng tháng"
+      },
+      "ONETIME": {
+        "label": "Chỉ 1 lần",
+        "label_en": "Chỉ 1 lần"
+      },
+      "WEEKLY": {
+        "label": "Hàng tuần",
+        "label_en": "Hàng tuần"
+      }
+    },
+    "AUTOSERVICECONFIG:FREQUENCY_DAILY_TYPE": {
+      "HOUR": {
+        "label": "Giờ",
+        "label_en": "Giờ"
+      },
+      "MINUTE": {
+        "label": "Phút",
+        "label_en": "Phút"
+      }
+    },
+    "BCCANHBAOHSD:HSD": {
+      "0": {
+        "label": "Tất cả",
+        "label_en": "All"
+      },
+      "1": {
+        "label": "Hết hạn",
+        "label_en": "Expired"
+      },
+      "2": {
+        "label": "Sắp hết hạn",
+        "label_en": "About to expire"
+      }
+    },
+    "BCTHLDC:ORDER": {
+      "1": {
+        "label": "Tăng dần",
+        "label_en": "Tăng dần"
+      },
+      "2": {
+        "label": "Giảm dần",
+        "label_en": "Giảm dần"
+      }
+    },
+    "BCTHLDC:GROUP": {
+      "nh_nn1": {
+        "label": "Nhóm nguyên nhân dừng máy 1",
+        "label_en": "Nhóm nguyên nhân dừng máy 1"
+      },
+      "nh_nn2": {
+        "label": "Nhóm nguyên nhân dừng máy 2",
+        "label_en": "Nhóm nguyên nhân dừng máy 2"
+      },
+      "nh_nn3": {
+        "label": "Nhóm nguyên nhân dừng máy 3",
+        "label_en": "Nhóm nguyên nhân dừng máy 3"
+      }
+    },
+    "BKCLTK:KQ_THAY_KHUON": {
+      "0": {
+        "label": "k_dat",
+        "label_en": "Không đạt"
+      },
+      "1": {
+        "label": "dat",
+        "label_en": "Đạt"
+      },
+      "2": {
+        "label": "tat_ca",
+        "label_en": "Tất cả"
+      }
+    },
+    "BKCLTK:GROUP": {
+      "1": {
+        "label": "theo_ngay",
+        "label_en": "Theo ngày"
+      },
+      "2": {
+        "label": "theo_ma_khuon_len",
+        "label_en": "Theo mã khuôn lên"
+      },
+      "3": {
+        "label": "theo_nhan_vien",
+        "label_en": "Theo nhân viên"
+      }
+    },
+    "BKCTQCDMVT:PHAN_LOAI": {
+      "1": {
+        "label": "NVL",
+        "label_en": "NVL"
+      },
+      "2": {
+        "label": "TP/BTP",
+        "label_en": "TP/BTP"
+      }
+    },
+    "CNKHUON:LOAI_NVL2": {
+      "0": {
+        "label": "Không Đạt",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Đạt",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Tất cả",
+        "label_en": ""
+      }
+    },
+    "CNKHUON:LOAI_NVL": {
+      "0": {
+        "label": "Không Đạt",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Đạt",
+        "label_en": ""
+      }
+    },
+    "DMBANGGIA:LOAIGIA": {
+      "0": {
+        "label": "Chọn giá bán",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Giá bán buôn",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Giá bán lẻ",
+        "label_en": ""
+      }
+    },
+    "DMBANGGIA:LOAIGIACT": {
+      "1": {
+        "label": "Tất cả",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Nhóm khách",
+        "label_en": ""
+      },
+      "3": {
+        "label": "Khách hàng",
+        "label_en": ""
+      }
+    },
+    "DMBANGGIA:LOAIBANGGIA": {
+      "1": {
+        "label": "Bảng giá chuẩn",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Bảng giá ngày",
+        "label_en": ""
+      },
+      "3": {
+        "label": "Bảng giá giờ vàng",
+        "label_en": ""
+      }
+    },
+    "DMBOMSALE:HINHTHUC": {
+      "1": {
+        "label": "In-house",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Out side",
+        "label_en": ""
+      }
+    },
+    "DMBOMSALE:LOAICCDG": {
+      "1": {
+        "label": "Poly bag/foam",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Par/tray/kit",
+        "label_en": ""
+      },
+      "3": {
+        "label": "Sheet",
+        "label_en": ""
+      },
+      "4": {
+        "label": "Big poly bag",
+        "label_en": ""
+      },
+      "5": {
+        "label": "Box",
+        "label_en": ""
+      },
+      "6": {
+        "label": "Pallet gỗ",
+        "label_en": ""
+      },
+      "7": {
+        "label": "Protect",
+        "label_en": ""
+      }
+    },
+    "DMCP:LOAIPHI": {
+      "1": {
+        "label": "Phí vận chuyển",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Phí bán hàng",
+        "label_en": ""
+      },
+      "3": {
+        "label": "Phí khác",
+        "label_en": ""
+      }
+    },
+    "DMCP:TTPHANBO": {
+      "1": {
+        "label": "Số lượng",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Giá trị",
+        "label_en": ""
+      },
+      "3": {
+        "label": "Diện tích",
+        "label_en": ""
+      },
+      "4": {
+        "label": "Khối lượng",
+        "label_en": ""
+      },
+      "5": {
+        "label": "Thể tích",
+        "label_en": ""
+      }
+    },
+    "DMDIEUKIENEP:SET_ANP": {
+      "0": {
+        "label": "Mode",
+        "label_en": ""
+      },
+      "1": {
+        "label": "OPN",
+        "label_en": ""
+      },
+      "2": {
+        "label": "H/W",
+        "label_en": ""
+      },
+      "3": {
+        "label": "CLMP",
+        "label_en": ""
+      }
+    },
+    "DMDIEUKIENEP:CORE": {
+      "0": {
+        "label": "Không",
+        "label_en": ""
+      },
+      "1": {
+        "label": "BS80A",
+        "label_en": ""
+      },
+      "2": {
+        "label": "BS80B",
+        "label_en": ""
+      }
+    },
+    "DMDIEUKIENEP:PULL_ANP": {
+      "0": {
+        "label": "Mode",
+        "label_en": ""
+      },
+      "1": {
+        "label": "OPN",
+        "label_en": ""
+      },
+      "2": {
+        "label": "H/W",
+        "label_en": ""
+      },
+      "3": {
+        "label": "CLMP",
+        "label_en": ""
+      }
+    },
+    "DMDIEUKIENEP:TY_LE_NHUA": {
+      "0": {
+        "label": "FA",
+        "label_en": ""
+      },
+      "1": {
+        "label": "25%",
+        "label_en": ""
+      },
+      "2": {
+        "label": "50%",
+        "label_en": ""
+      },
+      "3": {
+        "label": "75%",
+        "label_en": ""
+      },
+      "4": {
+        "label": "100%",
+        "label_en": ""
+      }
+    },
+    "DMDIEUKIENEP:TT_LN": {
+      "0": {
+        "label": "OFF",
+        "label_en": ""
+      },
+      "1": {
+        "label": "ON",
+        "label_en": ""
+      }
+    },
+    "DMDIEUKIENEP:SW": {
+      "0": {
+        "label": "Use",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Manual",
+        "label_en": ""
+      }
+    },
+    "DMHOSOKHUON:LOAI": {
+      "0": {
+        "label": "Sửa chữa",
+        "label_en": "Fix"
+      },
+      "1": {
+        "label": "Bảo dưỡng",
+        "label_en": "Maintain"
+      },
+      "2": {
+        "label": "Bảo trì",
+        "label_en": "Service"
+      }
+    },
+    "DMHOSOKHUON:LOAI_KHUON": {
+      "0": {
+        "label": "Mochi",
+        "label_en": "Mochi"
+      },
+      "1": {
+        "label": "Transfer",
+        "label_en": "Transfer"
+      },
+      "2": {
+        "label": "Shikyu",
+        "label_en": "Shikyu"
+      }
+    },
+    "DMHOSOKHUON:PHAN_LOAI": {
+      "0": {
+        "label": "0 - Khuôn đang phát triển",
+        "label_en": "0 - Developing"
+      },
+      "1": {
+        "label": "1 - Khuôn đã phát triển",
+        "label_en": "1 - Developed"
+      },
+      "2": {
+        "label": "2 - Khuôn đang sửa",
+        "label_en": "2 - In repair"
+      }
+    },
+    "DMHOSOKHUON:TRANG_THAI": {
+      "0": {
+        "label": "OK",
+        "label_en": "OK"
+      },
+      "1": {
+        "label": "NG1",
+        "label_en": "NG1"
+      },
+      "10": {
+        "label": "NG-CS",
+        "label_en": "NG-CS"
+      },
+      "11": {
+        "label": "NG-CT",
+        "label_en": "NG-CT"
+      },
+      "2": {
+        "label": "NG2",
+        "label_en": "NG2"
+      },
+      "3": {
+        "label": "NG3",
+        "label_en": "NG3"
+      },
+      "4": {
+        "label": "NG4",
+        "label_en": "NG4"
+      },
+      "5": {
+        "label": "NG5",
+        "label_en": "NG5"
+      },
+      "6": {
+        "label": "NG6",
+        "label_en": "NG6"
+      },
+      "7": {
+        "label": "NG-KS",
+        "label_en": "NG-KS"
+      },
+      "8": {
+        "label": "NG-KH",
+        "label_en": "NG-KH"
+      },
+      "9": {
+        "label": "NG-BC",
+        "label_en": "NG-BC"
+      }
+    },
+    "DMHOSOKHUON:LOAI_BE_MAT": {
+      "0": {
+        "label": "Thường",
+        "label_en": "Thường"
+      },
+      "1": {
+        "label": "Gương",
+        "label_en": "Gương"
+      },
+      "2": {
+        "label": "Nhám",
+        "label_en": "Nhám"
+      }
+    },
+    "DMHOSOKHUON:LOAI_MAY_SAY": {
+      "0": {
+        "label": "0 - Thường",
+        "label_en": "0 - Common"
+      },
+      "1": {
+        "label": "1 - Matsui",
+        "label_en": "1 - Matsui"
+      },
+      "2": {
+        "label": "2 - Tách ẩm",
+        "label_en": "2 - Moisture separation"
+      }
+    },
+    "DMHOSOKHUON:LOAI_GATE": {
+      "0": {
+        "label": "Side gate",
+        "label_en": "Side gate"
+      },
+      "1": {
+        "label": "Pinpoint gate",
+        "label_en": "Pinpoint gate"
+      },
+      "2": {
+        "label": "Submarine gate",
+        "label_en": "Submarine gate"
+      }
+    },
+    "DMHOSOKHUON:SAY_NHUA_YN": {
+      "0": {
+        "label": "0 - Không",
+        "label_en": "0 - No"
+      },
+      "1": {
+        "label": "1 - Có",
+        "label_en": "1 - Yes"
+      }
+    },
+    "DMHOSOKHUON:NOI_SUA": {
+      "0": {
+        "label": "Hòa Lạc",
+        "label_en": "Hòa Lạc"
+      },
+      "1": {
+        "label": "TNHH",
+        "label_en": "TNHH"
+      },
+      "2": {
+        "label": "CP",
+        "label_en": "CP"
+      },
+      "3": {
+        "label": "KH",
+        "label_en": "KH"
+      }
+    },
+    "DMKHACHHANG:HT_VC": {
+      "1": {
+        "label": "By Air",
+        "label_en": "By Air"
+      },
+      "2": {
+        "label": "By Truck",
+        "label_en": "By Truck"
+      },
+      "3": {
+        "label": "By Sea",
+        "label_en": "By Sea"
+      },
+      "4": {
+        "label": "Milk Run",
+        "label_en": "Milk Run"
+      },
+      "5": {
+        "label": "By Sea Freight",
+        "label_en": "By Sea Freight"
+      }
+    },
+    "DMKHACHHANG:CLG": {
+      "1": {
+        "label": "Lấy giá theo PO",
+        "label_en": "Lấy giá theo PO"
+      },
+      "2": {
+        "label": "Lấy giá theo DO",
+        "label_en": "Lấy giá theo DO"
+      }
+    },
+    "DMKHCLEARNVL:LOAI": {
+      "0": {
+        "label": "S_O",
+        "label_en": "SO"
+      },
+      "1": {
+        "label": "1 - MG",
+        "label_en": "MG"
+      },
+      "2": {
+        "label": "2 - FC",
+        "label_en": "FC"
+      },
+      "3": {
+        "label": "3 - PG",
+        "label_en": "PG"
+      },
+      "4": {
+        "label": "4 - Pending",
+        "label_en": "Pending"
+      },
+      "5": {
+        "label": "5 - FC Survey",
+        "label_en": "FC Survey"
+      }
+    },
+    "DMKHCLEARNVL:APDUNG": {
+      "0": {
+        "label": "0 - Tất cả",
+        "label_en": "Tất cả"
+      },
+      "1": {
+        "label": "1 - Mã hàng",
+        "label_en": "Mã hàng"
+      }
+    },
+    "DMKPISX:TARGET": {
+      "1": {
+        "label": "Lỗi dừng chuyền",
+        "label_en": "Lỗi dừng chuyền"
+      },
+      "2": {
+        "label": "Hàng sản xuất",
+        "label_en": "Hàng sản xuất"
+      },
+      "3": {
+        "label": "Giá trị A (OEE)",
+        "label_en": "Giá trị A (OEE)"
+      },
+      "4": {
+        "label": "Giá trị P (OEE)",
+        "label_en": "Giá trị P (OEE)"
+      },
+      "5": {
+        "label": "Giá trị Q (OEE)",
+        "label_en": "Giá trị Q (OEE)"
+      },
+      "6": {
+        "label": "Giá trị OEE",
+        "label_en": "Giá trị OEE"
+      },
+      "7": {
+        "label": "Báo cáo Bottom",
+        "label_en": "Báo cáo Bottom"
+      }
+    },
+    "DMLOAICK:BUTRU_CN": {
+      "0": {
+        "label": "Không bù trừ công nợ",
+        "label_en": "No compensation of debts"
+      },
+      "1": {
+        "label": "Có bù trừ công nợ",
+        "label_en": "There clearing debt"
+      }
+    },
+    "DMLOAICK:LOAI_CK": {
+      "1": {
+        "label": "Chiết khấu trực tiếp",
+        "label_en": "Direct Discounting"
+      },
+      "2": {
+        "label": "Chiết khấu trả sau",
+        "label_en": "Discounting postpaid"
+      }
+    },
+    "DMLOAINX:LOAINX": {
+      "1": {
+        "label": "Nhập",
+        "label_en": "Nhập"
+      },
+      "2": {
+        "label": "Xuất",
+        "label_en": "Xuất"
+      }
+    },
+    "DMMACK:LOAICK": {
+      "1": {
+        "label": "Chiết khấu theo phần trăm giá trị",
+        "label_en": "Chiết khấu theo phần trăm giá trị"
+      },
+      "2": {
+        "label": "Chiết khấu cố định theo số tiền",
+        "label_en": "Chiết khấu cố định theo số tiền"
+      }
+    },
+    "DMMAYDUC:HORIZONTAL_VERTICAL": {
+      "0": {
+        "label": "0 - Ngang",
+        "label_en": "0 - Horizontal"
+      },
+      "1": {
+        "label": "1 - Dọc",
+        "label_en": "1 - Vertical"
+      }
+    },
+    "DMNAMTCLIST:NGAYDAUNAM": {
+      "1": {
+        "label": "01/01",
+        "label_en": "01/01"
+      },
+      "2": {
+        "label": "01/04",
+        "label_en": "01/04"
+      },
+      "3": {
+        "label": "01/05",
+        "label_en": "01/05"
+      }
+    },
+    "DMNCC:HT_VC": {
+      "Air": {
+        "label": "Đường hàng không",
+        "label_en": "By Air"
+      },
+      "Sea": {
+        "label": "Đường thủy",
+        "label_en": "By Sea"
+      },
+      "Truck": {
+        "label": "Đường bộ",
+        "label_en": "By Truck"
+      }
+    },
+    "DMNHOMBP:LOAINHOM": {
+      "1": {
+        "label": "Loại nhóm 1",
+        "label_en": "Loại nhóm 1"
+      },
+      "2": {
+        "label": "Loại nhóm 2",
+        "label_en": "Loại nhóm 2"
+      },
+      "3": {
+        "label": "Loại nhóm 3",
+        "label_en": "Loại nhóm 3"
+      },
+      "4": {
+        "label": "Loại nhóm 4",
+        "label_en": "Loại nhóm 4"
+      }
+    },
+    "DMNHOMCP:LOAINHOM": {
+      "1": {
+        "label": "Loại nhóm 1",
+        "label_en": "Loại nhóm 1"
+      },
+      "2": {
+        "label": "Loại nhóm 2",
+        "label_en": "Loại nhóm 2"
+      },
+      "3": {
+        "label": "Loại nhóm 3",
+        "label_en": "Loại nhóm 3"
+      }
+    },
+    "DMNHOMKH:LOAINHOM": {
+      "1": {
+        "label": "Loại nhóm 1",
+        "label_en": "Loại nhóm 1"
+      },
+      "2": {
+        "label": "Loại nhóm 2",
+        "label_en": "Loại nhóm 2"
+      },
+      "3": {
+        "label": "Loại nhóm 3",
+        "label_en": "Loại nhóm 3"
+      },
+      "4": {
+        "label": "Loại nhóm 4",
+        "label_en": "Loại nhóm 4"
+      },
+      "5": {
+        "label": "Loại nhóm 5",
+        "label_en": "Loại nhóm 5"
+      }
+    },
+    "DMNHOMNCC:LOAINHOM": {
+      "1": {
+        "label": "Loại nhóm 1",
+        "label_en": "Loại nhóm 1"
+      },
+      "2": {
+        "label": "Loại nhóm 2",
+        "label_en": "Loại nhóm 2"
+      },
+      "3": {
+        "label": "Loại nhóm 3",
+        "label_en": "Loại nhóm 3"
+      },
+      "4": {
+        "label": "Loại nhóm 4",
+        "label_en": "Loại nhóm 4"
+      },
+      "5": {
+        "label": "Loại nhóm 5",
+        "label_en": "Loại nhóm 5"
+      }
+    },
+    "DMNHOMNNDUNGMAY:LOAINHOM": {
+      "1": {
+        "label": "Cấp nhóm 1",
+        "label_en": "Cấp nhóm 1"
+      },
+      "2": {
+        "label": "Cấp nhóm 2",
+        "label_en": "Cấp nhóm 2"
+      },
+      "3": {
+        "label": "Cấp nhóm 3",
+        "label_en": "Cấp nhóm 3"
+      }
+    },
+    "DMNHOMVT:LOAINHOM": {
+      "1": {
+        "label": "Cấp nhóm 1",
+        "label_en": "Cấp nhóm 1"
+      },
+      "2": {
+        "label": "Cấp nhóm 2",
+        "label_en": "Cấp nhóm 2"
+      },
+      "3": {
+        "label": "Cấp nhóm 3",
+        "label_en": "Cấp nhóm 3"
+      },
+      "4": {
+        "label": "Cấp nhóm 4",
+        "label_en": "Cấp nhóm 4"
+      },
+      "5": {
+        "label": "Cấp nhóm 5",
+        "label_en": "Cấp nhóm 5"
+      },
+      "6": {
+        "label": "Cấp nhóm 6",
+        "label_en": "Cấp nhóm 6"
+      },
+      "7": {
+        "label": "Cấp nhóm 7",
+        "label_en": "Cấp nhóm 7"
+      }
+    },
+    "DMNVBH:NVTN_YN": {
+      "0": {
+        "label": "0",
+        "label_en": ""
+      },
+      "1": {
+        "label": "1",
+        "label_en": ""
+      }
+    },
+    "DMNVBH:NVVC_YN": {
+      "0": {
+        "label": "0",
+        "label_en": ""
+      },
+      "1": {
+        "label": "1",
+        "label_en": ""
+      }
+    },
+    "DMNVBH:NVKH_YN": {
+      "0": {
+        "label": "0",
+        "label_en": ""
+      },
+      "1": {
+        "label": "1",
+        "label_en": ""
+      }
+    },
+    "DMNVBH:NVBH_YN": {
+      "0": {
+        "label": "0",
+        "label_en": ""
+      },
+      "1": {
+        "label": "1",
+        "label_en": ""
+      }
+    },
+    "DMTHANHTOAN:NGAY_CD": {
+      "1": {
+        "label": "Ngày 1",
+        "label_en": "Day 1"
+      },
+      "10": {
+        "label": "Ngày 10",
+        "label_en": "Day 10"
+      },
+      "11": {
+        "label": "Ngày 11",
+        "label_en": "Day 11"
+      },
+      "12": {
+        "label": "Ngày 12",
+        "label_en": "Day 12"
+      },
+      "13": {
+        "label": "Ngày 13",
+        "label_en": "Day 13"
+      },
+      "14": {
+        "label": "Ngày 14",
+        "label_en": "Day 14"
+      },
+      "15": {
+        "label": "Ngày 15",
+        "label_en": "Day 15"
+      },
+      "16": {
+        "label": "Ngày 16",
+        "label_en": "Day 16"
+      },
+      "17": {
+        "label": "Ngày 17",
+        "label_en": "Day 17"
+      },
+      "18": {
+        "label": "Ngày 18",
+        "label_en": "Day 18"
+      },
+      "19": {
+        "label": "Ngày 19",
+        "label_en": "Day 19"
+      },
+      "2": {
+        "label": "Ngày 2",
+        "label_en": "Day 2"
+      },
+      "20": {
+        "label": "Ngày 20",
+        "label_en": "Day 20"
+      },
+      "21": {
+        "label": "Ngày 21",
+        "label_en": "Day 21"
+      },
+      "22": {
+        "label": "Ngày 22",
+        "label_en": "Day 22"
+      },
+      "23": {
+        "label": "Ngày 23",
+        "label_en": "Day 23"
+      },
+      "24": {
+        "label": "Ngày 24",
+        "label_en": "Day 24"
+      },
+      "25": {
+        "label": "Ngày 25",
+        "label_en": "Day 25"
+      },
+      "26": {
+        "label": "Ngày 26",
+        "label_en": "Day 26"
+      },
+      "27": {
+        "label": "Ngày 27",
+        "label_en": "Day 27"
+      },
+      "28": {
+        "label": "Ngày 28",
+        "label_en": "Day 28"
+      },
+      "29": {
+        "label": "Ngày 29",
+        "label_en": "Day 29"
+      },
+      "3": {
+        "label": "Ngày 3",
+        "label_en": "Day 3"
+      },
+      "30": {
+        "label": "Ngày 30",
+        "label_en": "Day 30"
+      },
+      "31": {
+        "label": "Ngày 31",
+        "label_en": "Day 31"
+      },
+      "4": {
+        "label": "Ngày 4",
+        "label_en": "Day 4"
+      },
+      "5": {
+        "label": "Ngày 5",
+        "label_en": "Day 5"
+      },
+      "6": {
+        "label": "Ngày 6",
+        "label_en": "Day 6"
+      },
+      "7": {
+        "label": "Ngày 7",
+        "label_en": "Day 7"
+      },
+      "8": {
+        "label": "Ngày 8",
+        "label_en": "Day 8"
+      },
+      "9": {
+        "label": "Ngày 9",
+        "label_en": "Day 9"
+      }
+    },
+    "DMTHUOCTINHVT:KIEU_DU_LIEU": {
+      "0": {
+        "label": "Text",
+        "label_en": "Text"
+      },
+      "1": {
+        "label": "Int",
+        "label_en": "Int"
+      },
+      "2": {
+        "label": "Number",
+        "label_en": "Number"
+      }
+    },
+    "DMVANCHUYEN:LOAIVC": {
+      "1": {
+        "label": "Xe máy",
+        "label_en": "Xe máy"
+      },
+      "2": {
+        "label": "Xe tải",
+        "label_en": "Xe tải"
+      },
+      "3": {
+        "label": "Container",
+        "label_en": "Container"
+      }
+    },
+    "DMVATTU:QL_LO": {
+      "0": {
+        "label": "0 - Không quản lý lô",
+        "label_en": "0 - Không quản lý lô"
+      },
+      "1": {
+        "label": "1 - Trên tất cả giao dịch",
+        "label_en": "1 - Trên tất cả giao dịch"
+      },
+      "2": {
+        "label": "2 - Trên giao dịch xuất bán",
+        "label_en": "2 - Trên giao dịch xuất bán"
+      }
+    },
+    "DMVATTU:KIEU_TH": {
+      "0": {
+        "label": "Mua hàng",
+        "label_en": "Mua hàng"
+      },
+      "1": {
+        "label": "Sản xuất",
+        "label_en": "Sản xuất"
+      }
+    },
+    "DMVATTU:KIEU_SX": {
+      "0": {
+        "label": "Không tự động",
+        "label_en": "Không tự động"
+      },
+      "1": {
+        "label": "Tự động",
+        "label_en": "Tự động"
+      }
+    },
+    "DMVATTU:KIEU_DH": {
+      "0": {
+        "label": "Không tự động",
+        "label_en": "Không tự động"
+      },
+      "1": {
+        "label": "Tự động",
+        "label_en": "Tự động"
+      }
+    },
+    "DMVATTU:QL_QC": {
+      "0": {
+        "label": "0 - Không bắt buộc QC",
+        "label_en": "0 - Không bắt buộc QC"
+      },
+      "1": {
+        "label": "1 - QC trước nhập kho",
+        "label_en": "1 - QC trước nhập kho"
+      },
+      "2": {
+        "label": "2 - QC sau nhập kho",
+        "label_en": "2 - QC sau nhập kho"
+      }
+    },
+    "DMVATTU:QL_SERI": {
+      "0": {
+        "label": "0 - Không quản lý serial",
+        "label_en": "0 - Không quản lý serial"
+      },
+      "1": {
+        "label": "1 - Trên tất cả giao dịch",
+        "label_en": "1 - Trên tất cả giao dịch"
+      },
+      "2": {
+        "label": "2 - Trên giao dịch xuất bán",
+        "label_en": "2 - Trên giao dịch xuất bán"
+      }
+    },
+    "DMVATTU:DS_GIA_TON": {
+      "0": {
+        "label": "0 - Không tính giá vốn",
+        "label_en": "0 - Không tính giá vốn"
+      },
+      "1": {
+        "label": "1 - Trung bình tháng",
+        "label_en": "1 - Trung bình tháng"
+      },
+      "2": {
+        "label": "2 - Đích danh",
+        "label_en": "2 - Đích danh"
+      },
+      "3": {
+        "label": "3 - Nhập trước xuất trước",
+        "label_en": "3 - Nhập trước xuất trước"
+      },
+      "4": {
+        "label": "4 - Trung bình di động",
+        "label_en": "4 - Trung bình di động"
+      }
+    },
+    "DMVATTU:LOAI_HINH": {
+      "1": {
+        "label": "1 - SXXK",
+        "label_en": "1 - SXXK"
+      },
+      "2": {
+        "label": "2 - KD",
+        "label_en": "2 - KD"
+      }
+    },
+    "DMVT:LOAIVT": {
+      "1": {
+        "label": "Thành phẩm",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Bán thành phẩm",
+        "label_en": ""
+      }
+    },
+    "DSTINHTRANGMAY:DS_STATUS_WO": {
+      "10": {
+        "label": "Lỗi",
+        "label_en": "Lỗi"
+      },
+      "9": {
+        "label": "Đang chạy",
+        "label_en": "Đang chạy"
+      },
+      "99": {
+        "label": "Không có tín hiệu",
+        "label_en": "Không có tín hiệu"
+      }
+    },
+    "DUYETBGNCC:GROUP": {
+      "ma_kh_group": {
+        "label": "Nhà cung cấp",
+        "label_en": "Nhà cung cấp"
+      },
+      "ma_vt_group": {
+        "label": "Vật tư",
+        "label_en": "Vật tư"
+      }
+    },
+    "ECN:TYPE": {
+      "0": {
+        "label": "Không",
+        "label_en": ""
+      },
+      "1": {
+        "label": "TVP",
+        "label_en": ""
+      },
+      "2": {
+        "label": "ERI",
+        "label_en": ""
+      },
+      "3": {
+        "label": "EB",
+        "label_en": ""
+      },
+      "4": {
+        "label": "CR",
+        "label_en": ""
+      },
+      "5": {
+        "label": "Khác",
+        "label_en": ""
+      }
+    },
+    "FA1:LOAIGIAOMAU": {
+      "1": {
+        "label": "Giao mẫu FA",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Giao hàng event",
+        "label_en": ""
+      }
+    },
+    "GDB_THLDC:GROUP": {
+      "theo_ngay": {
+        "label": "Theo ngày",
+        "label_en": "Theo ngày"
+      },
+      "theo_thang": {
+        "label": "Theo tháng",
+        "label_en": "Theo tháng"
+      },
+      "theo_tuan": {
+        "label": "Theo tuần",
+        "label_en": "Theo tuần"
+      }
+    },
+    "GIAHANHSD:TINHTRANG": {
+      "0": {
+        "label": "Tất cả",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Sắp hết hạn",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Hết hạn",
+        "label_en": ""
+      }
+    },
+    "HDA:BANG_GIA": {
+      "1": {
+        "label": "Giá bán buôn",
+        "label_en": "Giá bán buôn"
+      },
+      "2": {
+        "label": "Giá bán lẻ",
+        "label_en": "Giá bán lẻ"
+      }
+    },
+    "HDF:BANG_GIA": {
+      "1": {
+        "label": "Giá bán buôn",
+        "label_en": "Giá bán buôn"
+      },
+      "2": {
+        "label": "Giá bán lẻ",
+        "label_en": "Giá bán lẻ"
+      }
+    },
+    "IMPORTSO1:PHANLOAI": {
+      "1": {
+        "label": "1 - PO",
+        "label_en": "1 - PO"
+      },
+      "2": {
+        "label": "2 - AO",
+        "label_en": "2 - AO"
+      },
+      "3": {
+        "label": "3 - PO Survey",
+        "label_en": "3 - PO Survey"
+      }
+    },
+    "IMPORTSO1:LOAIDH": {
+      "NEW": {
+        "label": "Đơn hàng mới",
+        "label_en": "Đơn hàng gốc"
+      },
+      "REV": {
+        "label": "Đơn hàng revise",
+        "label_en": "Đơn hàng revise"
+      }
+    },
+    "INBCTHNXT:GROUP": {
+      "loai_vt": {
+        "label": "Loại vật tư",
+        "label_en": "Loại vật tư"
+      },
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vt 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vt 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vt 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vt 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vt 5"
+      }
+    },
+    "INBCTHNXT:GROUP_FIELD": {
+      "loai_vt": {
+        "label": "dmloaivt,ma_loai_vt,ten_loai_vt,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      },
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "INBCTKTHEOTTTEM:GROUP": {
+      "gr_ma_vt_ma_lo": {
+        "label": "Mã vật tư và mã lô",
+        "label_en": "Mã vật tư và mã lô"
+      },
+      "gr_status_qc": {
+        "label": "Trạng thái QC",
+        "label_en": "Trạng thái QC"
+      }
+    },
+    "INBCTONKHO:GROUP": {
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vt 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vt 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vt 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vt 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vt 5"
+      }
+    },
+    "INBCTONLOTHEOKHO:LOAI_KHO": {
+      "0": {
+        "label": "Tất cả",
+        "label_en": "All"
+      },
+      "1": {
+        "label": "Đúng QC",
+        "label_en": "Đúng QC"
+      },
+      "2": {
+        "label": "Sai QC",
+        "label_en": "Sai QC"
+      }
+    },
+    "INBCTONLOTHEOKHO:LOAI_BC": {
+      "1": {
+        "label": "Số lượng đã chỉ thị",
+        "label_en": "Số lượng đã chỉ thị"
+      },
+      "2": {
+        "label": "Số lượng chưa chỉ thị",
+        "label_en": "Số lượng chưa chỉ thị"
+      }
+    },
+    "INBCTONTHEOKHO:GROUP": {
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vt 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vt 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vt 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vt 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vt 5"
+      }
+    },
+    "INBCTONTHEOKHO:GROUP_FIELD": {
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "INBCTONTHEOLO:DIEU_CHUYEN": {
+      "0": {
+        "label": "Không tính phát sinh điều chuyển kho",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Tính phát sinh điều chuyển kho",
+        "label_en": ""
+      }
+    },
+    "INBCTONTHEOLO:LOAI_LO": {
+      "1": {
+        "label": "Lô nội địa",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Lô nhập khâu",
+        "label_en": ""
+      },
+      "3": {
+        "label": "Tất cả",
+        "label_en": ""
+      }
+    },
+    "INBKTTTEMTHUNG:STATUS": {
+      "0": {
+        "label": "0 - Không sử dụng",
+        "label_en": ""
+      },
+      "1": {
+        "label": "1 - Sử dụng",
+        "label_en": ""
+      },
+      "15": {
+        "label": "15 - Hủy",
+        "label_en": ""
+      }
+    },
+    "INTEMEERO:LOAI_EERO": {
+      "Z1": {
+        "label": "Z1",
+        "label_en": "Z1"
+      },
+      "Z2": {
+        "label": "Z2",
+        "label_en": "Z2"
+      },
+      "Z3": {
+        "label": "Z3",
+        "label_en": "Z3"
+      },
+      "Z4": {
+        "label": "Z4",
+        "label_en": "Z4"
+      },
+      "Z5": {
+        "label": "Z5",
+        "label_en": "Z5"
+      },
+      "Z6": {
+        "label": "Z6",
+        "label_en": "Z6"
+      },
+      "Z7": {
+        "label": "Z7",
+        "label_en": "Z7"
+      },
+      "Z8": {
+        "label": "Z8",
+        "label_en": "Z8"
+      },
+      "Z9": {
+        "label": "Z9",
+        "label_en": "Z9"
+      },
+      "ZA": {
+        "label": "ZA",
+        "label_en": "ZA"
+      },
+      "ZB": {
+        "label": "ZB",
+        "label_en": "ZB"
+      },
+      "ZC": {
+        "label": "ZC",
+        "label_en": "ZC"
+      },
+      "ZD": {
+        "label": "ZD",
+        "label_en": "ZD"
+      },
+      "ZE": {
+        "label": "ZE",
+        "label_en": "ZE"
+      },
+      "ZF": {
+        "label": "ZF",
+        "label_en": "ZF"
+      },
+      "ZG": {
+        "label": "ZG",
+        "label_en": "ZG"
+      },
+      "ZH": {
+        "label": "ZH",
+        "label_en": "ZH"
+      },
+      "ZI": {
+        "label": "ZI",
+        "label_en": "ZI"
+      },
+      "ZJ": {
+        "label": "ZJ",
+        "label_en": "ZJ"
+      },
+      "ZK": {
+        "label": "ZK",
+        "label_en": "ZK"
+      }
+    },
+    "INTEMNVL:LOAI_NVL": {
+      "NS": {
+        "label": "Nhựa nguyên sinh",
+        "label_en": "Nhựa nguyên sinh"
+      },
+      "NVL": {
+        "label": "NVL khác",
+        "label_en": "NVL khác"
+      },
+      "TC": {
+        "label": "Nhựa tạp chất",
+        "label_en": "Nhựa tạp chất"
+      },
+      "TH": {
+        "label": "Nhựa tạo hạt",
+        "label_en": "Nhựa tạo hạt"
+      },
+      "TR": {
+        "label": "Nhựa trộn",
+        "label_en": "Nhựa trộn"
+      },
+      "TS": {
+        "label": "Nhựa tái sinh",
+        "label_en": "Nhựa tái sinh"
+      }
+    },
+    "IQC:FILE": {
+      "\\Reports/Phiếu_IQC_template.xlsx": {
+        "label": "\\Reports/Phiếu_IQC_template.xlsx",
+        "label_en": "\\Reports\\Phiếu_IQC_template.xlsx"
+      }
+    },
+    "IQC:KETQUA": {
+      "1": {
+        "label": "OK",
+        "label_en": "OK"
+      },
+      "2": {
+        "label": "NG nhân nhượng",
+        "label_en": "NG nhân nhượng"
+      },
+      "3": {
+        "label": "NG",
+        "label_en": "NG"
+      }
+    },
+    "JOBSCHEDULEHISTORY:GROUP_BY": {
+      "cycle_type": {
+        "label": "Chu kỳ",
+        "label_en": "Chu kỳ"
+      },
+      "execute_date": {
+        "label": "Ngày thực hiện",
+        "label_en": "Ngày thực hiện"
+      },
+      "job_name": {
+        "label": "Tên job",
+        "label_en": "Tên job"
+      },
+      "status": {
+        "label": "Trạng thái",
+        "label_en": "Trạng thái"
+      }
+    },
+    "KK0:TRUEFALSE": {
+      "0": {
+        "label": "false",
+        "label_en": "false"
+      },
+      "1": {
+        "label": "true",
+        "label_en": "true"
+      }
+    },
+    "LISTLINEGR:LOAINHOM": {
+      "1": {
+        "label": "Cấp nhóm 1",
+        "label_en": "Cấp nhóm 1"
+      },
+      "2": {
+        "label": "Cấp nhóm 2",
+        "label_en": "Cấp nhóm 2"
+      },
+      "3": {
+        "label": "Cấp nhóm 3",
+        "label_en": "Cấp nhóm 3"
+      }
+    },
+    "LISTNNDUNGMAY:DANH_GIA": {
+      "0": {
+        "label": "Không đạt",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Đạt",
+        "label_en": ""
+      }
+    },
+    "MESBCOEE:GROUP": {
+      "level1": {
+        "label": "Nhóm dây chuyền 1",
+        "label_en": "Nhóm dây chuyền 1"
+      },
+      "level2": {
+        "label": "Nhóm dây chuyền 2",
+        "label_en": "Nhóm dây chuyền 2"
+      },
+      "level3": {
+        "label": "Nhóm dây chuyền 3",
+        "label_en": "Nhóm dây chuyền 3"
+      },
+      "nonelevel": {
+        "label": "Không nhóm theo nhóm dây chuyền",
+        "label_en": "Không nhóm theo nhóm dây chuyền"
+      }
+    },
+    "MESBKPHANBOTGDUNG:STATUS": {
+      "0": {
+        "label": "Tất cả",
+        "label_en": "Tất cả"
+      },
+      "1": {
+        "label": "Đã phân bổ",
+        "label_en": "Đã phân bổ"
+      },
+      "2": {
+        "label": "Chưa phân bổ",
+        "label_en": "Chưa phân bổ"
+      }
+    },
+    "MESDMVT:QL_LO": {
+      "0": {
+        "label": "0 - Không quản lý lô",
+        "label_en": "0 - Không quản lý lô"
+      },
+      "1": {
+        "label": "1 - Trên tất cả giao dịch",
+        "label_en": "1 - Trên tất cả giao dịch"
+      },
+      "2": {
+        "label": "2 - Trên giao dịch xuất bán",
+        "label_en": "2 - Trên giao dịch xuất bán"
+      }
+    },
+    "MESDMVT:DS_GIA_TON": {
+      "0": {
+        "label": "0 - Không tính giá vốn",
+        "label_en": "0 - Không tính giá vốn"
+      },
+      "1": {
+        "label": "1 - Trung bình tháng",
+        "label_en": "1 - Trung bình tháng"
+      },
+      "2": {
+        "label": "2 - Đích danh",
+        "label_en": "2 - Đích danh"
+      },
+      "3": {
+        "label": "3 - Nhập trước xuất trước",
+        "label_en": "3 - Nhập trước xuất trước"
+      },
+      "4": {
+        "label": "4 - Trung bình di động",
+        "label_en": "4 - Trung bình di động"
+      }
+    },
+    "MESDMVT:QL_SERI": {
+      "0": {
+        "label": "0 - Không quản lý serial",
+        "label_en": "0 - Không quản lý serial"
+      },
+      "1": {
+        "label": "1 - Trên tất cả giao dịch",
+        "label_en": "1 - Trên tất cả giao dịch"
+      },
+      "2": {
+        "label": "2 - Trên giao dịch xuất bán",
+        "label_en": "2 - Trên giao dịch xuất bán"
+      }
+    },
+    "MESDMVT:QL_QC": {
+      "0": {
+        "label": "0 - Không bắt buộc QC",
+        "label_en": "0 - Không bắt buộc QC"
+      },
+      "1": {
+        "label": "1 - QC trước nhập kho",
+        "label_en": "1 - QC trước nhập kho"
+      },
+      "2": {
+        "label": "2 - QC sau nhập kho",
+        "label_en": "2 - QC sau nhập kho"
+      }
+    },
+    "MESDMVT:KIEU_TH": {
+      "0": {
+        "label": "Mua hàng",
+        "label_en": "Mua hàng"
+      },
+      "1": {
+        "label": "Sản xuất",
+        "label_en": "Sản xuất"
+      }
+    },
+    "MESDMVT:KIEU_DH": {
+      "0": {
+        "label": "Không tự động",
+        "label_en": "Không tự động"
+      },
+      "1": {
+        "label": "Tự động",
+        "label_en": "Tự động"
+      }
+    },
+    "MESDMVT:KIEU_SX": {
+      "0": {
+        "label": "Không tự động",
+        "label_en": "Không tự động"
+      },
+      "1": {
+        "label": "Tự động",
+        "label_en": "Tự động"
+      }
+    },
+    "MESDMVT:KIEU_TON_AN_TOAN": {
+      "1": {
+        "label": "Số lượng cố định",
+        "label_en": "Số lượng cố định"
+      },
+      "2": {
+        "label": "Linh hoạt",
+        "label_en": "Linh hoạt"
+      }
+    },
+    "MESOISCREEN:PHAN_LOAI_NG": {
+      "0": {
+        "label": "Hủy",
+        "label_en": "Dispose"
+      },
+      "1": {
+        "label": "Tái chế",
+        "label_en": "Recycle"
+      }
+    },
+    "MESOISCREEN:PHAN_LOAI": {
+      "0": {
+        "label": "Hàng OK",
+        "label_en": "OK"
+      },
+      "1": {
+        "label": "Hàng dừng chạy máy",
+        "label_en": "Stop machine product"
+      },
+      "2": {
+        "label": "Hàng phát sinh",
+        "label_en": "Incurred product"
+      },
+      "3": {
+        "label": "Hàng thay giờ ăn",
+        "label_en": "Lunch break product"
+      },
+      "4": {
+        "label": "Hàng khoanh vùng",
+        "label_en": "Zoning product"
+      },
+      "5": {
+        "label": "Hàng chờ đánh giá",
+        "label_en": "Wait for QA"
+      }
+    },
+    "MESOISCREEN:CHINH_PHU": {
+      "0": {
+        "label": "Phụ",
+        "label_en": "Side"
+      },
+      "1": {
+        "label": "Chính",
+        "label_en": "Main"
+      }
+    },
+    "MESOISCREEN:LY_DO": {
+      "0": {
+        "label": "Nhân viên đứng máy",
+        "label_en": "Assign new employee"
+      },
+      "1": {
+        "label": "Thay giờ ăn",
+        "label_en": "Lunch time"
+      },
+      "2": {
+        "label": "Đổi nhân viên đứng máy",
+        "label_en": "Change executor"
+      }
+    },
+    "MESOISETUPMAYDUC:KET_QUA": {
+      "0": {
+        "label": "Đang thực hiện",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Đạt",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Không đạt",
+        "label_en": ""
+      }
+    },
+    "MFBOM:TY_LE_TRON": {
+      "0": {
+        "label": "NC",
+        "label_en": "NC"
+      },
+      "1": {
+        "label": "TC100",
+        "label_en": "TC100"
+      },
+      "10": {
+        "label": "TS13",
+        "label_en": "TS13"
+      },
+      "11": {
+        "label": "TS25",
+        "label_en": "TS25"
+      },
+      "12": {
+        "label": "TS35",
+        "label_en": "TS35"
+      },
+      "13": {
+        "label": "TS45",
+        "label_en": "TS45"
+      },
+      "14": {
+        "label": "TS50",
+        "label_en": "TS50"
+      },
+      "15": {
+        "label": "TS70",
+        "label_en": "TS70"
+      },
+      "16": {
+        "label": "TS75",
+        "label_en": "TS75"
+      },
+      "17": {
+        "label": "0",
+        "label_en": "0"
+      },
+      "18": {
+        "label": "TH15",
+        "label_en": "TH15"
+      },
+      "2": {
+        "label": "TM100",
+        "label_en": "TM100"
+      },
+      "3": {
+        "label": "TM50",
+        "label_en": "TM50"
+      },
+      "4": {
+        "label": "TM25",
+        "label_en": "TM25"
+      },
+      "5": {
+        "label": "TH100",
+        "label_en": "TH100"
+      },
+      "6": {
+        "label": "TH25",
+        "label_en": "TH25"
+      },
+      "7": {
+        "label": "TH50",
+        "label_en": "TH50"
+      },
+      "8": {
+        "label": "TH75",
+        "label_en": "TH75"
+      },
+      "9": {
+        "label": "TS100",
+        "label_en": "TS100"
+      }
+    },
+    "MFDEMAND:CALCULTATION_TYPE": {
+      "0": {
+        "label": "Triệt tiêu",
+        "label_en": "Triệt tiêu"
+      },
+      "1": {
+        "label": "Max",
+        "label_en": "Max"
+      },
+      "2": {
+        "label": "Tổng",
+        "label_en": "Tổng"
+      }
+    },
+    "MFDEMAND:LOAI_KY": {
+      "D": {
+        "label": "Ngày",
+        "label_en": "Day"
+      },
+      "M": {
+        "label": "Tháng",
+        "label_en": "Month"
+      },
+      "S": {
+        "label": "Ca",
+        "label_en": "Shift"
+      },
+      "W": {
+        "label": "Tuần",
+        "label_en": "Week"
+      }
+    },
+    "MFDMFC:FILE": {
+      "\\Reports\\dmfc_import_mau1.xlsx": {
+        "label": "\\Reports\\dmfc_import_mau1.xlsx",
+        "label_en": "\\Reports\\dmfc_import_mau1.xlsx"
+      },
+      "\\Reports\\dmfc_import_mau2.xlsx": {
+        "label": "\\Reports\\dmfc_import_mau2.xlsx",
+        "label_en": "\\Reports\\dmfc_import_mau2.xlsx"
+      }
+    },
+    "MFDMFC:LOAI_DU_BAO": {
+      "1": {
+        "label": "MG",
+        "label_en": "MG"
+      },
+      "2": {
+        "label": "FC",
+        "label_en": "FC"
+      },
+      "3": {
+        "label": "PG",
+        "label_en": "PG"
+      },
+      "4": {
+        "label": "Pending",
+        "label_en": "Pending"
+      },
+      "5": {
+        "label": "FC Survey",
+        "label_en": "FC Survey"
+      },
+      "6": {
+        "label": "MT/Event",
+        "label_en": "MT/Event"
+      }
+    },
+    "MFDMFC:LOAI_KY": {
+      "D": {
+        "label": "Ngày",
+        "label_en": "Ngày"
+      },
+      "M": {
+        "label": "Tháng",
+        "label_en": "Tháng"
+      },
+      "W": {
+        "label": "Tuần",
+        "label_en": "Tuần"
+      }
+    },
+    "MFDMKYKH:LOAI_KY": {
+      "D": {
+        "label": "Ngày",
+        "label_en": "Ngày"
+      },
+      "M": {
+        "label": "Tháng",
+        "label_en": "Tháng"
+      },
+      "W": {
+        "label": "Tuần",
+        "label_en": "Tuần"
+      },
+      "Y": {
+        "label": "Năm",
+        "label_en": "Năm"
+      }
+    },
+    "MFDMPPMPS:LOAI_TON": {
+      "0": {
+        "label": "Tồn kho đầu kỳ",
+        "label_en": "Tồn kho đầu kỳ"
+      },
+      "1": {
+        "label": "Tồn kho kế hoạch",
+        "label_en": "Tồn kho kế hoạch"
+      }
+    },
+    "MFDMPPMPS:NC_BAN": {
+      "0": {
+        "label": "Triệt tiêu",
+        "label_en": "Triệt tiêu"
+      },
+      "1": {
+        "label": "Max",
+        "label_en": "Max"
+      },
+      "2": {
+        "label": "Tổng",
+        "label_en": "Tổng"
+      }
+    },
+    "MFDMPPMPS:LOAI_KY": {
+      "D": {
+        "label": "Ngày",
+        "label_en": "Ngày"
+      },
+      "M": {
+        "label": "Tháng",
+        "label_en": "Tháng"
+      },
+      "W": {
+        "label": "Tuần",
+        "label_en": "Tuần"
+      }
+    },
+    "MFDMPPMRP:NC_VT": {
+      "0": {
+        "label": "Nhu cầu thành phẩm",
+        "label_en": "Nhu cầu thành phẩm"
+      },
+      "1": {
+        "label": "Nhu cầu vật tư",
+        "label_en": "Nhu cầu vật tư"
+      }
+    },
+    "MFDMPPMRP:LOAI_TON": {
+      "0": {
+        "label": "Tồn kho đầu kỳ",
+        "label_en": "Tồn kho đầu kỳ"
+      },
+      "1": {
+        "label": "Tồn kho kế hoạch",
+        "label_en": "Tồn kho kế hoạch"
+      }
+    },
+    "MFDMPPMRP:NC_SP": {
+      "0": {
+        "label": "Dự báo",
+        "label_en": "Dự báo"
+      },
+      "1": {
+        "label": "Kế hoạch sản xuất",
+        "label_en": "Kế hoạch sản xuất"
+      }
+    },
+    "MFDMPPMRP:LOAI_KY": {
+      "D": {
+        "label": "Ngày",
+        "label_en": "Ngày"
+      },
+      "M": {
+        "label": "Tháng",
+        "label_en": "Tháng"
+      },
+      "W": {
+        "label": "Tuần",
+        "label_en": "Tuần"
+      }
+    },
+    "MFDMVT:QL_QC": {
+      "0": {
+        "label": "0 - Không bắt buộc QC",
+        "label_en": "0 - Không bắt buộc QC"
+      },
+      "1": {
+        "label": "1 - QC trước nhập kho",
+        "label_en": "1 - QC trước nhập kho"
+      },
+      "2": {
+        "label": "2 - QC sau nhập kho",
+        "label_en": "2 - QC sau nhập kho"
+      }
+    },
+    "MFDMVT:KIEU_SX": {
+      "0": {
+        "label": "Không tự động",
+        "label_en": "Không tự động"
+      },
+      "1": {
+        "label": "Tự động",
+        "label_en": "Tự động"
+      }
+    },
+    "MFDMVT:QL_SERI": {
+      "0": {
+        "label": "0 - Không quản lý serial",
+        "label_en": "0 - Không quản lý serial"
+      },
+      "1": {
+        "label": "1 - Trên tất cả giao dịch",
+        "label_en": "1 - Trên tất cả giao dịch"
+      },
+      "2": {
+        "label": "2 - Trên giao dịch xuất bán",
+        "label_en": "2 - Trên giao dịch xuất bán"
+      }
+    },
+    "MFDMVT:KIEU_TH": {
+      "0": {
+        "label": "Mua hàng",
+        "label_en": "Mua hàng"
+      },
+      "1": {
+        "label": "Sản xuất",
+        "label_en": "Sản xuất"
+      }
+    },
+    "MFDMVT:DS_GIA_TON": {
+      "0": {
+        "label": "0 - Không tính giá vốn",
+        "label_en": "0 - Không tính giá vốn"
+      },
+      "1": {
+        "label": "1 - Trung bình tháng",
+        "label_en": "1 - Trung bình tháng"
+      },
+      "2": {
+        "label": "2 - Đích danh",
+        "label_en": "2 - Đích danh"
+      },
+      "3": {
+        "label": "3 - Nhập trước xuất trước",
+        "label_en": "3 - Nhập trước xuất trước"
+      },
+      "4": {
+        "label": "4 - Trung bình di động",
+        "label_en": "4 - Trung bình di động"
+      }
+    },
+    "MFDMVT:KIEU_DH": {
+      "0": {
+        "label": "Không tự động",
+        "label_en": "Không tự động"
+      },
+      "1": {
+        "label": "Tự động",
+        "label_en": "Tự động"
+      }
+    },
+    "MFDMVT:QL_LO": {
+      "0": {
+        "label": "0 - Không quản lý lô",
+        "label_en": "0 - Không quản lý lô"
+      },
+      "1": {
+        "label": "1 - Trên tất cả giao dịch",
+        "label_en": "1 - Trên tất cả giao dịch"
+      },
+      "2": {
+        "label": "2 - Trên giao dịch xuất bán",
+        "label_en": "2 - Trên giao dịch xuất bán"
+      }
+    },
+    "MFDMVT:KIEU_TON_AN_TOAN": {
+      "1": {
+        "label": "Số lượng cố định",
+        "label_en": "Số lượng cố định"
+      },
+      "2": {
+        "label": "Linh hoạt",
+        "label_en": "Linh hoạt"
+      }
+    },
+    "MFLISTSTATION:OI_FORM_ID": {
+      "OIScreenMultipleLineDuc": {
+        "label": "Màn hình thực thi sản xuất CĐ đúc",
+        "label_en": "Màn hình thực thi sản xuất CĐ đúc"
+      },
+      "OIScreenMultipleLineHIL": {
+        "label": "Màn hình thực thi sản xuất CĐ hot/ in/ LR",
+        "label_en": "Màn hình thực thi sản xuất CĐ hot/ in/ LR"
+      },
+      "OIScreenMultipleLineLT2": {
+        "label": "Màn hình thực thi sản xuất/ dây chuyền liên tục (Cấp NVL trước kết thúc phiên)",
+        "label_en": "Màn hình thực thi sản xuất/ dây chuyền liên tục (Cấp NVL trước kết thúc phiên)"
+      },
+      "OIScreenMultipleLineRS232": {
+        "label": "Màn hình thực thi sản xuất/ dây chuyền liên tục RS232",
+        "label_en": "Màn hình thực thi sản xuất/ dây chuyền liên tục RS232"
+      }
+    },
+    "MFLISTSTATION:OI_FORM_ID1": {
+      "OIScreenMultipleLineLT": {
+        "label": "Màn hình thực thi sản xuất/ dây chuyền liên tục",
+        "label_en": "Màn hình thực thi sản xuất/ dây chuyền liên tục"
+      }
+    },
+    "MFTKHNVL:LOAI_KY": {
+      "D": {
+        "label": "Ngày",
+        "label_en": "Day"
+      },
+      "M": {
+        "label": "Tháng",
+        "label_en": "Month"
+      },
+      "W": {
+        "label": "Tuần",
+        "label_en": "Week"
+      }
+    },
+    "MFTKHSX:LOAI_KY": {
+      "D": {
+        "label": "Ngày",
+        "label_en": "Day"
+      },
+      "M": {
+        "label": "Tháng",
+        "label_en": "Month"
+      },
+      "W": {
+        "label": "Tuần",
+        "label_en": "Week"
+      }
+    },
+    "OI:PHAN_LOAI": {
+      "0": {
+        "label": "Tất cả",
+        "label_en": "Tất cả"
+      },
+      "1": {
+        "label": "NG trong SX",
+        "label_en": "NG trong SX"
+      },
+      "2": {
+        "label": "NG bỏ shot",
+        "label_en": "NG bỏ shot"
+      }
+    },
+    "OQC:TYPE": {
+      "11": {
+        "label": "11- OK",
+        "label_en": ""
+      },
+      "12": {
+        "label": "12- NG",
+        "label_en": ""
+      },
+      "2": {
+        "label": "2- OQC xác nhận",
+        "label_en": ""
+      },
+      "3": {
+        "label": "3- OQC NG",
+        "label_en": ""
+      }
+    },
+    "OQC:STATUS": {
+      "1": {
+        "label": "1 - Chờ QC",
+        "label_en": ""
+      },
+      "3": {
+        "label": "3 - OK",
+        "label_en": ""
+      },
+      "5": {
+        "label": "5 - NG",
+        "label_en": ""
+      },
+      "6": {
+        "label": "6 - Chờ xử lý",
+        "label_en": ""
+      }
+    },
+    "OQC:TYPE_ST": {
+      "1": {
+        "label": "1 - Chờ QC",
+        "label_en": ""
+      },
+      "100": {
+        "label": "Tất cả",
+        "label_en": ""
+      },
+      "3": {
+        "label": "3 - OK",
+        "label_en": ""
+      },
+      "5": {
+        "label": "5 - NG",
+        "label_en": ""
+      },
+      "6": {
+        "label": "6 - Chờ xử lý",
+        "label_en": ""
+      }
+    },
+    "PHANBOTGDUNG:STATUS": {
+      "0": {
+        "label": "Chưa phân bổ",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Đang phân bổ",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Đã phân bổ",
+        "label_en": ""
+      }
+    },
+    "PNA:BANG_GIA": {
+      "1": {
+        "label": "Bảng giá mua",
+        "label_en": "Bảng giá mua"
+      },
+      "2": {
+        "label": "Giá mua lần cuối",
+        "label_en": "Giá mua lần cuối"
+      }
+    },
+    "PNDNVLHANDY:LOT_PREFIX": {
+      "1": {
+        "label": "NS",
+        "label_en": "NS"
+      },
+      "2": {
+        "label": "NSTK",
+        "label_en": "NSTK"
+      },
+      "3": {
+        "label": "TR",
+        "label_en": "TR"
+      },
+      "4": {
+        "label": "TH",
+        "label_en": "TH"
+      },
+      "5": {
+        "label": "TM",
+        "label_en": "TM"
+      },
+      "6": {
+        "label": "TS",
+        "label_en": "TS"
+      }
+    },
+    "PNDNVLHANDY:LOAI_NVL": {
+      "LKNL": {
+        "label": "Linh kiện nhập lại",
+        "label_en": "Linh kiện nhập lại"
+      },
+      "TSXC": {
+        "label": "Tái sinh xay chậm",
+        "label_en": "Tái sinh xay chậm"
+      }
+    },
+    "PO1:BANG_GIA": {
+      "1": {
+        "label": "Bảng giá mua",
+        "label_en": "Bảng giá mua"
+      },
+      "2": {
+        "label": "Giá mua lần cuối",
+        "label_en": "Giá mua lần cuối"
+      }
+    },
+    "PO1:LOAIDH": {
+      "false": {
+        "label": "Đơn hàng gốc",
+        "label_en": "Đơn hàng gốc"
+      },
+      "true": {
+        "label": "Đơn hàng revise",
+        "label_en": "Đơn hàng revise"
+      }
+    },
+    "POBANGCANDOIPSCONGNO:GROUP": {
+      "nh_kh1": {
+        "label": "Nhóm khách 1",
+        "label_en": "Nhóm khách 1"
+      },
+      "nh_kh2": {
+        "label": "Nhóm khách 2",
+        "label_en": "Nhóm khách 2"
+      },
+      "nh_kh3": {
+        "label": "Nhóm khách 3",
+        "label_en": "Nhóm khách 3"
+      }
+    },
+    "POBCNHAP2CT:GROUP": {
+      "ma_kh": {
+        "label": "Nhà cung cấp",
+        "label_en": "Nhà cung cấp"
+      },
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vt 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vt 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vt 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vt 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vt 5"
+      },
+      "nh_vt6": {
+        "label": "Nhóm VT 6",
+        "label_en": "Nhóm vt 6"
+      },
+      "nh_vt7": {
+        "label": "Nhóm VT 7",
+        "label_en": "Nhóm vt 7"
+      }
+    },
+    "POBCNHAP2CT:GROUP_FIELD": {
+      "ma_kh": {
+        "label": "dmkh,ma_kh,ten_kh,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      },
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": "Sử dụng để group động trong báo cáo"
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt6": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt7": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "POBKXUATTRA:GROUP": {
+      "ma_kh": {
+        "label": "Mã nhà cung cấp",
+        "label_en": "Mã nhà cung cấp"
+      },
+      "ma_vt": {
+        "label": "Mã vật tư",
+        "label_en": "Mã vật tư"
+      }
+    },
+    "POSOCTCONGNO1NCC:ISDETAIL": {
+      "0": {
+        "label": "Không",
+        "label_en": "Không"
+      },
+      "1": {
+        "label": "Có chi tiết",
+        "label_en": "Có chi tiết"
+      }
+    },
+    "POSTATUS:GROUP_FIELD": {
+      "ma_kh": {
+        "label": "dmkh,ma_kh,ten_kh,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      },
+      "ma_vt": {
+        "label": "dmvt,ma_vt,ten_vt,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      }
+    },
+    "POSTATUS:GROUP": {
+      "ma_kh": {
+        "label": "Nhà cung cấp",
+        "label_en": "Nhà cung cấp"
+      },
+      "ma_vt": {
+        "label": "Mã hàng",
+        "label_en": "Mã hàng"
+      }
+    },
+    "POTHNHAP:GROUP": {
+      "loai_vt": {
+        "label": "Loại vật tư",
+        "label_en": "Loại vật tư"
+      },
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vật tư 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vật tư 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vật tư 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vật tư 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vật tư 5"
+      }
+    },
+    "POTHNHAP:GROUP_FIELD": {
+      "loai_vt": {
+        "label": "dmloaivt,ma_loai_vt,ten_loai_vt,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      },
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "PQC:FILE": {
+      "\\Reports/Phiếu_PQC_template.xlsx": {
+        "label": "\\Reports/Phiếu_PQC_template.xlsx",
+        "label_en": "\\Reports/Phiếu_PQC_template.xlsx"
+      }
+    },
+    "PQC:GIACONG_PQC": {
+      "0": {
+        "label": "0 - Không",
+        "label_en": "0 - Không"
+      },
+      "1": {
+        "label": "1 - Có",
+        "label_en": "1 - Có"
+      }
+    },
+    "PQC:KETQUA_PQC": {
+      "1": {
+        "label": "OK",
+        "label_en": "OK"
+      },
+      "2": {
+        "label": "NG",
+        "label_en": "NG"
+      },
+      "3": {
+        "label": "NG nhân nhượng sử dụng",
+        "label_en": "NG nhân nhượng sử dụng"
+      }
+    },
+    "PQC:LOT_PQC": {
+      "12": {
+        "label": "12 - Lot 12H",
+        "label_en": "12 - Lot 12H"
+      },
+      "4": {
+        "label": "4 - Lot 4H",
+        "label_en": "4 - Lot 4H"
+      }
+    },
+    "PR1:BANG_GIA": {
+      "1": {
+        "label": "Bảng giá mua",
+        "label_en": "Bảng giá mua"
+      },
+      "2": {
+        "label": "Giá mua lần cuối",
+        "label_en": "Giá mua lần cuối"
+      }
+    },
+    "QC1:KETQUA_QC": {
+      "1": {
+        "label": "OK",
+        "label_en": "OK"
+      },
+      "2": {
+        "label": "NG",
+        "label_en": "NG"
+      },
+      "3": {
+        "label": "NG nhân nhượng sử dụng",
+        "label_en": "NG nhân nhượng sử dụng"
+      }
+    },
+    "QCBKCTLOI:GROUP": {
+      "0": {
+        "label": "Không",
+        "label_en": "Không"
+      },
+      "1": {
+        "label": "Có",
+        "label_en": "Có"
+      }
+    },
+    "QCBKCTLOI:LOAIPHIEU": {
+      "0": {
+        "label": "IQC",
+        "label_en": "IQC"
+      },
+      "1": {
+        "label": "PQC",
+        "label_en": "PQC"
+      }
+    },
+    "QCBKIQCIPQC:LOAIPHIEU": {
+      "0": {
+        "label": "IQC",
+        "label_en": "IQC"
+      },
+      "1": {
+        "label": "PQC",
+        "label_en": "PQC"
+      }
+    },
+    "QCBKIQCIPQC:GROUP": {
+      "0": {
+        "label": "Không",
+        "label_en": "Không"
+      },
+      "1": {
+        "label": "Có",
+        "label_en": "Có"
+      }
+    },
+    "QCC:PS_QCC": {
+      "0": {
+        "label": "IQC",
+        "label_en": "IQC"
+      },
+      "1": {
+        "label": "SQA",
+        "label_en": "IQC"
+      },
+      "2": {
+        "label": "ProLine",
+        "label_en": "ProLine"
+      },
+      "3": {
+        "label": "Khách hàng của Khách hàng",
+        "label_en": "Khách hàng của Khách hàng"
+      }
+    },
+    "QCC:PAXLKH": {
+      "1": {
+        "label": "Sorting / Rework",
+        "label_en": "Sorting / Rework"
+      },
+      "2": {
+        "label": "Đổi trả - Giao bù",
+        "label_en": "Đổi trả - Giao bù"
+      },
+      "3": {
+        "label": "KH chấp nhận đặc biệt",
+        "label_en": "KH chấp nhận đặc biệt"
+      },
+      "4": {
+        "label": "Thuê ngoài sorting",
+        "label_en": "Thuê ngoài sorting"
+      },
+      "5": {
+        "label": "Hủy tại khách hàng",
+        "label_en": "Hủy tại khách hàng"
+      }
+    },
+    "QCC:CLAIM_QCC": {
+      "1": {
+        "label": "Claim card",
+        "label_en": "Claim card"
+      },
+      "2": {
+        "label": "Inform Destination",
+        "label_en": "Inform Destination"
+      }
+    },
+    "QCC:TT_KH_QCC": {
+      "1": {
+        "label": "Done",
+        "label_en": "Done"
+      },
+      "2": {
+        "label": "Doing",
+        "label_en": "Doing"
+      },
+      "3": {
+        "label": "Pending",
+        "label_en": "Pending"
+      }
+    },
+    "QCC:DANH_GIA": {
+      "1": {
+        "label": "OK",
+        "label_en": "OK"
+      },
+      "2": {
+        "label": "NG",
+        "label_en": "NG"
+      }
+    },
+    "QCC:PAXLHTMP": {
+      "1": {
+        "label": "Sorting / Rework",
+        "label_en": "Sorting / Rework"
+      },
+      "2": {
+        "label": "KH chấp nhận đặc biệt",
+        "label_en": "KH chấp nhận đặc biệt"
+      },
+      "3": {
+        "label": "Chờ xác nhận đánh giá",
+        "label_en": "Chờ xác nhận đánh giá"
+      },
+      "4": {
+        "label": "Hủy",
+        "label_en": "Hủy"
+      }
+    },
+    "QCC:RANK_QCC": {
+      "1": {
+        "label": "RANK A",
+        "label_en": "RANK A"
+      },
+      "2": {
+        "label": "RANK B",
+        "label_en": "RANK B"
+      },
+      "3": {
+        "label": "RANK C",
+        "label_en": "RANK C"
+      },
+      "4": {
+        "label": "RANK S",
+        "label_en": "RANK S"
+      }
+    },
+    "QCDMCHITIEU:KIEU_DU_LIEU": {
+      "0": {
+        "label": "Kí tự",
+        "label_en": "Kí tự"
+      },
+      "1": {
+        "label": "Số nguyên",
+        "label_en": "Số nguyên"
+      },
+      "2": {
+        "label": "Số thập phân",
+        "label_en": "Số thập phân"
+      }
+    },
+    "QCDMCHITIEU:KIEU_SO_SANH": {
+      "0": {
+        "label": "Không chọn",
+        "label_en": "Không chọn"
+      },
+      "1": {
+        "label": "Trong khoảng",
+        "label_en": "Trong khoảng"
+      },
+      "2": {
+        "label": ">",
+        "label_en": ">"
+      },
+      "3": {
+        "label": "<",
+        "label_en": "<"
+      },
+      "4": {
+        "label": ">=",
+        "label_en": ">="
+      },
+      "5": {
+        "label": "<=",
+        "label_en": "<="
+      },
+      "6": {
+        "label": "=",
+        "label_en": "="
+      }
+    },
+    "REPORT:GROUP_YN": {
+      "0": {
+        "label": "Không",
+        "label_en": "Không"
+      },
+      "1": {
+        "label": "Có",
+        "label_en": "Có"
+      }
+    },
+    "REPORT:TINH_TRANG": {
+      "0": {
+        "label": "Tất cả",
+        "label_en": "All"
+      },
+      "1": {
+        "label": "Chưa hoàn thành chỉ thị",
+        "label_en": "Not export"
+      },
+      "2": {
+        "label": "Đã chỉ thị lô",
+        "label_en": "Exported"
+      }
+    },
+    "REPORT:LOAI_DC": {
+      "0": {
+        "label": "Nhập",
+        "label_en": "Nhập"
+      },
+      "1": {
+        "label": "Xuất",
+        "label_en": "Xuất"
+      }
+    },
+    "RQ1:BANG_GIA": {
+      "1": {
+        "label": "Giá bán buôn",
+        "label_en": "Giá bán buôn"
+      },
+      "2": {
+        "label": "Giá bán lẻ",
+        "label_en": "Giá bán lẻ"
+      }
+    },
+    "SO1:PHANLOAI": {
+      "1": {
+        "label": "1 - PO",
+        "label_en": "1 - PO"
+      },
+      "2": {
+        "label": "2 - AO",
+        "label_en": "2 - AO"
+      },
+      "3": {
+        "label": "3 - PO Survey",
+        "label_en": "3 - PO Survey"
+      },
+      "4": {
+        "label": "4 - Event",
+        "label_en": "4 - Event"
+      }
+    },
+    "SO1:LOAIDH": {
+      "false": {
+        "label": "Đơn hàng gốc",
+        "label_en": "Đơn hàng gốc"
+      },
+      "true": {
+        "label": "Đơn hàng revise",
+        "label_en": "Đơn hàng revise"
+      }
+    },
+    "SOBANGCANDOIPSCONGNO:GROUP": {
+      "nh_kh1": {
+        "label": "Nhóm khách 1",
+        "label_en": "Nhóm khách 1"
+      },
+      "nh_kh2": {
+        "label": "Nhóm khách 2",
+        "label_en": "Nhóm khách 2"
+      },
+      "nh_kh3": {
+        "label": "Nhóm khách 3",
+        "label_en": "Nhóm khách 3"
+      }
+    },
+    "SOBC2CHITIEU:PHAT_SINH_DC": {
+      "0": {
+        "label": "Không tính phát sinh điều chuyển kho",
+        "label_en": ""
+      },
+      "1": {
+        "label": "Tính phát sinh điều chuyển kho",
+        "label_en": ""
+      }
+    },
+    "SOBC2CHITIEU:LOAIBC": {
+      "1": {
+        "label": "Doanh số bán hàng",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Doanh số bán hàng sau trả lại",
+        "label_en": ""
+      }
+    },
+    "SOBC2CHITIEU:DETAILBY": {
+      "ma_du": {
+        "label": "Theo nhân viên bán hàng",
+        "label_en": ""
+      },
+      "ma_kh": {
+        "label": "Theo khách hàng",
+        "label_en": ""
+      },
+      "ma_nvbh": {
+        "label": "Theo nhân viên bán hàng",
+        "label_en": ""
+      },
+      "ma_nx": {
+        "label": "Theo dạng nhập xuất",
+        "label_en": ""
+      },
+      "ma_vt": {
+        "label": "Theo mặt hàng",
+        "label_en": ""
+      },
+      "ma_vv": {
+        "label": "Theo vụ việc",
+        "label_en": ""
+      }
+    },
+    "SOBC2CHITIEU:GROUP_FIELD": {
+      "ma_kh": {
+        "label": "dmkh,ma_kh,ten_kh,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      },
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": "Sử dụng để group động trong báo cáo"
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "SOBC2CHITIEU:GROUP": {
+      "ma_kh": {
+        "label": "Khách hàng",
+        "label_en": ""
+      },
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": ""
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": ""
+      }
+    },
+    "SOBCBHCOSTDOWN:GROUP_FIELD": {
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": "Sử dụng để group động trong báo cáo"
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "SOBCBHCOSTDOWN:GROUP": {
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vt 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vt 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vt 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vt 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vt 5"
+      }
+    },
+    "SOBCDSTHEONHOMVT:GROUP": {
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vật tư 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vật tư 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vật tư 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vật tư 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vật tư 5"
+      }
+    },
+    "SOBCPTTHOIGIAN:KIEU_BC": {
+      "1": {
+        "label": "Ngày",
+        "label_en": "Date"
+      },
+      "2": {
+        "label": "Tuần",
+        "label_en": "Week"
+      },
+      "3": {
+        "label": "Tháng",
+        "label_en": "Month"
+      },
+      "4": {
+        "label": "Quý",
+        "label_en": "Quarter"
+      },
+      "5": {
+        "label": "Nửa năm",
+        "label_en": "Half a year"
+      },
+      "6": {
+        "label": "Năm",
+        "label_en": "Year"
+      }
+    },
+    "SOBCPTTHOIGIAN:GROUP_FIELD": {
+      "loai_vt": {
+        "label": "dmloaivt,ma_loai_vt,ten_loai_vt,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      },
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "SOBCPTTHOIGIAN:GROUP": {
+      "loai_vt": {
+        "label": "Loại vật tư",
+        "label_en": "Loại vật tư"
+      },
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vật tư 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vật tư 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vật tư 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vật tư 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vật tư 5"
+      }
+    },
+    "SOBCTINHTRANGDH:GROUP": {
+      "ma_kh": {
+        "label": "Khách hàng",
+        "label_en": "Khách hàng"
+      },
+      "ma_vt": {
+        "label": "Mã hàng",
+        "label_en": "Mã hàng"
+      },
+      "so_ct": {
+        "label": "Đơn hàng",
+        "label_en": "Đơn hàng"
+      }
+    },
+    "SOBCTONGHOPBH:KIEU_BC": {
+      "1": {
+        "label": "Ngày",
+        "label_en": "Date"
+      },
+      "2": {
+        "label": "Tuần",
+        "label_en": "Week"
+      },
+      "3": {
+        "label": "Tháng",
+        "label_en": "Month"
+      },
+      "4": {
+        "label": "Quý",
+        "label_en": "Quarter"
+      },
+      "5": {
+        "label": "Nửa năm",
+        "label_en": "Half a year"
+      },
+      "6": {
+        "label": "Năm",
+        "label_en": "Year"
+      }
+    },
+    "SOBCTONGHOPBH:GROUP": {
+      "ma_kh": {
+        "label": "Mã Khách hàng",
+        "label_en": "Mã khách hàng"
+      },
+      "nh_kh1": {
+        "label": "Nhóm KH 1",
+        "label_en": "Nhóm khách hàng 1"
+      },
+      "nh_kh2": {
+        "label": "Nhóm KH 2",
+        "label_en": "Nhóm khách hàng 2"
+      },
+      "nh_kh3": {
+        "label": "Nhóm KH 3",
+        "label_en": "Nhóm khách hàng 3"
+      },
+      "nh_kh4": {
+        "label": "Nhóm KH 4",
+        "label_en": "Nhóm khách hàng 4"
+      },
+      "nh_kh5": {
+        "label": "Nhóm KH 5",
+        "label_en": "Nhóm khách hàng 5"
+      }
+    },
+    "SOBCTONGHOPBH:GROUP_FIELD": {
+      "nh_kh1": {
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_kh2": {
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_kh3": {
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_kh4": {
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_kh5": {
+        "label": "dmnhkh,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "SOBKDUBAOTIEUTHU:STATUS_FC": {
+      "0": {
+        "label": "Không sử dụng",
+        "label_en": "Không sử dụng"
+      },
+      "1": {
+        "label": "Sử dụng",
+        "label_en": "Sử dụng"
+      },
+      "2": {
+        "label": "Tất cả",
+        "label_en": "Tất cả"
+      }
+    },
+    "SODSKHTHEONHOMVT:DETAIL": {
+      "ma_vt": {
+        "label": "Mã hàng",
+        "label_en": "Mã hàng"
+      },
+      "nh_vt1": {
+        "label": "Nhóm hàng 1",
+        "label_en": "Nhóm hàng 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm hàng 2",
+        "label_en": "Nhóm hàng 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm hàng 3",
+        "label_en": "Nhóm hàng 3"
+      }
+    },
+    "SODSKHTHEONHOMVT:GROUP": {
+      "ma_vt": {
+        "label": "Mã hàng",
+        "label_en": "Mã hàng"
+      },
+      "nh_vt1": {
+        "label": "Nhóm hàng 1",
+        "label_en": "Nhóm hàng 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm hàng 2",
+        "label_en": "Nhóm hàng 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm hàng 3",
+        "label_en": "Nhóm hàng 3"
+      }
+    },
+    "SOSOCTCONGNO1KH:ISDETAIL": {
+      "0": {
+        "label": "Không",
+        "label_en": "Không"
+      },
+      "1": {
+        "label": "Có chi tiết",
+        "label_en": "Có chi tiết"
+      }
+    },
+    "SOTH1:GROUP": {
+      "loai_vt": {
+        "label": "Loại vật tư",
+        "label_en": "Loại vật tư"
+      },
+      "nh_vt1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm vật tư 1"
+      },
+      "nh_vt2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm vật tư 2"
+      },
+      "nh_vt3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm vật tư 3"
+      },
+      "nh_vt4": {
+        "label": "Nhóm VT 4",
+        "label_en": "Nhóm vật tư 4"
+      },
+      "nh_vt5": {
+        "label": "Nhóm VT 5",
+        "label_en": "Nhóm vật tư 5"
+      }
+    },
+    "SOTH1:GROUP_FIELD": {
+      "loai_vt": {
+        "label": "dmloaivt,ma_loai_vt,ten_loai_vt,0",
+        "label_en": "ten bảng,tên cột mã,tên cột tên,dm loại (kh,vt) yn"
+      },
+      "nh_vt1": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt2": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt3": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt4": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      },
+      "nh_vt5": {
+        "label": "dmnhvt,ma_nh,ten_nh,1",
+        "label_en": ""
+      }
+    },
+    "SOTHUCHIENDSKH:GROUP": {
+      "0": {
+        "label": "Không phân nhóm",
+        "label_en": "Không phân nhóm"
+      },
+      "1": {
+        "label": "Nhóm VT 1",
+        "label_en": "Nhóm hàng 1"
+      },
+      "2": {
+        "label": "Nhóm VT 2",
+        "label_en": "Nhóm hàng 2"
+      },
+      "3": {
+        "label": "Nhóm VT 3",
+        "label_en": "Nhóm hàng 3"
+      }
+    },
+    "SYS:STYLE_GRID": {
+      "0": {
+        "label": "",
+        "label_en": ""
+      },
+      "CHECKBOX": {
+        "label": "CHECKBOX",
+        "label_en": "CHECKBOX"
+      },
+      "CHECKBOX_DISABLED": {
+        "label": "CHECKBOX_DISABLED",
+        "label_en": "CHECKBOX_DISABLED"
+      },
+      "FORMAT_DATE_GRID": {
+        "label": "FORMAT_DATE_GRID",
+        "label_en": "FORMAT_DATE_GRID"
+      },
+      "FORMAT_GIA": {
+        "label": "FORMAT_GIA",
+        "label_en": "FORMAT_GIA"
+      },
+      "FORMAT_PHONE": {
+        "label": "FORMAT_PHONE",
+        "label_en": "FORMAT_PHONE"
+      },
+      "FORMAT_SL": {
+        "label": "FORMAT_SL",
+        "label_en": "FORMAT_SL"
+      },
+      "FORMAT_TIEN": {
+        "label": "FORMAT_TIEN",
+        "label_en": "FORMAT_TIEN"
+      },
+      "SELECT": {
+        "label": "SELECT",
+        "label_en": "SELECT"
+      },
+      "TIME": {
+        "label": "TIME",
+        "label_en": "TIME"
+      }
+    },
+    "SYS:PRINT_REP": {
+      "0": {
+        "label": "Bỏ qua dòng tổng cộng",
+        "label_en": "Bỏ qua dòng tổng cộng"
+      },
+      "1": {
+        "label": "In dòng tổng cộng",
+        "label_en": "In dòng tổng cộng"
+      }
+    },
+    "SYS:MON": {
+      "01": {
+        "label": "Tháng 1",
+        "label_en": "January"
+      },
+      "02": {
+        "label": "Tháng 2",
+        "label_en": "February"
+      },
+      "03": {
+        "label": "Tháng 3",
+        "label_en": "March"
+      },
+      "04": {
+        "label": "Tháng 4",
+        "label_en": "April"
+      },
+      "05": {
+        "label": "Tháng 5",
+        "label_en": "May"
+      },
+      "06": {
+        "label": "Tháng 6",
+        "label_en": "June"
+      },
+      "07": {
+        "label": "Tháng 7",
+        "label_en": "July"
+      },
+      "08": {
+        "label": "Tháng 8",
+        "label_en": "August"
+      },
+      "09": {
+        "label": "Tháng 9",
+        "label_en": "September"
+      },
+      "10": {
+        "label": "Tháng 10",
+        "label_en": "October"
+      },
+      "11": {
+        "label": "Tháng 11",
+        "label_en": "November"
+      },
+      "12": {
+        "label": "Tháng 12",
+        "label_en": "December"
+      }
+    },
+    "SYS:DAY": {
+      "1": {
+        "label": "1",
+        "label_en": "1"
+      },
+      "10": {
+        "label": "10",
+        "label_en": "10"
+      },
+      "11": {
+        "label": "11",
+        "label_en": "11"
+      },
+      "12": {
+        "label": "12",
+        "label_en": "12"
+      },
+      "13": {
+        "label": "13",
+        "label_en": "13"
+      },
+      "14": {
+        "label": "14",
+        "label_en": "14"
+      },
+      "15": {
+        "label": "15",
+        "label_en": "15"
+      },
+      "16": {
+        "label": "16",
+        "label_en": "16"
+      },
+      "17": {
+        "label": "17",
+        "label_en": "17"
+      },
+      "18": {
+        "label": "18",
+        "label_en": "18"
+      },
+      "19": {
+        "label": "19",
+        "label_en": "19"
+      },
+      "2": {
+        "label": "2",
+        "label_en": "2"
+      },
+      "20": {
+        "label": "20",
+        "label_en": "20"
+      },
+      "21": {
+        "label": "21",
+        "label_en": "21"
+      },
+      "22": {
+        "label": "22",
+        "label_en": "22"
+      },
+      "23": {
+        "label": "23",
+        "label_en": "23"
+      },
+      "24": {
+        "label": "24",
+        "label_en": "24"
+      },
+      "25": {
+        "label": "25",
+        "label_en": "25"
+      },
+      "26": {
+        "label": "26",
+        "label_en": "26"
+      },
+      "27": {
+        "label": "27",
+        "label_en": "27"
+      },
+      "28": {
+        "label": "28",
+        "label_en": "28"
+      },
+      "29": {
+        "label": "29",
+        "label_en": "29"
+      },
+      "3": {
+        "label": "3",
+        "label_en": "3"
+      },
+      "30": {
+        "label": "30",
+        "label_en": "30"
+      },
+      "31": {
+        "label": "31",
+        "label_en": "31"
+      },
+      "4": {
+        "label": "4",
+        "label_en": "4"
+      },
+      "5": {
+        "label": "5",
+        "label_en": "5"
+      },
+      "6": {
+        "label": "6",
+        "label_en": "6"
+      },
+      "7": {
+        "label": "7",
+        "label_en": "7"
+      },
+      "8": {
+        "label": "8",
+        "label_en": "8"
+      },
+      "9": {
+        "label": "9",
+        "label_en": "9"
+      }
+    },
+    "SYS:CHART_HIGHT": {
+      "1": {
+        "label": "1",
+        "label_en": "1"
+      },
+      "2": {
+        "label": "2",
+        "label_en": "2"
+      },
+      "3": {
+        "label": "3",
+        "label_en": "3"
+      }
+    },
+    "SYS:CHART_WIDTH": {
+      "1": {
+        "label": "1",
+        "label_en": "1"
+      },
+      "2": {
+        "label": "2",
+        "label_en": "2"
+      },
+      "3": {
+        "label": "3",
+        "label_en": "3"
+      },
+      "4": {
+        "label": "4",
+        "label_en": "4"
+      },
+      "5": {
+        "label": "5",
+        "label_en": "5"
+      },
+      "6": {
+        "label": "6",
+        "label_en": "6"
+      }
+    },
+    "SYS:WEEK": {
+      "1": {
+        "label": "sys_day1",
+        "label_en": "Sunday"
+      },
+      "2": {
+        "label": "sys_day2",
+        "label_en": "Monday"
+      },
+      "3": {
+        "label": "sys_day3",
+        "label_en": "Tuesday"
+      },
+      "4": {
+        "label": "sys_day4",
+        "label_en": "Wednesday"
+      },
+      "5": {
+        "label": "sys_day5",
+        "label_en": "Thurday"
+      },
+      "6": {
+        "label": "sys_day6",
+        "label_en": "Friday"
+      },
+      "7": {
+        "label": "sys_day7",
+        "label_en": "Statuday"
+      }
+    },
+    "SYS:STATUS_CODE": {
+      "200": {
+        "label": "200 - OK",
+        "label_en": "200 - OK"
+      },
+      "400": {
+        "label": "400 - Bad Request",
+        "label_en": "400 - Bad Request"
+      },
+      "401": {
+        "label": "401 - Unauthorized",
+        "label_en": "401 - Unauthorized"
+      },
+      "403": {
+        "label": "403 - Forbidden",
+        "label_en": "403 - Forbidden"
+      },
+      "500": {
+        "label": "500 - Internal Server Error",
+        "label_en": "500 - Internal Server Error"
+      }
+    },
+    "SYS:MAU_BC": {
+      "3": {
+        "label": "Mẫu 3 thuế GTGT",
+        "label_en": "Mẫu 3 thuế GTGT"
+      },
+      "4": {
+        "label": "Mẫu 4 thuế GTGT",
+        "label_en": "Mẫu 4 thuế GTGT"
+      },
+      "5": {
+        "label": "Mẫu 5 thuế GTGT",
+        "label_en": "Mẫu 5 thuế GTGT"
+      }
+    },
+    "SYS:HTTP_ACTION": {
+      "ALOGIN": {
+        "label": "Đăng Nhập",
+        "label_en": "Đăng Nhập"
+      },
+      "BPOST": {
+        "label": "Thêm",
+        "label_en": "Thêm"
+      },
+      "CPUT": {
+        "label": "Sửa",
+        "label_en": "Sửa"
+      },
+      "DELETE": {
+        "label": "Xóa",
+        "label_en": "Xóa"
+      }
+    },
+    "SYS:GROUP": {
+      "dia_chi1": {
+        "label": "Địa chỉ",
+        "label_en": "Địa chỉ"
+      },
+      "ten_loai_quan_he": {
+        "label": "Loại khách hàng",
+        "label_en": "Loại khách hàng"
+      }
+    },
+    "SYS:CHART_TYPE": {
+      "lineChart": {
+        "label": "lineChart",
+        "label_en": "lineChart"
+      },
+      "multiBarChart": {
+        "label": "multiBarChart",
+        "label_en": "multiBarChart"
+      },
+      "multiBarHorizontalChart": {
+        "label": "multiBarHorizontalChart",
+        "label_en": "multiBarHorizontalChart"
+      },
+      "pieChart": {
+        "label": "pieChart",
+        "label_en": "pieChart"
+      }
+    },
+    "SYS:TIME": {
+      "MON": {
+        "label": "sys_month",
+        "label_en": "Tháng"
+      },
+      "QUAR": {
+        "label": "sys_quarter",
+        "label_en": "Quý"
+      },
+      "TODAY": {
+        "label": "sys_today",
+        "label_en": "Hôm nay"
+      },
+      "WEEK": {
+        "label": "sys_week",
+        "label_en": "Tuần"
+      },
+      "YEAR": {
+        "label": "sys_year",
+        "label_en": "Năm"
+      }
+    },
+    "TACHGOPTHUNG:LOAI_THUNG": {
+      "nvl": {
+        "label": "Nguyên vật liệu",
+        "label_en": "Nguyên vật liệu"
+      },
+      "tp": {
+        "label": "Thành phẩm",
+        "label_en": "Thành phẩm"
+      }
+    },
+    "TEMP:GROUP": {
+      "ma_kh": {
+        "label": "Mã KH",
+        "label_en": "Mã KH"
+      },
+      "ngay_ct": {
+        "label": "Ngày CT",
+        "label_en": "Ngày CT"
+      },
+      "so_ct": {
+        "label": "Số CT",
+        "label_en": "Số CT"
+      }
+    },
+    "WOM:STATUS_WO": {
+      "1": {
+        "label": "Chờ duyệt",
+        "label_en": ""
+      },
+      "10": {
+        "label": "Tạm dừng",
+        "label_en": ""
+      },
+      "11": {
+        "label": "Thực hiện",
+        "label_en": ""
+      },
+      "12": {
+        "label": "Hoàn thành",
+        "label_en": ""
+      },
+      "13": {
+        "label": "Đóng",
+        "label_en": ""
+      },
+      "2": {
+        "label": "Duyệt",
+        "label_en": ""
+      }
     }
   }
 }

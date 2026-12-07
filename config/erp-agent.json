@@ -1951,7 +1951,7 @@
         "ph91"
       ],
       "user_param_count": 1,
-      "source_sql": "SELECT h.so_ct AS po_no, h.ma_kh AS supplier, coalesce(k.ten_kh, '') AS supplier_name, coalesce(h.ma_bp, '') AS department, coalesce(h.ma_nvbh, '') AS requester, coalesce(req.ten_kh, '') AS requester_name, coalesce(h.nguoi_phu_trach, '') AS in_charge, coalesce(pic.ten_kh, '') AS in_charge_name, coalesce(cr.user_name, '') AS creator_user, coalesce(cr.ten, '') AS creator_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, d.ngay_yc AS required_date, coalesce(d.dvt, v.dvt, '') AS unit, d.so_luong AS quantity, d.tien AS amount_vnd, d.tien_nt AS amount_orig, d.gia AS unit_price_vnd, h.stt_rec AS doc_id FROM public.ph94 h JOIN public.ct94 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmkh req ON req.ma_kh = h.ma_nvbh LEFT JOIN public.dmkh pic ON pic.ma_kh = h.nguoi_phu_trach LEFT JOIN public.userinfo cr ON cr.user_id = h.user_id0 LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PO1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('0', '14', '15') AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
+      "source_sql": "SELECT h.so_ct AS po_no, h.ma_kh AS supplier, coalesce(k.ten_kh, '') AS supplier_name, coalesce(h.ma_bp, '') AS department, coalesce(h.ma_nvbh, '') AS requester, coalesce(req.ten_kh, '') AS requester_name, coalesce(h.nguoi_phu_trach, '') AS in_charge, coalesce(pic.ten_kh, '') AS in_charge_name, coalesce(cr.user_name, '') AS creator_user, coalesce(cr.ten, '') AS creator_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, nullif(d.ngay_yc::date, DATE '1900-01-01') AS required_date, coalesce(d.dvt, v.dvt, '') AS unit, d.so_luong AS quantity, d.tien AS amount_vnd, d.tien_nt AS amount_orig, d.gia AS unit_price_vnd, h.stt_rec AS doc_id FROM public.ph94 h JOIN public.ct94 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmkh req ON req.ma_kh = h.ma_nvbh LEFT JOIN public.dmkh pic ON pic.ma_kh = h.nguoi_phu_trach LEFT JOIN public.userinfo cr ON cr.user_id = h.user_id0 LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PO1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('0', '14', '15') AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
         "po_no": "po_no",
         "supplier": "supplier",
@@ -2193,7 +2193,7 @@
         "ph94"
       ],
       "user_param_count": 1,
-      "source_sql": "SELECT h.so_ct AS pr_no, h.ngay_ct AS day, d.ngay_yc AS required_date, coalesce(h.ma_bp, d.ma_bp, '') AS department, coalesce(h.ma_nv, '') AS requester, coalesce(req.ten_kh, '') AS requester_name, coalesce(cr.user_name, '') AS creator_user, coalesce(cr.ten, '') AS creator_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.dvt, v.dvt, '') AS unit, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, trim(coalesce(h.status::text, '')) AS status, coalesce(tt.statusname, h.status::text, '') AS status_name, d.so_luong AS quantity, h.stt_rec AS doc_id FROM public.ph91 h JOIN public.ct91 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh req ON req.ma_kh = h.ma_nv LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PR0' AND tt.status::text = h.status::text LEFT JOIN public.userinfo cr ON cr.user_id = h.user_id0 JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('0', '14', '15') AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
+      "source_sql": "SELECT h.so_ct AS pr_no, h.ngay_ct AS day, nullif(d.ngay_yc::date, DATE '1900-01-01') AS required_date, coalesce(h.ma_bp, d.ma_bp, '') AS department, coalesce(h.ma_nv, '') AS requester, coalesce(req.ten_kh, '') AS requester_name, coalesce(cr.user_name, '') AS creator_user, coalesce(cr.ten, '') AS creator_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.dvt, v.dvt, '') AS unit, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, trim(coalesce(h.status::text, '')) AS status, coalesce(tt.statusname, h.status::text, '') AS status_name, d.so_luong AS quantity, h.stt_rec AS doc_id FROM public.ph91 h JOIN public.ct91 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh req ON req.ma_kh = h.ma_nv LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PR0' AND tt.status::text = h.status::text LEFT JOIN public.userinfo cr ON cr.user_id = h.user_id0 JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('0', '14', '15') AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
         "pr_no": "pr_no",
         "day": "day",
@@ -3698,7 +3698,7 @@
       ],
       "document_type": "TO2",
       "user_param_count": 1,
-      "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(nullif(d.so_ct_so1, ''), '') AS so_no, coalesce(nullif(d.so_po, ''), '') AS po_kh, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(d.ngay_gh, h.ngay_gh) AS delivery_date, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS quantity, coalesce(d.tien2, 0) AS revenue_vnd, coalesce(d.tien_nt2, 0) AS revenue_orig, h.stt_rec AS doc_id FROM public.ph96 h JOIN public.ct96 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'TO2' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
+      "source_sql": "SELECT h.ma_kh AS customer, coalesce(k.ten_kh, h.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, d.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(tt.statusname, h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(nullif(d.so_ct_so1, ''), '') AS so_no, coalesce(nullif(d.so_po, ''), '') AS po_kh, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, coalesce(nullif(d.ngay_gh::date, DATE '1900-01-01'), nullif(h.ngay_gh::date, DATE '1900-01-01')) AS delivery_date, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS quantity, coalesce(d.tien2, 0) AS revenue_vnd, coalesce(d.tien_nt2, 0) AS revenue_orig, h.stt_rec AS doc_id FROM public.ph96 h JOIN public.ct96 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'TO2' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR d.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))",
       "dimensions": {
         "doc_no": "doc_no",
         "so_no": "so_no",
@@ -4602,7 +4602,7 @@
         "cho giao"
       ],
       "user_param_count": 1,
-      "source_sql": "SELECT p.pending_type AS pending_type, coalesce(p.so_ct, '') AS po_no, coalesce(p.so_ct_ycm, '') AS pr_no, coalesce(p.ma_ncc, '') AS supplier, coalesce(p.ten_ncc, '') AS supplier_name, coalesce(p.ma_vt, '') AS material, coalesce(p.ten_vt, '') AS material_name, coalesce(nullif(p.trang_thai, ''), 'Chưa gán trạng thái') AS status_name, p.ngay_yc AS required_date, p.ngay_ncc_xac_nhan_giao AS confirmed_delivery_date, coalesce(p.so_luong, 0) AS pending_qty, p.row_key AS row_key FROM (SELECT 'Linh kiện'::text AS pending_type, so_ct AS so_ct, so_ct_ycm AS so_ct_ycm, ma_ncc AS ma_ncc, ten_ncc AS ten_ncc, ma_vt AS ma_vt, ten_vt AS ten_vt, trang_thai AS trang_thai, ngay_yc AS ngay_yc, ngay_ncc_xac_nhan_giao AS ngay_ncc_xac_nhan_giao, so_luong AS so_luong, ('LK|' || id || '|' || stt) AS row_key FROM public.mfkhsx_po_pending_linhkien WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_po_pending_linhkien) UNION ALL SELECT 'Nhựa'::text AS pending_type, so_ct, so_ct_ycm, ma_ncc, ten_ncc, ma_vt, ten_vt, trang_thai, ngay_yc, ngay_ncc_xac_nhan_giao, so_luong, ('NH|' || id || '|' || stt) AS row_key FROM public.mfkhsx_po_nhua_pending WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_po_nhua_pending)) p CROSS JOIN public.userinfo u WHERE u.user_id = %s",
+      "source_sql": "SELECT p.pending_type AS pending_type, coalesce(p.so_ct, '') AS po_no, coalesce(p.so_ct_ycm, '') AS pr_no, coalesce(p.ma_ncc, '') AS supplier, coalesce(p.ten_ncc, '') AS supplier_name, coalesce(p.ma_vt, '') AS material, coalesce(p.ten_vt, '') AS material_name, coalesce(nullif(p.trang_thai, ''), 'Chưa gán trạng thái') AS status_name, nullif(p.ngay_yc::date, DATE '1900-01-01') AS required_date, nullif(p.ngay_ncc_xac_nhan_giao::date, DATE '1900-01-01') AS confirmed_delivery_date, coalesce(p.so_luong, 0) AS pending_qty, p.row_key AS row_key FROM (SELECT 'Linh kiện'::text AS pending_type, so_ct AS so_ct, so_ct_ycm AS so_ct_ycm, ma_ncc AS ma_ncc, ten_ncc AS ten_ncc, ma_vt AS ma_vt, ten_vt AS ten_vt, trang_thai AS trang_thai, ngay_yc AS ngay_yc, ngay_ncc_xac_nhan_giao AS ngay_ncc_xac_nhan_giao, so_luong AS so_luong, ('LK|' || id || '|' || stt) AS row_key FROM public.mfkhsx_po_pending_linhkien WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_po_pending_linhkien) UNION ALL SELECT 'Nhựa'::text AS pending_type, so_ct, so_ct_ycm, ma_ncc, ten_ncc, ma_vt, ten_vt, trang_thai, ngay_yc, ngay_ncc_xac_nhan_giao, so_luong, ('NH|' || id || '|' || stt) AS row_key FROM public.mfkhsx_po_nhua_pending WHERE date0 = (SELECT max(date0) FROM public.mfkhsx_po_nhua_pending)) p CROSS JOIN public.userinfo u WHERE u.user_id = %s",
       "dimensions": {
         "pending_type": "pending_type",
         "po_no": "po_no",
@@ -5472,7 +5472,7 @@
         "ke hoach san xuat"
       ],
       "user_param_count": 1,
-      "source_sql": "SELECT h.so_ct AS doc_no, coalesce(nullif(d.so_ct_so1, ''), h.so_ct_so1, '') AS so_no, coalesce(nullif(d.ma_kh, ''), h.ma_kh, '') AS customer, coalesce(k.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(h.ma_bp, '') AS department, coalesce(h.ma_phan_xuong, '') AS work_center, coalesce(tt.statusname, h.status::text, '') AS status_name, coalesce(d.dvt, v.dvt, '') AS unit, h.ngay_ct AS day, coalesce(d.ngay_ht, h.ngay_ht) AS delivery_date, coalesce(d.so_luong, 0) AS planned_qty, h.stt_rec AS doc_id FROM public.phlsx h JOIN public.ctlsx d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = coalesce(nullif(d.ma_kh, ''), h.ma_kh) LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PD1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
+      "source_sql": "SELECT h.so_ct AS doc_no, coalesce(nullif(d.so_ct_so1, ''), h.so_ct_so1, '') AS so_no, coalesce(nullif(d.ma_kh, ''), h.ma_kh, '') AS customer, coalesce(k.ten_kh, '') AS customer_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(h.ma_bp, '') AS department, coalesce(h.ma_phan_xuong, '') AS work_center, coalesce(tt.statusname, h.status::text, '') AS status_name, coalesce(d.dvt, v.dvt, '') AS unit, h.ngay_ct AS day, coalesce(nullif(d.ngay_ht::date, DATE '1900-01-01'), nullif(h.ngay_ht::date, DATE '1900-01-01')) AS delivery_date, coalesce(d.so_luong, 0) AS planned_qty, h.stt_rec AS doc_id FROM public.phlsx h JOIN public.ctlsx d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = coalesce(nullif(d.ma_kh, ''), h.ma_kh) LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho LEFT JOIN public.sys_dmtt tt ON tt.ma_ct = 'PD1' AND tt.status::text = h.status::text JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text NOT IN ('14', '15') AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
         "doc_no": "doc_no",
         "so_no": "so_no",
@@ -6883,7 +6883,7 @@
       ],
       "document_type": "RQ2",
       "user_param_count": 1,
-      "source_sql": "SELECT h.ma_kh AS supplier, coalesce(nullif(k.ten_kh, ''), h.ten_kh, '') AS supplier_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'RQ2' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_pr1, '') AS pr1_no, coalesce(d.ten_loi, '') AS reason_name, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, d.ngay_tra_hang AS delivery_date, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS return_qty, coalesce(d.tien, 0) AS amount_vnd, h.stt_rec AS doc_id FROM public.ph67 h JOIN public.ct67 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
+      "source_sql": "SELECT h.ma_kh AS supplier, coalesce(nullif(k.ten_kh, ''), h.ten_kh, '') AS supplier_name, d.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(d.ma_kho, '') AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'RQ2' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, h.so_ct AS doc_no, coalesce(d.so_ct_pr1, '') AS pr1_no, coalesce(d.ten_loi, '') AS reason_name, trim(coalesce(h.ma_nt, '')) AS currency, h.ngay_ct AS day, nullif(d.ngay_tra_hang::date, DATE '1900-01-01') AS delivery_date, coalesce(d.dvt, v.dvt, '') AS unit, coalesce(d.so_luong, 0) AS return_qty, coalesce(d.tien, 0) AS amount_vnd, h.stt_rec AS doc_id FROM public.ph67 h JOIN public.ct67 d ON d.stt_rec = h.stt_rec LEFT JOIN public.dmkh k ON k.ma_kh = h.ma_kh LEFT JOIN public.dmvt v ON v.ma_vt = d.ma_vt LEFT JOIN public.dmkho w ON w.ma_kho = d.ma_kho JOIN public.userinfo u ON u.user_id = %s WHERE h.status::text <> '15' AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))",
       "dimensions": {
         "doc_no": "doc_no",
         "pr1_no": "pr1_no",
@@ -9731,6 +9731,240 @@
           ]
         }
       }
+    },
+    "warehouse_stocktake_lines": {
+      "status": "approved",
+      "scope": "curated_scoped_subquery",
+      "version": "2026-12-05-v1",
+      "title": "Dòng phiếu kiểm kê hàng hóa KK0",
+      "notes": "Số lượng kiểm đếm đã ghi trên phiếu KK0 theo ngày chứng từ, kỳ kiểm kê, kho, vật tư, lô, vị trí và đơn vị tính. Kết quả đọc dòng phiếu đã lưu. Số tồn sổ và chênh lệch kiểm kê KK1 cần nguồn và công thức riêng.",
+      "date_field": "day",
+      "default_metrics": [
+        "quantity"
+      ],
+      "default_dimensions": [
+        "warehouse",
+        "unit"
+      ],
+      "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no"
+      ],
+      "field_labels": {
+        "quantity": "SL kiểm đếm",
+        "stocktake_period": "Mã kỳ kiểm kê",
+        "stocktake_line": "Dòng kiểm kê",
+        "stocktake_document_count": "Số phiếu kiểm kê"
+      },
+      "cues": [
+        "kk0",
+        "phieu kiem ke",
+        "bang ke phieu kiem ke",
+        "so luong kiem dem",
+        "so luong kiem ke"
+      ],
+      "grain_cues": [
+        "dong phieu kiem ke",
+        "lo vi tri kiem ke"
+      ],
+      "requires_explicit_grant": true,
+      "document_type": "KK0",
+      "user_param_count": 1,
+      "source_sql": "SELECT trim(d.ma_vt) AS material, coalesce((SELECT v.ten_vt FROM public.dmvt v WHERE v.ma_vt = trim(d.ma_vt) LIMIT 1), '') AS material_name, trim(d.ma_kho) AS warehouse, coalesce((SELECT w.ten_kho FROM public.dmkho w WHERE w.ma_kho = trim(d.ma_kho) LIMIT 1), '') AS warehouse_name, coalesce((SELECT tt.statusname FROM public.sys_dmtt tt WHERE tt.ma_ct = 'KK0' AND tt.status::text = h.status::text LIMIT 1), h.status::text, '') AS status_name, h.ngay_ct::date AS day, trim(h.so_ct) AS doc_no, trim(h.ma_ky) AS stocktake_period, trim(d.ma_vi_tri) AS location, trim(d.ma_lo) AS lot, trim(d.dvt) AS unit, d.ln AS stocktake_line, d.so_luong AS quantity, h.stt_rec AS doc_id FROM public.phkk h JOIN public.ctkk d ON d.stt_rec = h.stt_rec AND d.ma_ct = h.ma_ct JOIN public.userinfo u ON u.user_id = %s WHERE h.ma_ct = 'KK0' AND trim(h.ma_kho) = trim(d.ma_kho) AND (coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND trim(d.ma_kho) = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))",
+      "dimensions": {
+        "material": "material",
+        "material_name": "material_name",
+        "warehouse": "warehouse",
+        "warehouse_name": "warehouse_name",
+        "status_name": "status_name",
+        "day": "day",
+        "doc_no": "doc_no",
+        "stocktake_period": "stocktake_period",
+        "location": "location",
+        "lot": "lot",
+        "unit": "unit",
+        "stocktake_line": "stocktake_line"
+      },
+      "metrics": {
+        "quantity": {
+          "aggregate": "sum",
+          "column": "quantity",
+          "unit_dimension": "unit"
+        },
+        "line_count": {
+          "aggregate": "count",
+          "column": "stocktake_line"
+        },
+        "stocktake_document_count": {
+          "aggregate": "count_distinct",
+          "column": "doc_id"
+        }
+      },
+      "filters": {
+        "material": {
+          "column": "material",
+          "type": "text",
+          "ops": [
+            "eq"
+          ]
+        },
+        "material_name": {
+          "column": "material_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "warehouse": {
+          "column": "warehouse",
+          "type": "text",
+          "ops": [
+            "eq"
+          ]
+        },
+        "warehouse_name": {
+          "column": "warehouse_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "status_name": {
+          "column": "status_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "day": {
+          "column": "day",
+          "type": "date",
+          "ops": [
+            "eq",
+            "gte",
+            "lte"
+          ]
+        },
+        "doc_no": {
+          "column": "doc_no",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "stocktake_period": {
+          "column": "stocktake_period",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location": {
+          "column": "location",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "lot": {
+          "column": "lot",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "unit": {
+          "column": "unit",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        }
+      }
+    },
+    "warehouse_location_master": {
+      "status": "approved",
+      "scope": "curated_scoped_subquery",
+      "version": "2026-12-05-v1",
+      "title": "Danh mục vị trí kho DmViTri",
+      "notes": "Tra mã, tên và số vị trí đã khai báo cho từng kho. Chỉ tiêu đếm theo danh mục vị trí. Trạng thái có hàng hoặc trống cần báo cáo tồn tương ứng.",
+      "default_metrics": [
+        "location_count"
+      ],
+      "default_dimensions": [
+        "warehouse",
+        "location",
+        "location_name"
+      ],
+      "require_bounded_date": false,
+      "field_labels": {
+        "location_name": "Tên vị trí",
+        "location_count": "Số vị trí đã khai báo"
+      },
+      "cues": [
+        "dmvitri",
+        "danh muc vi tri kho",
+        "danh sach vi tri kho",
+        "ten vi tri kho",
+        "vi tri da khai bao"
+      ],
+      "requires_explicit_grant": true,
+      "user_param_count": 1,
+      "source_sql": "SELECT trim(v.ma_kho) AS warehouse, coalesce(k.ten_kho, '') AS warehouse_name, trim(v.ma_vi_tri) AS location, coalesce(v.ten_vi_tri, '') AS location_name FROM public.dmvitri v JOIN public.dmkho k ON k.ma_kho = v.ma_kho JOIN public.userinfo u ON u.user_id = %s WHERE (coalesce(u.is_super, 0) = 1 OR (string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',') AND v.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))",
+      "dimensions": {
+        "warehouse": "warehouse",
+        "warehouse_name": "warehouse_name",
+        "location": "location",
+        "location_name": "location_name"
+      },
+      "metrics": {
+        "location_count": {
+          "aggregate": "count",
+          "column": "location"
+        }
+      },
+      "filters": {
+        "warehouse": {
+          "column": "warehouse",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "warehouse_name": {
+          "column": "warehouse_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location": {
+          "column": "location",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location_name": {
+          "column": "location_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        }
+      }
     }
   },
   "person_cues": [
@@ -9860,7 +10094,10 @@
       "label": "Ca SX",
       "type": "text",
       "request_aliases": [
-        "ca sản xuất"
+        "ca sản xuất",
+        "ca",
+        "ca ngày và ca đêm",
+        "ca làm việc"
       ]
     },
     "work_order": {
@@ -9884,7 +10121,12 @@
     },
     "wo_status": {
       "label": "Trạng thái WO",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "trạng thái",
+        "trạng thái lệnh sản xuất",
+        "trạng thái WO"
+      ]
     },
     "work_center": {
       "label": "Phân xưởng",
@@ -9944,7 +10186,11 @@
     },
     "reason_name": {
       "label": "Nguyên nhân dừng máy",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "nguyên nhân",
+        "lý do dừng máy"
+      ]
     },
     "reason_group": {
       "label": "Nhóm nguyên nhân",
@@ -9960,7 +10206,11 @@
     },
     "defect_name": {
       "label": "Tên lỗi NG",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "tên lỗi",
+        "lỗi"
+      ]
     },
     "qc_result": {
       "label": "Kết quả IQC",
@@ -9986,7 +10236,11 @@
     },
     "day": {
       "label": "Ngày",
-      "type": "date"
+      "type": "date",
+      "request_aliases": [
+        "ngày",
+        "từng ngày"
+      ]
     },
     "required_date": {
       "label": "Ngày nhận hàng",

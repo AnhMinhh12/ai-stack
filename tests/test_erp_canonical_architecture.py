@@ -582,9 +582,25 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         top_ids = [ds["id"] for _, ds in ranked[:5]]
         self.assertIn("purchase_delivery_schedules", top_ids[:2])
 
+    async def test_restricted_warehouse_datasets_require_a_named_grant(self):
+        stocktake = "warehouse_stocktake_lines"
+        locations = "warehouse_location_master"
+        regular = "inventory_stock_lots"
+        backend = ReportBackend.from_root(ROOT, {
+            "*": {"erp_user_id": 11, "reports": [], "semantic_datasets": [regular, stocktake, locations]},
+            "stockkeeper": {"erp_user_id": 12, "reports": [], "semantic_datasets": [stocktake, locations]},
+        }, None)
+
+        self.assertEqual(backend.grant({"id": "unmapped"})["semantic_datasets"], [regular])
+        self.assertEqual(backend.grant({"id": "stockkeeper"})["semantic_datasets"], [stocktake, locations])
+        response = await backend.execute(
+            "query_semantic_plan", {"dataset": stocktake}, {"id": "unmapped"}, Limits()
+        )
+        self.assertEqual(response["error_code"], "dataset_forbidden")
+
     async def test_all_facts_in_semantic_model_and_multi_dim_guard_and_grant_profiles(self):
         model_raw = json.loads((ROOT / "config/erp-semantic-model.json").read_text())
-        self.assertEqual(len(model_raw["facts"]), 66)
+        self.assertEqual(len(model_raw["facts"]), 68)
         compiled_facts, _ = compile_semantic_model(model_raw)
         self.assertEqual(set(compiled_facts), {k for k, v in CONFIG["semantic_contracts"].items() if v.get("status") == "approved"})
 

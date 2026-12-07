@@ -1,7 +1,7 @@
 # Danh mục ánh xạ toàn bộ 66 bảng tra cứu ERP/MES với Database
 
-> Bản đặc tả ánh xạ bảng gốc 3SERP & MES phục vụ tra cứu tham khảo.
-> Cấu hình thực thi hiện hành của trợ lý ERP/MES nằm tại [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) và [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json) (biên dịch 66 hợp đồng semantic + 20 báo cáo, đọc PostgreSQL `3SERP_HTMP_DATA` ở chế độ chỉ đọc).
+> Bản đặc tả ánh xạ bảng gốc 3SERP & MES phục vụ tra cứu tham khảo theo phạm vi 66 mục của bản đồ. Xem [ma trận hiện hành](ERP_MES_COVERAGE.md) cho KK0 và DmViTri.
+> Cấu hình thực thi hiện hành của trợ lý ERP/MES nằm tại [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) và [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json) (biên dịch 68 hợp đồng semantic + 20 báo cáo, đọc PostgreSQL `3SERP_HTMP_DATA` ở chế độ chỉ đọc).
 
 ## 1. Tổng quan phân bổ theo phân hệ
 

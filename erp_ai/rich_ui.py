@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import base64
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from html import escape
 from .system_dictionary import get_column_caption, get_document_status_name, get_list_option_text
 
@@ -75,25 +75,25 @@ def render_erp_embed(result, downloads=(), show_table=True):
                 if key in ("status", "trang_thai") and str(val).isdigit() and (row.get("ma_ct") or doc_status_table):
                     doc_type = row.get("ma_ct") or "SO1"
                     val = get_document_status_name(doc_type, val)
-                elif key == "status_qc" and str(val).strip():
-                    val = get_list_option_text("OQC", val)
+                elif key == "status_qc" and str(val).strip().isdigit():
+                    val = get_list_option_text("OQC", val, form_type="TYPE_ST")
                 
                 num_val = None
                 if isinstance(val, (int, float, Decimal)):
-                    num_val = float(val)
+                    num_val = Decimal(str(val))
                 elif isinstance(val, str) and val.replace(".", "", 1).replace("-", "", 1).isdigit():
                     try:
-                        num_val = float(val)
-                    except ValueError:
+                        num_val = Decimal(val)
+                    except InvalidOperation:
                         num_val = None
 
                 is_num = _is_numeric_col(c)
                 if num_val is not None:
                     if is_num:
-                        if num_val.is_integer():
+                        if num_val.is_finite() and num_val == num_val.to_integral_value():
                             val = f"{int(num_val):,}"
-                        else:
-                            val = f"{num_val:,.2f}"
+                        elif num_val.is_finite():
+                            val = format(num_val, ",f").rstrip("0").rstrip(".")
 
                 txt = _text(val)
                 cls = []

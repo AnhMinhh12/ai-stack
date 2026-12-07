@@ -1,5 +1,7 @@
 # Kế hoạch Qwen 14B ERP tự tra cứu, tự sửa và học từ kinh nghiệm
 
+> Tài liệu nghiên cứu lưu theo giai đoạn lập đề án. Xem [kiến trúc ERP hiện hành](../erp.md) và [kết quả đối soát](../ERP_MES_COVERAGE.md) trước khi áp dụng quy trình hoặc tên công cụ trong tài liệu này.
+
 - Ngày lập: 26/10/2026.
 - Hệ thống mục tiêu: trợ lý ERP sử dụng Qwen 14B, dữ liệu ERP PostgreSQL và giao diện hiện có.
 - Trạng thái: đề xuất kiến trúc và kế hoạch triển khai; chưa phải báo cáo nghiệm thu.

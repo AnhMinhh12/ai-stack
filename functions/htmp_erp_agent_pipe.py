@@ -128,7 +128,11 @@ class Pipe:
             return "Vui lòng nhập câu hỏi cần tra cứu ERP."
 
         await on_status("Đang phân tích câu hỏi và tra cứu ERP...")
-        result = await answer(question, __user__, history, on_status=on_status)
+        chat_id = str((__metadata__ or {}).get("chat_id") or "").strip() if isinstance(__metadata__, dict) else ""
+        if chat_id:
+            result = await answer(question, __user__, history, on_status=on_status, chat_id=chat_id)
+        else:
+            result = await answer(question, __user__, history, on_status=on_status)
         await on_status(f"Hoàn tất ({result.get('status', 'answered')})", done=True)
 
         downloads = []

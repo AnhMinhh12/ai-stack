@@ -132,12 +132,20 @@ def get_visible_grid_columns(grid_id: str) -> List[Dict[str, Any]]:
         return grids[grid_id].get("columns", [])
     return []
 
-def get_list_option_text(form_name: str, opt_val: Any) -> str:
-    """Lấy nhãn tùy chọn tiếng Việt (sys_listoptions)."""
+def get_list_option_text(form_name: str, opt_val: Any, form_type: Optional[str] = None) -> str:
+    """Lấy nhãn tùy chọn tiếng Việt (sys_listoptions), ưu tiên đúng form_type khi có."""
     dic = load_dictionary()
+    val_key = str(opt_val).strip()
+    form_key = str(form_name).strip().upper()
+    if form_type:
+        by_type = dic.get("list_options_by_type", {})
+        tinfo = by_type.get(f"{form_key}:{str(form_type).strip().upper()}", {})
+        vinfo = tinfo.get(val_key)
+        if isinstance(vinfo, dict) and vinfo.get("label"):
+            return vinfo["label"]
     forms = dic.get("list_options", {})
-    finfo = forms.get(str(form_name).strip().upper(), {})
-    vinfo = finfo.get(str(opt_val).strip())
+    finfo = forms.get(form_key, {})
+    vinfo = finfo.get(val_key)
     if isinstance(vinfo, dict) and vinfo.get("label"):
         return vinfo["label"]
     return str(opt_val)

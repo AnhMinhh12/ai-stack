@@ -7,6 +7,7 @@ from decimal import Decimal
 from html import escape
 import json
 from .semantic_query import build_join_output_layout
+from .semantic_request import is_intentional_ranked_request
 from .system_dictionary import get_column_caption
 from .validator import validate_inventory_balance_result
 
@@ -427,14 +428,21 @@ class _DefaultMissing(dict):
 def _value(value):
     if isinstance(value, (date, datetime)):
         return value.isoformat()
-    if isinstance(value, Decimal):
-        return float(value)
     return value
+
+
+def _format_decimal_clean(value: Decimal) -> str:
+    txt = format(value, "f")
+    if "." in txt:
+        txt = txt.rstrip("0").rstrip(".")
+    return txt or "0"
 
 
 def _cell(value):
     if value is None or value == "":
         return "—"
+    if isinstance(value, Decimal):
+        return _format_decimal_clean(value)
     return escape(str(_value(value)), quote=False).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
 
 
@@ -622,7 +630,6 @@ def receipt_blocks(question, verified, status, *, config=None):
         for r in config.get("reports") or ():
             if isinstance(r, dict) and r.get("tool_name"):
                 reports_by_tool[r["tool_name"]] = r
-    semantic_items = [item for item in verified if item.get("tool") in ("query_semantic_plan", "query_semantic_join")]
     last_non_empty_sem = max(
         (
             idx for idx, item in enumerate(verified)
@@ -631,19 +638,13 @@ def receipt_blocks(question, verified, status, *, config=None):
         ),
         default=-1,
     )
-    active_sem_count = sum(
-        1 for idx, item in enumerate(verified)
-        if item.get("tool") in ("query_semantic_plan", "query_semantic_join")
-        and not (idx < last_non_empty_sem and not (item.get("result") or {}).get("rows") and (item.get("result") or {}).get("hint"))
-    )
-    omit_semantic_summary = active_sem_count > 1 and status == "answered"
     blocks = []
     for idx, item in enumerate(verified):
         tool_name = str(item.get("tool") or "")
         if tool_name in ("query_semantic_plan", "query_semantic_join"):
             if idx < last_non_empty_sem and not (item.get("result") or {}).get("rows") and (item.get("result") or {}).get("hint"):
                 continue
-            blocks.extend(_semantic_blocks(question, item, include_summary=not omit_semantic_summary, config=config))
+            blocks.extend(_semantic_blocks(question, item, config=config))
             continue
         report = reports_by_tool.get(tool_name, {})
         pres = report.get("presentation") if isinstance(report.get("presentation"), dict) else _DEFAULT_REPORT_PRESENTATIONS.get(tool_name)
@@ -777,7 +778,7 @@ _UNIT_METRIC_KEYS = frozenset({
 
 def _semantic_chart_block(question, title, rows, columns, plan, has_more, source_ids, *, config=None):
     """Build an optional chart block for uniform-unit semantic aggregates."""
-    if not (2 <= len(rows) <= 20):
+    if not (2 <= len(rows) <= 50):
         return None
     col_types = {c["key"]: c["type"] for c in columns}
     col_labels = {c["key"]: c["label"] for c in columns}
@@ -846,6 +847,8 @@ def _semantic_chart_block(question, title, rows, columns, plan, has_more, source
     metric_label = col_labels.get(metric_key) or _semantic_field_info(metric_key, config=config)[0]
     x_label = col_labels.get(primary_dim) or _semantic_field_info(primary_dim, config=config)[0]
     is_date = col_types.get(primary_dim) == "date" and not name_dim
+    if is_date:
+        points.sort(key=lambda p: p["category"])
     vals = [p["quantity"] for p in points]
     pie_ok = (not has_more and 2 <= len(points) <= 8 and all(v >= 0 for v in vals) and sum(vals) > 0)
     wants_pie = any(t in (question or "").lower() for t in ("tỷ trọng", "ty trong", "cơ cấu", "co cau", "phần trăm", "phan tram", "biểu đồ tròn", "pie"))
@@ -942,10 +945,18 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
         title = contract.get("title") or SEMANTIC_DATASET_TITLES.get(contract_id, f"Tổng hợp {contract_id or 'dữ liệu'}")
     scope_suffix = _semantic_scope_suffix(result.get("applied_filters") or plan.get("filters"), config=config)
     total_rows = result.get("total_rows") if isinstance(result.get("total_rows"), int) else None
+    ranked_top = is_intentional_ranked_request(
+        question,
+        returned_rows=len(rows) if rows else None,
+        plan=plan,
+    )
     if not rows:
         label = f"{title}{scope_suffix}: không tìm thấy dòng phù hợp với điều kiện và quyền truy cập."
         if contract.get("notes"):
             label += f" Lưu ý dữ liệu hệ thống: {contract['notes']}"
+    elif (res_status == "partial" or has_more) and ranked_top:
+        total_detail = f" (trên tổng {total_rows:,} nhóm dữ liệu)" if total_rows is not None else ""
+        label = f"{title}{scope_suffix}: Top {len(rows)} kết quả theo yêu cầu{total_detail}."
     elif res_status == "partial" or has_more:
         total_detail = f" trên tổng {total_rows:,} dòng" if total_rows is not None else ""
         label = f"{title}{scope_suffix}: chỉ hiển thị {len(rows)} dòng đầu{total_detail}; kết quả chưa đầy đủ vì vượt giới hạn hiển thị."
@@ -962,15 +973,17 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
             for m in metric_keys[:3]:
                 mdef = metric_defs.get(m) if isinstance(metric_defs.get(m), dict) else {}
                 agg = mdef.get("aggregate")
-                if agg in ("avg", "min", "max") or mdef.get("non_summable") or m in non_summable:
+                if agg in ("avg", "min", "max", "count_distinct") or mdef.get("non_summable") or m in non_summable:
                     continue
                 if (mdef.get("unit_dimension") == "unit" or m in _UNIT_METRIC_KEYS) and not unit_single:
                     continue
                 if (mdef.get("unit_dimension") == "currency" or m.endswith("_orig")) and not curr_single:
                     continue
-                total_val = sum(float(r[m]) for r in rows)
+                total_val = sum(Decimal(str(r[m])) for r in rows)
                 lbl, _ = _semantic_field_info(m, custom_labels=custom_labels, config=config, sample_val=rows[0].get(m))
-                fmt = f"{int(total_val):,}" if float(total_val).is_integer() else f"{total_val:,.2f}"
+                fmt = format(total_val, ",f")
+                if "." in fmt:
+                    fmt = fmt.rstrip("0").rstrip(".")
                 unit_lbl = f" {rows[0]['unit']}" if ("unit" in rows[0] and unit_single and (mdef.get("unit_dimension") == "unit" or m in _UNIT_METRIC_KEYS)) else ""
                 sum_parts.append(f"{lbl}: {fmt}{unit_lbl}")
             if sum_parts:
@@ -990,6 +1003,7 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
     for key in ordered_keys:
         lbl, col_type = _semantic_field_info(key, custom_labels=custom_labels, config=config, sample_val=rows[0].get(key))
         columns.append({"key": key, "label": lbl, "type": col_type})
+    effective_has_more = bool(has_more and not ranked_top)
     out.append({
         "type": "table",
         "title": title,
@@ -997,11 +1011,12 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
         "rows": [{c["key"]: _value(row.get(c["key"])) for c in columns} for row in rows],
         "total_rows": total_rows,
         "returned_rows": len(rows),
-        "has_more": has_more,
+        "has_more": effective_has_more,
+        "ranked_top": ranked_top,
         "filters": result.get("applied_filters") or [],
         "source_ids": source_ids,
     })
-    chart = _semantic_chart_block(question, title, rows, columns, plan, has_more, source_ids, config=config)
+    chart = _semantic_chart_block(question, title, rows, columns, plan, has_more or res_status == "partial", source_ids, config=config)
     if chart:
         out.append(chart)
     return out

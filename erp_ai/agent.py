@@ -16,7 +16,8 @@ from .presentation import receipt_blocks, render_markdown
 from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan, parse_plan_arguments
 from .semantic_query import PlanError
 from .semantic_request import (
-    RequestPlanError, missing_turn_metrics, requests_full_grouping, requests_full_list, require_semantic_request,
+    RequestPlanError, is_intentional_ranked_request, missing_turn_metrics,
+    requests_full_grouping, requests_full_list, require_semantic_request,
 )
 
 LOG = logging.getLogger("erp_ai.agent")
@@ -189,7 +190,7 @@ async def _notify(callback, msg):
         pass
 
 
-async def run_agent(question, *, user, model, backend, limits=None, history=(), on_status=None):
+async def run_agent(question, *, user, model, backend, limits=None, history=(), on_status=None, prior_state=None):
     """History must come from the authenticated chat, never model tool arguments.
 
     Cancellation propagates to the async model and database adapters. No detached
@@ -207,10 +208,46 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
     full_grouping = False
     has_cross_module_guard = False
 
+    def _build_session_state() -> dict | None:
+        sem_items = [v for v in verified if v.get("tool") in ("query_semantic_plan", "query_semantic_join") and (v.get("result") or {}).get("rows")]
+        if not sem_items:
+            return None
+        last = sem_items[-1]
+        res = last.get("result") or {}
+        args = last.get("arguments") or {}
+        try:
+            plan_obj = parse_plan_arguments(args) if last.get("tool") == "query_semantic_plan" else dict(args.get("left") or {})
+        except (PlanError, ValueError, TypeError):
+            plan_obj = {}
+        hints_ctx = (seed.get("context_hints") or {}) if isinstance(seed, dict) else {}
+        return {
+            "question": question,
+            "dataset": plan_obj.get("dataset") or str(res.get("contract_id") or "").split("+")[0],
+            "dimensions": list(plan_obj.get("dimensions") or ()),
+            "metrics": list(plan_obj.get("metrics") or ()),
+            "order_by": list(plan_obj.get("order_by") or ()),
+            "limit": plan_obj.get("limit"),
+            "top_rows": (res.get("rows") or ())[:1] if plan_obj.get("order_by") and last["tool"] == "query_semantic_plan" else [],
+            "detected_entities": dict(hints_ctx.get("detected_entities") or {}),
+            "detected_dates_iso": list(hints_ctx.get("detected_dates_iso") or ()),
+            "detected_months": list(hints_ctx.get("detected_months") or ()),
+        }
+
     def finish(status, answer="Chưa đủ dữ liệu để trả lời.", cited=(), *, note: str = ""):
+        def _item_plan(item):
+            try:
+                return parse_plan_arguments(item.get("arguments") or {})
+            except (PlanError, ValueError, TypeError):
+                return {}
+
         if status == "answered" and (full_grouping or requests_full_list(question)) and any(
             item["tool"] in ("query_semantic_plan", "query_semantic_join")
             and item["result"].get("has_more")
+            and not is_intentional_ranked_request(
+                question,
+                returned_rows=item["result"].get("returned_rows"),
+                plan=_item_plan(item),
+            )
             for item in verified
         ):
             status = "partial"
@@ -221,15 +258,20 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         cited = list(dict.fromkeys([*cited, *block_ids]))
         display = render_markdown(blocks) if blocks else answer
         if blocks:
-            summary_text = next((block["text"] for block in blocks if block["type"] == "summary"), answer)
+            summaries = [block["text"] for block in blocks if block["type"] == "summary"]
+            summary_text = "\n\n".join(summaries) or "Dữ liệu tra cứu chi tiết được hiển thị trong bảng kết quả."
             answer = f"{summary_text} {note}".strip() if note else summary_text
         source_list = [sources[s] for s in cited if s in sources]
         LOG.info("erp_agent %s", encode(dict(request_id=request_id, status=status,
                  elapsed_ms=round((time.monotonic() - started) * 1000), **counts)))
-        return dict(request_id=request_id, status=status, answer=answer,
-                    blocks=blocks, display_markdown=display, sources=source_list,
-                    verified_results=verified, metrics=dict(counts,
-                    latency_ms=round((time.monotonic() - started) * 1000)))
+        out = dict(request_id=request_id, status=status, answer=answer,
+                   blocks=blocks, display_markdown=display, sources=source_list,
+                   verified_results=verified, metrics=dict(counts,
+                   latency_ms=round((time.monotonic() - started) * 1000)))
+        session_state = _build_session_state()
+        if session_state:
+            out["session_state"] = session_state
+        return out
 
     if not backend.authorized(user):
         return finish("forbidden")
@@ -237,22 +279,38 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         return finish("invalid_question")
     # Retrieve ACL-filtered metadata before deciding whether the turn needs history.
     try:
-        seed = backend.retrieve(question, user, history=history)
+        seed = backend.retrieve(question, user, history=history, prior_state=prior_state)
     except TypeError:
-        seed = backend.retrieve(question, user)
+        try:
+            seed = backend.retrieve(question, user, history=history)
+        except TypeError:
+            seed = backend.retrieve(question, user)
     has_cross_module_guard = bool((seed.get("context_hints") or {}).get("cross_module_guard"))
     if (seed.get("context_hints") or {}).get("requested_filters_by_dataset"):
         history = ()
+    hints_ctx = seed.get("context_hints") or {}
     context_codes: set[str] = {
         str(v).strip()
-        for v in ((seed.get("context_hints") or {}).get("detected_entities") or {}).values()
+        for v in (hints_ctx.get("detected_entities") or {}).values()
         if isinstance(v, str) and v.strip()
     }
+    for v in ((hints_ctx.get("prior_turn") or {}).get("top_entities") or {}).values():
+        if isinstance(v, str) and v.strip():
+            context_codes.add(v.strip())
+    inherited_dates: tuple[str, ...] = tuple(
+        str(x) for x in (
+            hints_ctx.get("detected_dates_iso")
+            or [m.get("start") for m in (hints_ctx.get("detected_months") or ()) if isinstance(m, dict) and m.get("start")]
+        ) if x
+    )
     model_specs_fn = getattr(backend, "model_specs", None)
-    if (seed.get("context_hints") or {}).get("permission_scope_warning"):
+    if hints_ctx.get("permission_scope_warning"):
         specs = []
     elif callable(model_specs_fn):
-        specs = model_specs_fn(question, history=history, user=user)
+        try:
+            specs = model_specs_fn(question, history=history, user=user, prior_state=prior_state)
+        except TypeError:
+            specs = model_specs_fn(question, history=history, user=user)
     else:
         specs = backend.specs
         grant_fn = getattr(backend, "grant", None)
@@ -476,7 +534,12 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             max_rows=limits.rows,
                             question=question,
                         )
-                        require_semantic_request(question, [semantic_plan], backend.config, inherited_codes=context_codes)
+                        require_semantic_request(
+                            question, [semantic_plan], backend.config,
+                            inherited_codes=context_codes,
+                            inherited_dates=inherited_dates,
+                            require_question_period=not has_cross_module_guard,
+                        )
                         if semantic_plan.get("metrics") and requests_full_grouping(
                             question, [contracts.get(semantic_plan.get("dataset"), {})], backend.config.get("field_catalog") or {},
                         ):
@@ -489,6 +552,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                         require_semantic_request(
                             question, [args["left"], args["right"], *args.get("extra_legs", [])],
                             backend.config, joined=True, inherited_codes=context_codes,
+                            inherited_dates=inherited_dates,
                         )
                     fingerprint = encode([name, sorted(args.items())])
                     if fingerprint in seen:
@@ -617,6 +681,12 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     "missing": "Chỉ tiêu có giá trị trống; chưa đủ căn cứ kết luận là số 0 hoặc không có dữ liệu.",
                 }
                 if not semantic_result.get("hint") and status in messages_for_status and not multi_part_question:
+                    if status == "partial" and is_intentional_ranked_request(
+                        question if isinstance(question, str) else "",
+                        returned_rows=semantic_result.get("returned_rows"),
+                        plan=parse_plan_arguments(verified[0]["arguments"]) if verified[0]["tool"] == "query_semantic_plan" else {},
+                    ):
+                        return finish("answered", cited=[s["id"] for s in semantic_result.get("sources", [])])
                     return finish(status, messages_for_status[status],
                                   [s["id"] for s in semantic_result.get("sources", [])])
             # Reports marked direct_render have deterministic display blocks; another

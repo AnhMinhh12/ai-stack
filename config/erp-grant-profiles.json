@@ -73,6 +73,8 @@
         "inventory_movements",
         "inventory_stock_lots",
         "warehouse_transfers",
+        "warehouse_stocktake_lines",
+        "warehouse_location_master",
         "warehouse_internal_issues",
         "warehouse_internal_receipts",
         "warehouse_requests",

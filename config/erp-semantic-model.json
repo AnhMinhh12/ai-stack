@@ -275,7 +275,12 @@
     "shift": {
       "label": "Ca SX",
       "type": "text",
-      "request_aliases": ["ca sản xuất"]
+      "request_aliases": [
+        "ca sản xuất",
+        "ca",
+        "ca ngày và ca đêm",
+        "ca làm việc"
+      ]
     },
     "work_order": {
       "label": "Lệnh SX (WO)",
@@ -298,7 +303,12 @@
     },
     "wo_status": {
       "label": "Trạng thái WO",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "trạng thái",
+        "trạng thái lệnh sản xuất",
+        "trạng thái WO"
+      ]
     },
     "work_center": {
       "label": "Phân xưởng",
@@ -358,12 +368,19 @@
     },
     "reason_name": {
       "label": "Nguyên nhân dừng máy",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "nguyên nhân",
+        "lý do dừng máy"
+      ]
     },
     "reason_group": {
       "label": "Nhóm nguyên nhân",
       "type": "text",
-      "request_aliases": ["nhóm nguyên nhân dừng máy", "nhóm lý do dừng máy"]
+      "request_aliases": [
+        "nhóm nguyên nhân dừng máy",
+        "nhóm lý do dừng máy"
+      ]
     },
     "defect_code": {
       "label": "Mã lỗi",
@@ -371,7 +388,11 @@
     },
     "defect_name": {
       "label": "Tên lỗi NG",
-      "type": "text"
+      "type": "text",
+      "request_aliases": [
+        "tên lỗi",
+        "lỗi"
+      ]
     },
     "qc_result": {
       "label": "Kết quả IQC",
@@ -397,7 +418,11 @@
     },
     "day": {
       "label": "Ngày",
-      "type": "date"
+      "type": "date",
+      "request_aliases": [
+        "ngày",
+        "từng ngày"
+      ]
     },
     "required_date": {
       "label": "Ngày nhận hàng",
@@ -430,7 +455,12 @@
     "avg_price_vnd": {
       "label": "Đơn giá TB (VND)",
       "type": "number",
-      "request_aliases": ["giá PO", "giá đơn PO", "đơn giá PO", "mua giá nào"]
+      "request_aliases": [
+        "giá PO",
+        "giá đơn PO",
+        "đơn giá PO",
+        "mua giá nào"
+      ]
     },
     "order_count": {
       "label": "Số đơn hàng",
@@ -720,7 +750,9 @@
     "location": {
       "label": "Vị trí kho",
       "type": "text",
-      "request_aliases": ["vị trí"]
+      "request_aliases": [
+        "vị trí"
+      ]
     },
     "target_warehouse": {
       "label": "Kho nhận",
@@ -760,7 +792,10 @@
     "unit_price_vnd": {
       "label": "Đơn giá (VND)",
       "type": "number",
-      "request_aliases": ["giá mua", "đơn giá mua"]
+      "request_aliases": [
+        "giá mua",
+        "đơn giá mua"
+      ]
     },
     "unit_price_orig": {
       "label": "Đơn giá (NT)",
@@ -925,7 +960,9 @@
     "txn_code": {
       "label": "Mã nhập xuất (NX)",
       "type": "text",
-      "request_aliases": ["mã nhập xuất"]
+      "request_aliases": [
+        "mã nhập xuất"
+      ]
     },
     "drawing_code": {
       "label": "Mã bản vẽ",
@@ -934,12 +971,18 @@
     "part_weight": {
       "label": "Trọng lượng SP",
       "type": "number",
-      "request_aliases": ["trọng lượng sản phẩm", "trọng lượng sp"]
+      "request_aliases": [
+        "trọng lượng sản phẩm",
+        "trọng lượng sp"
+      ]
     },
     "runner_weight": {
       "label": "Trọng lượng runner",
       "type": "number",
-      "request_aliases": ["trọng lượng runner", "runner"]
+      "request_aliases": [
+        "trọng lượng runner",
+        "runner"
+      ]
     },
     "tooling_life": {
       "label": "Tuổi thọ khuôn",
@@ -1551,7 +1594,7 @@
         "po_kh": "coalesce(nullif(d.so_po, ''), '')",
         "currency": "trim(coalesce(h.ma_nt, ''))",
         "day": "h.ngay_ct",
-        "delivery_date": "coalesce(d.ngay_gh, h.ngay_gh)",
+        "delivery_date": "coalesce(nullif(d.ngay_gh::date, DATE '1900-01-01'), nullif(h.ngay_gh::date, DATE '1900-01-01'))",
         "unit": "coalesce(d.dvt, v.dvt, '')",
         "quantity": "coalesce(d.so_luong, 0)",
         "revenue_vnd": "coalesce(d.tien2, 0)",
@@ -2642,7 +2685,7 @@
         "reason_name": "coalesce(d.ten_loi, '')",
         "currency": "trim(coalesce(h.ma_nt, ''))",
         "day": "h.ngay_ct",
-        "delivery_date": "d.ngay_tra_hang",
+        "delivery_date": "nullif(d.ngay_tra_hang::date, DATE '1900-01-01')",
         "unit": "coalesce(d.dvt, v.dvt, '')",
         "return_qty": "coalesce(d.so_luong, 0)",
         "amount_vnd": "coalesce(d.tien, 0)",
@@ -3650,7 +3693,7 @@
         "status_name": "coalesce(tt.statusname, h.status::text, '')",
         "currency": "trim(coalesce(h.ma_nt, ''))",
         "day": "h.ngay_ct",
-        "required_date": "d.ngay_yc",
+        "required_date": "nullif(d.ngay_yc::date, DATE '1900-01-01')",
         "unit": "coalesce(d.dvt, v.dvt, '')",
         "quantity": "d.so_luong",
         "amount_vnd": "d.tien",
@@ -3918,7 +3961,7 @@
       "base_select": {
         "pr_no": "h.so_ct",
         "day": "h.ngay_ct",
-        "required_date": "d.ngay_yc",
+        "required_date": "nullif(d.ngay_yc::date, DATE '1900-01-01')",
         "department": "coalesce(h.ma_bp, d.ma_bp, '')",
         "requester": "coalesce(h.ma_nv, '')",
         "requester_name": "coalesce(req.ten_kh, '')",
@@ -5486,8 +5529,8 @@
         "material": "coalesce(p.ma_vt, '')",
         "material_name": "coalesce(p.ten_vt, '')",
         "status_name": "coalesce(nullif(p.trang_thai, ''), 'Chưa gán trạng thái')",
-        "required_date": "p.ngay_yc",
-        "confirmed_delivery_date": "p.ngay_ncc_xac_nhan_giao",
+        "required_date": "nullif(p.ngay_yc::date, DATE '1900-01-01')",
+        "confirmed_delivery_date": "nullif(p.ngay_ncc_xac_nhan_giao::date, DATE '1900-01-01')",
         "pending_qty": "coalesce(p.so_luong, 0)",
         "row_key": "p.row_key"
       },
@@ -6176,7 +6219,7 @@
         "status_name": "coalesce(tt.statusname, h.status::text, '')",
         "unit": "coalesce(d.dvt, v.dvt, '')",
         "day": "h.ngay_ct",
-        "delivery_date": "coalesce(d.ngay_ht, h.ngay_ht)",
+        "delivery_date": "coalesce(nullif(d.ngay_ht::date, DATE '1900-01-01'), nullif(h.ngay_ht::date, DATE '1900-01-01'))",
         "planned_qty": "coalesce(d.so_luong, 0)",
         "doc_id": "h.stt_rec"
       },
@@ -11424,6 +11467,237 @@
           "nguyen nhan dung may": "Nguyên nhân dừng máy",
           "dmnndungmay": "Nguyên nhân dừng máy"
         }
+      }
+    },
+    "warehouse_stocktake_lines": {
+      "version": "2026-12-05-v1",
+      "title": "Dòng phiếu kiểm kê hàng hóa KK0",
+      "notes": "Số lượng kiểm đếm đã ghi trên phiếu KK0 theo ngày chứng từ, kỳ kiểm kê, kho, vật tư, lô, vị trí và đơn vị tính. Kết quả đọc dòng phiếu đã lưu. Số tồn sổ và chênh lệch kiểm kê KK1 cần nguồn và công thức riêng.",
+      "requires_explicit_grant": true,
+      "date_field": "day",
+      "require_bounded_date": true,
+      "document_key_filters": [
+        "doc_no"
+      ],
+      "cues": [
+        "kk0",
+        "phieu kiem ke",
+        "bang ke phieu kiem ke",
+        "so luong kiem dem",
+        "so luong kiem ke"
+      ],
+      "grain_cues": [
+        "dong phieu kiem ke",
+        "lo vi tri kiem ke"
+      ],
+      "base_from": "public.phkk h JOIN public.ctkk d ON d.stt_rec = h.stt_rec AND d.ma_ct = h.ma_ct",
+      "base_where": [
+        "h.ma_ct = 'KK0'",
+        "trim(h.ma_kho) = trim(d.ma_kho)"
+      ],
+      "entity_bindings": [
+        {
+          "entity": "material",
+          "key_expr": "trim(d.ma_vt)",
+          "join_mode": "scalar_subquery"
+        },
+        {
+          "entity": "warehouse",
+          "key_expr": "trim(d.ma_kho)",
+          "join_mode": "scalar_subquery"
+        },
+        {
+          "entity": "status",
+          "key_expr": "h.status",
+          "ma_ct": "KK0",
+          "status_mode": "scalar_subquery"
+        }
+      ],
+      "base_select": {
+        "day": "h.ngay_ct::date",
+        "doc_no": "trim(h.so_ct)",
+        "stocktake_period": "trim(h.ma_ky)",
+        "location": "trim(d.ma_vi_tri)",
+        "lot": "trim(d.ma_lo)",
+        "unit": "trim(d.dvt)",
+        "stocktake_line": "d.ln",
+        "quantity": "d.so_luong",
+        "doc_id": "h.stt_rec"
+      },
+      "own_dimensions": {
+        "day": "day",
+        "doc_no": "doc_no",
+        "stocktake_period": "stocktake_period",
+        "location": "location",
+        "lot": "lot",
+        "unit": "unit",
+        "stocktake_line": "stocktake_line"
+      },
+      "own_filters": {
+        "day": {
+          "column": "day",
+          "type": "date",
+          "ops": [
+            "eq",
+            "gte",
+            "lte"
+          ]
+        },
+        "doc_no": {
+          "column": "doc_no",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "stocktake_period": {
+          "column": "stocktake_period",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location": {
+          "column": "location",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "lot": {
+          "column": "lot",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "unit": {
+          "column": "unit",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        }
+      },
+      "measures": {
+        "quantity": {
+          "aggregate": "sum",
+          "column": "quantity",
+          "unit_dimension": "unit"
+        },
+        "line_count": {
+          "aggregate": "count",
+          "column": "stocktake_line"
+        },
+        "stocktake_document_count": {
+          "aggregate": "count_distinct",
+          "column": "doc_id"
+        }
+      },
+      "rls": {
+        "mode": "custom",
+        "clause": "(coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND trim(d.ma_kho) = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))"
+      },
+      "default_dimensions": [
+        "warehouse",
+        "unit"
+      ],
+      "default_metrics": [
+        "quantity"
+      ],
+      "field_labels": {
+        "quantity": "SL kiểm đếm",
+        "stocktake_period": "Mã kỳ kiểm kê",
+        "stocktake_line": "Dòng kiểm kê",
+        "stocktake_document_count": "Số phiếu kiểm kê"
+      }
+    },
+    "warehouse_location_master": {
+      "version": "2026-12-05-v1",
+      "title": "Danh mục vị trí kho DmViTri",
+      "notes": "Tra mã, tên và số vị trí đã khai báo cho từng kho. Chỉ tiêu đếm theo danh mục vị trí. Trạng thái có hàng hoặc trống cần báo cáo tồn tương ứng.",
+      "requires_explicit_grant": true,
+      "require_bounded_date": false,
+      "cues": [
+        "dmvitri",
+        "danh muc vi tri kho",
+        "danh sach vi tri kho",
+        "ten vi tri kho",
+        "vi tri da khai bao"
+      ],
+      "base_from": "public.dmvitri v JOIN public.dmkho k ON k.ma_kho = v.ma_kho",
+      "base_select": {
+        "warehouse": "trim(v.ma_kho)",
+        "warehouse_name": "coalesce(k.ten_kho, '')",
+        "location": "trim(v.ma_vi_tri)",
+        "location_name": "coalesce(v.ten_vi_tri, '')"
+      },
+      "own_dimensions": {
+        "warehouse": "warehouse",
+        "warehouse_name": "warehouse_name",
+        "location": "location",
+        "location_name": "location_name"
+      },
+      "own_filters": {
+        "warehouse": {
+          "column": "warehouse",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "warehouse_name": {
+          "column": "warehouse_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location": {
+          "column": "location",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location_name": {
+          "column": "location_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        }
+      },
+      "measures": {
+        "location_count": {
+          "aggregate": "count",
+          "column": "location"
+        }
+      },
+      "rls": {
+        "mode": "custom",
+        "clause": "(coalesce(u.is_super, 0) = 1 OR (string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',') AND v.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))"
+      },
+      "default_dimensions": [
+        "warehouse",
+        "location",
+        "location_name"
+      ],
+      "default_metrics": [
+        "location_count"
+      ],
+      "field_labels": {
+        "location_name": "Tên vị trí",
+        "location_count": "Số vị trí đã khai báo"
       }
     }
   }

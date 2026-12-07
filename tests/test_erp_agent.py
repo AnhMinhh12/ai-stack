@@ -397,6 +397,16 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('animation: false', html)
         self.assertIsNone(render_erp_embed({'blocks': [{'type': 'summary', 'text': 'Rỗng'}]}))
 
+    def test_rich_ui_preserves_decimal_precision(self):
+        from decimal import Decimal
+        from erp_ai.rich_ui import render_erp_embed
+        payload = {'blocks': [{'type': 'table', 'title': 'Giá và định mức',
+                   'columns': [{'key': 'gia', 'type': 'number'}, {'key': 'sl_dinh_muc', 'type': 'number'}],
+                   'rows': [{'gia': Decimal('0.0827'), 'sl_dinh_muc': Decimal('0.026')}]}]}
+        html = render_erp_embed(payload)
+        self.assertIn('>0.0827</td>', html)
+        self.assertIn('>0.026</td>', html)
+
     def test_lookup_tools_render_rich_ui_tables_or_flag_no_table(self):
         from erp_ai.presentation import receipt_blocks
         from erp_ai.rich_ui import render_erp_embed

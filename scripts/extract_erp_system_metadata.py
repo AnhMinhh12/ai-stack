@@ -53,22 +53,29 @@ def extract_metadata():
                         "is_ledger_posted": bool(post_led)
                     }
 
-            # 2. sys_listoptions: Form options
+            # 2. sys_listoptions: Form options (preserve form_type to avoid TYPE vs TYPE_ST collisions)
             print("3. Đang trích xuất sys_listoptions (Từ điển tùy chọn danh mục)...")
             cur.execute("""
-                SELECT form, form_value, form_name, form_name2
+                SELECT form, coalesce(form_type, '') AS form_type, form_value, form_name, form_name2
                 FROM public.sys_listoptions
-                ORDER BY form, form_value;
+                ORDER BY form,
+                         CASE WHEN form_type = 'TYPE' THEN 0 WHEN form_type = 'Status' THEN 1 WHEN form_type = 'TYPE_ST' THEN 2 ELSE 3 END,
+                         form_value;
             """)
             list_options = defaultdict(dict)
-            for form, fval, fname, fname2 in cur.fetchall():
+            list_options_by_type = defaultdict(dict)
+            for form, ftype, fval, fname, fname2 in cur.fetchall():
                 form_clean = (form or '').strip()
+                ftype_clean = (ftype or '').strip()
                 val_clean = str(fval).strip()
                 if form_clean and val_clean:
-                    list_options[form_clean][val_clean] = {
+                    entry = {
                         "label": (fname or '').strip(),
                         "label_en": (fname2 or '').strip()
                     }
+                    list_options[form_clean][val_clean] = entry
+                    if ftype_clean:
+                        list_options_by_type[f"{form_clean.upper()}:{ftype_clean.upper()}"][val_clean] = entry
 
             # 3. sys_gridconfig: UI Grid Columns & Captions
             print("4. Đang trích xuất sys_gridconfig (Cột hiển thị & Nhãn giao diện)...")
@@ -152,6 +159,7 @@ def extract_metadata():
         },
         "document_statuses": dict(status_dict),
         "list_options": dict(list_options),
+        "list_options_by_type": dict(list_options_by_type),
         "grids": dict(grids_dict),
         "reports": reports_dict,
         "api_functions": functions_dict

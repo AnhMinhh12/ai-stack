@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-05",
+  "profile": "htmp-erp-agent-staging",
+  "webui_role": "admin",
+  "erp_scope": "superuser_for_temporary_named_grant",
+  "reference": "postgresql_read_only",
+  "temporary_grant_restored": true,
+  "cases": [
+    {
+      "case": "kk0",
+      "expected_groups": 7,
+      "observed_profiles": [
+        "htmp-erp-agent-staging"
+      ],
+      "table_candidates": 1,
+      "matched_groups": 7,
+      "rendered_groups": 7,
+      "passed": true
+    },
+    {
+      "case": "loc",
+      "expected_groups": 21,
+      "observed_profiles": [
+        "htmp-erp-agent-staging"
+      ],
+      "table_candidates": 1,
+      "matched_groups": 21,
+      "rendered_groups": 21,
+      "passed": true
+    }
+  ]
+}

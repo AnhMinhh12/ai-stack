@@ -1,5 +1,7 @@
 # Brief độc lập cho AI senior: nâng chất lượng suy luận của HTMP ERP
 
+> Tài liệu nghiên cứu lưu theo giai đoạn lập đề án. Xem [kiến trúc ERP hiện hành](../erp.md) và [kết quả đối soát](../ERP_MES_COVERAGE.md) trước khi áp dụng quy trình hoặc tên công cụ trong tài liệu này.
+
 **Ngày lập:** 22/10/2026 (UTC)  
 **Mục đích:** Giao cho một AI senior không có sẵn ngữ cảnh dự án phân tích kiến trúc, chẩn đoán nguyên nhân và đề xuất giải pháp có thể kiểm chứng.  
 **Phạm vi ban đầu:** Phân tích và thiết kế; chưa sửa code hoặc cấu hình production.

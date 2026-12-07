@@ -1,16 +1,36 @@
 # Ma trận độ phủ và Bản đồ dữ liệu trợ lý ERP/MES
 
-Ảnh chụp hiện trạng ngày **27/11/2026** sau khi đối soát toàn bộ CSDL PostgreSQL `3SERP_HTMP_DATA` (`599` bảng/view, `202` bảng có dữ liệu, `397` bảng rỗng; `55` loại chứng từ `sys_dmct`, `525` trạng thái `sys_dmtt`) kết hợp [erp_metadata_dictionary.json](file:///home/admin/ai-stack/config/erp_metadata_dictionary.json) và [bản đồ màn hình 254 trạng thái UI](evidence/ERP-MAP-20261107/README.md).
+## Kiểm kê lại ngày 05/12/2026
 
-- **Độ phủ chứng từ `sys_dmct`:** **34 / 34 (`100%`)** loại chứng từ thực sự có dữ liệu trên DB đã được map (`21` loại còn lại trong `sys_dmct` đều trống `0` dòng như `PHKK`, `PH88`, `PH71`/`PH73`, `PH81GT`...).
-- **Độ phủ bảng DB:** **143 bảng DB** đã gắn vào cấu hình (`134 / 202` bảng có dữ liệu). Trong `68` bảng có dữ liệu chưa map: `31` bảng là hệ thống/log/snapshot cũ (`sys_*`, `schema_*`, `activity_stamps*`, `temp_*`, `tmp_*`, `*_20260430`), `37` bảng còn lại chủ yếu là bảng đính kèm/gương phụ (`ct64_import`, `ct81th`, `ctdsbh`, `ct91file`, `ctkhgh`, `ctqltnvlct`, `ctpqc_doc`), cấu hình nhỏ (`dmvitri`, `dmvv`, `dmnhvt`, `qcdm*`, `mflist_line_station*`) hoặc bảng unindexed lớn (`mfdmfc1` 10.9M đã có `mfkhsx_po_fc` thay thế).
+- Kiểm tra trực tiếp `public` trên `3SERP_HTMP_DATA` cho thấy **475/599 bảng có dữ liệu**, cùng **2 view có kết quả**. SQL và khai báo nguồn của 66 hợp đồng semantic và 20 báo cáo tại `21b1ebb` tham chiếu trực tiếp **139 bảng**. Còn **336 bảng và 2 view** có kết quả ngoài danh sách nguồn trực tiếp.
+- Trong 55 mục `sys_dmct`, đã tìm thấy dữ liệu ở nguồn đăng ký cho 32 mục theo phép kiểm mô tả trong biên bản. Sáu mã `FA1`, `IPL`, `KK0`, `KK1`, `PSR`, `QCC` có bản ghi khớp mã nhưng cả hai bảng đầu phiếu và chi tiết đều ngoài nguồn trực tiếp. Riêng `KK0` và `KK1` dùng chung `phkk` / `ctkk`.
+- Các số **134/202** bảng, **68** bảng ngoài cấu hình và **34/34** chứng từ là mốc ghi trong phiên bản ngày 27/11. Kiểm kê mới chưa xác định được câu SQL đã dùng để lập mốc đó. Tại lần kiểm tra này, riêng thống kê ước lượng `n_live_tup > 0` ghi nhận **204** bảng, trong khi `EXISTS` xác nhận **475** bảng thực sự có dòng.
 
-## Bản đồ đối chiếu toàn bộ 66 Hợp đồng Semantic & 20 Báo cáo tra cứu
+Biên bản có danh sách từng bảng và từng mã chứng từ, liên kết ứng viên với màn hình 3SERP, và các nghiệp vụ cần xác minh tiếp. [Kiểm kê nguồn và khoảng trống nghiệp vụ ngày 05/12](evidence/ERP-COVERAGE-20261205/README.md)
 
-| Phân hệ | Báo cáo tra cứu (`reports`, 20) | Hợp đồng semantic (`approved`, 66) | Bảng DB nguồn & phạm vi dữ liệu đã xác minh |
+### Bổ sung KK0 và danh mục vị trí kho theo phiên 3SERP chính
+
+Phạm vi nghiệm thu dùng phiên 3SERP trên cổng 1002, được người dùng xác nhận là trang chính. Biên bản tháng 11 ghi nhận môi trường thử nghiệm. Các mục chỉ có ở danh mục cũ cần xác nhận hiện diện và quyền truy cập trên trang chính trước khi đưa vào phạm vi. [Biên bản môi trường test tháng 11](evidence/ERP-MAP-20261107/README.md)
+
+- Hợp đồng `warehouse_stocktake_lines` bổ sung số lượng kiểm đếm đã lưu của KK0 theo ngày chứng từ, kỳ kiểm kê, kho, vật tư, lô, vị trí và đơn vị. Khóa đầu phiếu–chi tiết đã kiểm tra bằng `stt_rec` và `ma_ct`. Hợp đồng chỉ nhận hàng có kho đầu phiếu khớp kho dòng. Toàn bộ 108.667 dòng KK0 có cặp khóa `stt_rec` và `ln` phân biệt tại lần kiểm tra. [Bằng chứng 3SERP chính](evidence/ERP-COVERAGE-20261205/README.md)
+- Hợp đồng `warehouse_location_master` bổ sung mã, tên và số vị trí đã khai báo theo kho. Đã đối chiếu 50/50 dòng màn DmViTri với DB theo mã kho, mã vị trí và tên. Cả 17.277 vị trí có kho tương ứng trong `dmkho`. Danh mục vị trí là nguồn tra cứu mã và tên đã khai báo.
+- Live `qwen2.5-14b` khớp SQL độc lập ở 7 nhóm đơn vị KK0, 21 kho của danh mục vị trí, 29 nhóm PO1 và 4 nhóm TO2. Hai hợp đồng mới đều qua `EXPLAIN`, trả đúng kho được phép và 0 dòng ở kho ngoài quyền khi dùng danh tính ERP có phạm vi giới hạn. Kiểm thử gồm 138/138 unit test, 173/173 dry-run và 13/13 kiểm tra PostgreSQL cô lập chung.
+- Hai dataset mới cần grant đích danh của Open WebUI. Với người dùng ERP thường, SQL yêu cầu cả đơn vị và kho được cấp. Sau khi đồng bộ 68 điểm Qdrant và khởi động lại Open WebUI đến trạng thái healthy, đã xác nhận Pipe `htmp-erp-agent-staging` hoạt động, hai dataset đứng đầu gợi ý cho tài khoản đánh giá có grant và cả hai bị từ chối qua quyền dùng chung. Báo cáo KK1 và chỉ tiêu tồn sổ/chênh lệch cần màn chính cùng quyền và công thức của 3SERP trước khi bổ sung.
+- Nghiệm thu qua giao diện Open WebUI bằng tài khoản admin thật đạt **2/2 ca**. Bảng KK0 ngày 01/09/2026 khớp **7/7 nhóm đơn vị tính**, danh mục vị trí khớp **21/21 kho** với SQL chỉ đọc. Hai yêu cầu đều chạy qua `htmp-erp-agent-staging`. Đã thu lại grant đích danh tạm và xác nhận Open WebUI healthy. Nghiệm thu quyền theo tài khoản thường của phòng kho còn chờ ánh xạ được duyệt. [Kết quả nghiệm thu admin](evidence/ERP-COVERAGE-20261205/openwebui-admin-acceptance.json)
+
+### Độ chính xác theo bằng chứng hiện có
+
+- Bản 68 hợp đồng đã qua **173/173 dry-run** với fixture và **2/2 ca Open WebUI** cho KK0 và DmViTri. Bộ live đầy đủ gần nhất đạt **166/171 (97,1%)** trên mốc 66 hợp đồng ngày 04/12. Chưa có kết quả live toàn bộ cho bản 68.
+- Báo cáo vị trí kho chưa có hàng tại `KHOTP00` khớp **3.451 vị trí** giữa 3SERP chính và SQL chỉ đọc. UI trả sau khoảng **24,5 giây**. Đã xác nhận tổng số. Danh sách từng mã và câu trả lời chatbot còn mở. [Bằng chứng đối soát](evidence/ERP-COVERAGE-20261205/README.md#đối-soát-báo-cáo-vị-trí-kho-chưa-có-hàng)
+- Sau đợt bổ sung, **142/475 bảng có dữ liệu** được tham chiếu trực tiếp, còn **335 bảng/view** có kết quả ngoài danh sách. Đây là độ phủ nguồn dữ liệu. Độ phủ nghiệp vụ được xác nhận theo từng màn và câu hỏi.
+
+## Bản đồ đối chiếu 68 hợp đồng semantic & 20 Báo cáo tra cứu
+
+| Phân hệ | Báo cáo tra cứu (`reports`, 20) | Hợp đồng semantic (`approved`, 68) | Bảng DB nguồn & phạm vi dữ liệu đã xác minh |
 | --- | --- | --- | --- |
 | **Bán hàng & Giá bán (`SO`)** | `sales_lines`, `sales_orders`, `sales_order_price_gaps`, `delivery_order`, `price_list`, `replacement_orders` | `sales_delivery_lines`, `sales_order_lines`, `sales_delivery_orders`, `sales_quotations`, `sales_returns`, `sales_return_requests`, `sales_prices_current`, `sales_delivery_lots`, `sales_delivery_serials`, `sales_delivery_tools`, `sales_quotation_costings` | `ph81`/`ct81`/`ct81tem`/`ct81ccdc` (`HDA`), `ph64`/`ct64` (`SO1`), `ph96`/`ct96`/`ct96lo` (`TO2`), `ph61`/`ct61`/`ct61tg` (`SQ1`), `ph76`/`ct76` (`HDF`), `ph66`/`ct66` (`RQ1`), `dmbanggia`/`dmbanggiact`, `dmkh`, `dmvt`, `dmkho`, `sys_dmtt` |
 | **Mua hàng & Giá mua (`PO`)** | — | `purchase_requests`, `purchase_order_lines`, `purchase_receipt_lines`, `supplier_quotations`, `purchase_prices_current`, `planning_pending_po`, `purchase_receipt_requests`, `purchase_returns`, `purchase_return_requests`, `purchase_delivery_schedules` | `ph91`/`ct91` (`PR0`), `ph94`/`ct94`/`ctkhnh` (`PO1`), `ph77`/`ct77` (`PR1`), `phbgncc`/`ctbgncc` (`BG0`), `phycn`/`ctycn` (`YCN`), `ph86`/`ct86` (`PXC`), `ph67`/`ct67` (`RQ2`), `dmgiamuact`, `mfkhsx_po_pending_linhkien`, `mfkhsx_po_nhua_pending` |
+| **Kiểm kê và vị trí kho** | — | `warehouse_stocktake_lines`, `warehouse_location_master` | `phkk` / `ctkk` (KK0), `dmvitri` / `dmkho` |
 | **Kho vận, Lô & Pallet (`IN`)** | `inventory_balance`, `inventory_by_warehouse`, `receipt_lines`, `lot_and_master_trace` | `inventory_movements`, `inventory_stock_lots`, `warehouse_transfers`, `warehouse_internal_issues`, `warehouse_internal_receipts`, `warehouse_requests`, `planning_stock_snapshot`, `warehouse_stock_detail_ledger`, `warehouse_pallet_packing`, `planning_machine_and_resin_stock` | `ct70`, `ct70bsp`, `cdvt13`, `dmlo`, `ctlo`, `dmloupdatehsd`, `dmvtqcdg`, `dmqddvt`, `pallet`/`palletct`, `ph85`/`ct85` (`PXB`/`PNF`), `ph84`/`ct84` (`PXA`), `ph74`/`ct74` (`PND`), `phdnv`/`phdxnvl` (`DNV`/`DXV`), `mfkhsx_ton_*` (`max(date0)`) |
 | **Kế hoạch, BOM & Trộn (`MF`)** | `product_structure`, `forecast_po` | `production_forecast_demand`, `production_orders`, `bom_materials`, `ecn_and_bom_changes`, `resin_mixing_operations`, `planning_btp_forecast`, `planning_customer_forecast_headers`, `planning_material_leadtime_moq`, `planning_bom_and_alternatives`, `production_order_materials_and_steps` | `mfkhsx_po_fc`, `mfkhsx_po_fc_btp`, `mfdmfc`, `mfkhsx_nhua`, `mfkhsx_linh_kien`, `mfkhsx_bom`/`mfkhsx_bom_nhua_tron`/`mfkhsx_bom_vat_tu_phu`/`mfkhsx_nhua_thay_the`, `phlsx`/`ctlsx`/`ctlsxvt`/`ctlsxqt` (`PD1`), `phlsxtron`/`ctlsxtron` (`PD2`), `phqlt`/`ctqltnvl` (`QLT`), `mfbom*`, `phecn`/`ctecn`/`history_bom_change` |
 | **Sản xuất MES (`MES`)** | — | `mes_production_output`, `mes_work_orders`, `mes_oee_daily`, `mes_downtime_lines`, `mes_ng_defects`, `mes_material_usage`, `mes_setup_and_mold_ops`, `mes_operators_output`, `mes_carton_packing`, `mes_shot_rejections`, `mes_scheduling_plan`, `mes_preproduction_prep`, `mes_machine_logs_and_cavity`, `mes_material_ng_and_adjustments` | `mes_oi_confirm`, `mes_scheduling`+`mes_scheduling_output`, `mes_oi_stop_line`/`dmnndungmay`, `mes_oi_ng_confirm`/`dmloi`, `mes_oi_material`/`prepare`/`history`, `mes_oi_setup_may`/`van_hanh_khuon`/`*_pause`, `mes_oi_nv_dung_may` (`sl_th`), `mes_oi_dong_thung`, `mes_oi_bo_shot`, `new_oi_cbsx`, `mes_oi_machine`, `mes_oi_towerlightoff`, `mes_oi_change_cativity`, `mes_oi_ng_materrial`, `mes_oi_add_quantity`, `mes_oi_inbound` |
@@ -23,8 +43,8 @@
 
 Tổng hợp tài sản hiện hành (đã gỡ toàn bộ nhánh sinh SQL tự do và mã nguồn `htmp-nhanh` lỗi thời):
 - **18 manifest** trong [config/erp-reports](file:///home/admin/ai-stack/config/erp-reports) và **20 file SQL** trong [sql/erp-reports](file:///home/admin/ai-stack/sql/erp-reports).
-- **20 báo cáo tra cứu (`reports`)** và **66 hợp đồng semantic (`approved`)** trong [erp-agent.json](file:///home/admin/ai-stack/config/erp-agent.json).
-- Các hợp đồng mới thêm từ audit DB + UI dùng `"scope": "curated_scoped_subquery"` và đã kiểm tra thực thi SQL live `66/66`; đối chiếu trực tiếp màn hình 3SERP qua CDP hiện giữ `"validation": "pending_ui_validation"` do endpoint `127.0.0.1:19223` chưa mở trên máy chủ hiện tại.
+- **20 báo cáo tra cứu (`reports`)** và **68 hợp đồng semantic (`approved`)** trong [erp-agent.json](file:///home/admin/ai-stack/config/erp-agent.json).
+- Ở mốc 04/12, các hợp đồng thêm từ audit DB + UI dùng `"scope": "curated_scoped_subquery"` và đã kiểm tra thực thi SQL live `66/66`; các ca đối chiếu UI còn mở giữ `"validation": "pending_ui_validation"`.
 
 ## Kiểm kê bộ ca và đối soát nghiệp vụ
 

@@ -1,0 +1,847 @@
+﻿Ca,Câu hỏi,Đánh giá mốc trước,Bằng chứng đối soát mốc trước,Văn bản UI mới,Số bảng UI mới,Link chat,Kết quả xác nhận lần này
+A01,Mã hàng QC7-5146-000 dùng loại nhựa gì? Cấu trúc sản phẩm của mã hàng này gồm những gì?,Đúng một phần,"Nhựa, BOM và 0,026 KG đúng trong văn bản. Bảng làm tròn thành 0,03 KG.","
+
+Mã hàng QC7-5146-000 dùng loại nhựa gì? Cấu trúc sản phẩm của mã hàng này gồm những gì?
+
+Dec 5, 3:47 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Mã hàng QC7-5146-000 sử dụng loại nhựa là HIPS 576H GR21 PSMT VE0271-33 Nu-0215 Dim black MBB3%. Cấu trúc sản phẩm của mã hàng này gồm 0.026 kg loại nhựa này cho mỗi đơn vị thành phẩm.
+
+Báo cáo
+Dec 5, 3:47 PM
+
+
+
+
+ERP nhiều lượt — staging
+MOQ Pricing QC7-5146-000 / Open WebUI",1,http://192.168.31.10/c/4d01c92f-acbb-4883-a0a0-f7aa78befcd4,Chưa chấm lại bằng DB
+A02,MOQ báo giá hiện tại của mã QC7-5146-000 là bao nhiêu? Giá áp dụng hiện tại theo từng mức MOQ là bao nhiêu?,Sai,"DB MOQ 1 PCS và 0,0827 USD/PCS. Văn bản ghi 1.000 PCS và 82,7 USD/PCS. Bảng làm tròn giá thành 0,08.","
+
+MOQ báo giá hiện tại của mã QC7-5146-000 là bao nhiêu? Giá áp dụng hiện tại theo từng mức MOQ là bao nhiêu?
+
+Dec 5, 3:51 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+
+
+
+ERP nhiều lượt — staging
+QC7-5146-000 Lot / Open WebUI",0,http://192.168.31.10/c/f42aa644-ac9b-4246-b90f-3a82b34273aa,"DB đọc lại: 1 PCS, 0,0827 USD/PCS. Thiếu nội dung UI trong bản chụp của bộ chạy; chưa chấm ca này."
+A03,"Tính đến ngày 20/10/2026, lot gần nhất được xuất giao của mã QC7-5146-000 là lot nào? Ngày xuất và số lượng bao nhiêu?",Chưa đủ căn cứ,Có nhiều lot/lệnh đã hoàn thành cùng ngày chứng từ 20/10. UI khẳng định lot 191026 là duy nhất mà không nêu tiêu chí thời điểm xuất hay xử lý đồng hạng.,"
+
+Tính đến ngày 20/10/2026, lot gần nhất được xuất giao của mã QC7-5146-000 là lot nào? Ngày xuất và số lượng bao nhiêu?
+
+Dec 5, 4:02 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Lot gần nhất được xuất giao của mã QC7-5146-000 vào ngày 20/10/2026 là từ chứng từ số 001-2610-001928, với số lượng xuất là 720 PCS.
+
+Báo cáo
+Dec 5, 4:02 PM
+
+
+
+
+ERP nhiều lượt — staging",2,http://192.168.31.10/c/7d35cefe-3af3-45c2-b875-406def5238c1,Chưa chấm lại bằng DB
+A04,"Từ ngày 01/10/2026 đến hết ngày 20/10/2026, tổng số lượng xuất bán và doanh thu của mã QC7-5146-000 là bao nhiêu?",Khớp,"89.100 PCS và 170.992.971,59 VND khớp SQL ở độ chính xác hiển thị.","
+
+Từ ngày 01/10/2026 đến hết ngày 20/10/2026, tổng số lượng xuất bán và doanh thu của mã QC7-5146-000 là bao nhiêu?
+
+Dec 5, 4:03 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tổng hợp xuất kho bán hàng (HDA: ph81/ct81) (2026-10-01 đến 2026-10-20, Mã vật tư=QC7-5146-000): tổng hợp được 1 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 5, 4:03 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/089b278f-9252-4d5c-a088-c1c7ee0dd65d,Chưa chấm lại bằng DB
+A05,Mã hàng QC7-5146-000 được khai báo thuộc khách hàng nào?,Khớp,Mã KH0015 và tên khách khớp khai báo dmvt/dmkh.,"
+
+Mã hàng QC7-5146-000 được khai báo thuộc khách hàng nào?
+
+Dec 5, 4:03 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Danh mục vật tư & sản phẩm gốc (dmvt) (Mã vật tư=QC7-5146-000): tổng hợp được 1 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 5, 4:03 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/ab7d2cfb-e423-48d0-aa50-275c733187b9,Chưa chấm lại bằng DB
+A06,"Từ ngày 01/10/2026 đến hết ngày 20/10/2026, mã QC7-5146-000 được nhập kho vào những ngày nào, từ kho nào sang kho nào, số lượng bao nhiêu và tài khoản nào tạo phiếu?",Đúng một phần,502.700 PCS và 431 dòng khớp DB. 50/50 dòng xem trước khớp các trường được hỏi. Chưa xác nhận danh sách đủ.,"
+
+Từ ngày 01/10/2026 đến hết ngày 20/10/2026, mã QC7-5146-000 được nhập kho vào những ngày nào, từ kho nào sang kho nào, số lượng bao nhiêu và tài khoản nào tạo phiếu?
+
+Dec 5, 4:04 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+mã QC7-5146-000, 2026-10-01 đến 2026-10-20: có 431 dòng nhập kho, tổng số lượng 502,700.
+
+Báo cáo
+Dec 5, 4:04 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/ea631559-a952-4a9e-abc0-d1669c895bd1,Chưa chấm lại bằng DB
+A07,So sánh DO và FCST hiện tại với bản trước của mã QC7-5146-000: số lượng tăng hay giảm bao nhiêu?,Đúng một phần,"Báo chưa đủ dữ liệu. SQL có hai snapshot FC ngày 04/12 và 05/12, 432.480 → 428.160. Chưa xác minh ánh xạ DO và tính so sánh theo cùng kỳ demand.","
+
+So sánh DO và FCST hiện tại với bản trước của mã QC7-5146-000: số lượng tăng hay giảm bao nhiêu?
+
+Dec 5, 4:04 PM
+ERP nhiều lượt — staging
+Hoàn tất (timeout)
+
+Nhu cầu PO & Dự báo FCST bán thành phẩm (BTP - mfkhsx_po_fc_btp) (2026-11-01 đến 2026-12-05, Mã vật tư=QC7-5146): chỉ hiển thị 2 dòng đầu trên tổng 3 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:04 PM
+
+
+
+
+ERP nhiều lượt — staging",2,http://192.168.31.10/c/69c85908-dbc4-488a-913a-34cd9b91e24e,Chưa chấm lại bằng DB
+A08,Quy cách đóng gói của mã QC7-5146-000 gồm những thông tin gì? Có thể quy đổi tồn kho hiện tại theo quy cách đóng gói không?,Sai,"Bảng khớp 60 PCS/thùng và 10 PCS/khay, số thùng/pallet bằng 0. Văn bản ghi 20 và không quy đổi số dư.","
+
+Quy cách đóng gói của mã QC7-5146-000 gồm những thông tin gì? Có thể quy đổi tồn kho hiện tại theo quy cách đóng gói không?
+
+Dec 5, 4:06 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Mã vật tư QC7-5146-000 có quy cách đóng gói như sau:
+
+Số lượng vật tư trên 1 thùng tiêu chuẩn: 60 PCS
+Mã thùng: BGTD0070
+Mã khay: BGKP0012
+Số lượng vật tư trên 1 khay: 10 PCS
+Số lượng thùng trên 1 pallet: 20 thùng
+
+Để quy đổi tồn kho hiện tại theo quy cách đóng gói, cần tra cứu tồn kho từng kho tại ngày tham chiếu cụ thể.
+
+Báo cáo
+Dec 5, 4:06 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/8a9cabc3-3d2f-4308-8d4a-a54a8cca7b2d,"Văn bản ghi 20 thùng/pallet, lệch 0 trong đối soát trước."
+A09,"Khuôn K_QC5-2919-000-V1 đã chạy tổng cộng bao nhiêu shot cho mã QC7-5146-000? Với demand của khách KH0015, có đủ dữ liệu để dự kiến thời điểm khuôn hết tuổi thọ không?",Đúng một phần,"1.780.116 shot khớp hồ sơ khuôn, chưa trả lời khả năng dự báo theo demand.","
+
+Khuôn K_QC5-2919-000-V1 đã chạy tổng cộng bao nhiêu shot cho mã QC7-5146-000? Với demand của khách KH0015, có đủ dữ liệu để dự kiến thời điểm khuôn hết tuổi thọ không?
+
+Dec 5, 4:07 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Khuôn K_QC5-2919-000-V1 đã chạy tổng cộng 1,780,116 shot cho mã QC7-5146-000. Số shot bảo hành của khuôn này là 1,000,000. Hiện tại, khuôn đã vượt số shot bảo hành và không có dữ liệu để dự kiến chính xác thời điểm khuôn hết tuổi thọ dựa trên demand của khách KH0015.
+
+Báo cáo
+Dec 5, 4:07 PM
+
+
+
+
+ERP nhiều lượt — staging",2,http://192.168.31.10/c/28c78754-3045-4e85-aa2f-1f8ce77d4b9e,Chưa chấm lại bằng DB
+A10,So sánh doanh thu mã QC7-5146-000 của khách KH0015 trong hai khoảng 01/09/2026–20/09/2026 và 01/10/2026–20/10/2026. Nêu số lượng và doanh thu từng kỳ.,Sai,Hai bảng khớp tổng DB sau làm tròn từng dòng. Văn bản sai số lượng và doanh thu cả hai kỳ.,"
+
+So sánh doanh thu mã QC7-5146-000 của khách KH0015 trong hai khoảng 01/09/2026–20/09/2026 và 01/10/2026–20/10/2026. Nêu số lượng và doanh thu từng kỳ.
+
+Dec 5, 4:08 PM
+ERP nhiều lượt — staging
+Hoàn tất (insufficient_evidence)
+
+Chưa đủ dữ liệu để trả lời.
+
+Báo cáo
+Dec 5, 4:08 PM
+
+
+
+
+ERP nhiều lượt — staging",0,http://192.168.31.10/c/18eecc73-a84a-483c-a07e-f606944aa671,Không trả được kết quả so sánh hai kỳ.
+A11,Mã QC7-5146-000 hiện có tồn kho thuộc những khuôn nào? Số lượng theo từng khuôn là bao nhiêu?,Sai,V1 360 PCS và V2 9.330 PCS khớp die_no. UI gọi die_no là mã khuôn dù mã khuôn rỗng và gắn nhãn QC sai.,"
+
+Mã QC7-5146-000 hiện có tồn kho thuộc những khuôn nào? Số lượng theo từng khuôn là bao nhiêu?
+
+Dec 5, 4:09 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Mã QC7-5146-000 hiện có tồn kho thuộc khuôn V1 với số lượng 360 và khuôn V2 với số lượng 10710.
+
+Báo cáo
+Dec 5, 4:09 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/0d1fd4f0-e2ac-4737-bee1-117b823c037a,Chưa chấm lại bằng DB
+A12,"Liệt kê dữ liệu đơn hàng bán của khách KH0015 từ ngày 01/10/2026 đến hết ngày 20/10/2026, gồm số đơn, ngày đặt, mã hàng, số lượng và trạng thái.",Đúng một phần,"Tổng 2.110 dòng. 50/50 dòng xem trước khớp số đơn, ngày, mã và số lượng. Nút XLSX tạo bảng 50 dòng dữ liệu, chưa đủ danh sách 2.110 dòng.","
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Tổng hợp đơn đặt hàng bán (SO1: ph64/ct64) (2026-10-01 đến 2026-10-20, Mã KH=KH0015): chỉ hiển thị 50 dòng đầu trên tổng 2,110 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:09 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/46bbd27f-48d9-450d-8b16-96c408bc6c88,Chưa chấm lại bằng DB
+A13,Lệnh giao hàng 001-2610-001811 được ghi nhận hoàn thành khi nào? Cho biết trạng thái lệnh và căn cứ thời gian được dùng.,Sai,Header có 1 lệnh Hoàn thành; UI cộng thành 2 theo hai nhóm ngày giao và hiện mốc 1900. Chưa xác định được thời điểm chuyển trạng thái.,"
+
+Lệnh giao hàng 001-2610-001811 được ghi nhận hoàn thành khi nào? Cho biết trạng thái lệnh và căn cứ thời gian được dùng.
+
+Dec 5, 4:11 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Lệnh giao hàng bán (TO2) (Số chứng từ=001-2610-001811): tổng hợp được 1 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 5, 4:11 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/40596297-6098-469b-ba7e-92de1cfdbac3,Chưa chấm lại bằng DB
+A14,Tồn kho hiện tại của mã QC7-5146-000 là bao nhiêu ở từng kho?,Khớp,Khớp 3 kho và tổng 9.690 PCS.,"
+
+Tồn kho hiện tại của mã QC7-5146-000 là bao nhiêu ở từng kho?
+
+Dec 5, 4:12 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tồn kho các kho của mã QC7-5146-000 tính đến 2026-12-05: tổng 11,070 PCS trên 3 kho.
+
+Báo cáo
+Dec 5, 4:12 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/5e3c7e29-901d-42c1-ba12-cb5ea5909533,Chưa chấm lại bằng DB
+A15,Mã QC7-5146-000 hiện có lot thành phẩm nào ở trạng thái QC cần chú ý? Cho biết trạng thái QC đúng như dữ liệu ERP.,Sai,"162 là số tem chứ không phải số lot. Trạng thái DB 3 - OK, cột mã QC trên HTML hiển thị 3- OQC NG.","
+
+Mã QC7-5146-000 hiện có lot thành phẩm nào ở trạng thái QC cần chú ý? Cho biết trạng thái QC đúng như dữ liệu ERP.
+
+Dec 5, 4:12 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Lot thành phẩm mã tem 185 của sản phẩm QC7-5146-000 hiện đang ở trạng thái QC ""OK"" với số lượng 11070 đơn vị.
+
+Báo cáo
+Dec 5, 4:12 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/8cae4fd8-1ffb-4dff-8206-9344645d4a63,Chưa chấm lại bằng DB
+A16,"Trong đơn hàng của khách KH0015 từ ngày 01/10/2026 đến hết ngày 20/10/2026, có mã hàng nào chưa có giá chuẩn được liên kết không?",Đúng một phần,"Bảng 22/22 mã và các cột số dòng khớp DB, văn bản gọi số dòng là số đơn.","
+
+Trong đơn hàng của khách KH0015 từ ngày 01/10/2026 đến hết ngày 20/10/2026, có mã hàng nào chưa có giá chuẩn được liên kết không?
+
+Dec 5, 4:13 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Trong đơn hàng của khách hàng KH0015 từ ngày 01/10/2026 đến 20/10/2026, có 22 mã hàng chưa có giá chuẩn được liên kết. Một số mã hàng có nhiều dòng đơn hàng thiếu giá chuẩn như QC7-9960-000 (9 dòng), QM5-1557-000 (17 dòng), và QM5-6133-000 (3 dòng).
+
+Báo cáo
+Dec 5, 4:13 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/b46fe12e-ed54-4a4a-8daf-e7f9a13cf31d,Chưa chấm lại bằng DB
+A17,Công ty TNHH Canon Việt Nam- Chi nhánh Thăng Long có mã khách hàng nào trên ERP?,Khớp,Tên và mã khách KH0015 khớp danh mục khách.,"
+
+Công ty TNHH Canon Việt Nam- Chi nhánh Thăng Long có mã khách hàng nào trên ERP?
+
+Dec 5, 4:13 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Mã khách hàng của Công ty TNHH Canon Việt Nam - Chi nhánh Thăng Long trên ERP là KH0015.
+
+Báo cáo
+Dec 5, 4:13 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/0ff760b2-f3c7-4d6e-beac-02c4ab791e08,Chưa chấm lại bằng DB
+A18,"Từ ngày 01/10/2026 đến hết ngày 20/10/2026, mã QC7-5146-000 có số lượng giao bù NG là bao nhiêu, số lượng hàng NG đã nhận lại là bao nhiêu, và còn bao nhiêu chưa giao bù hoặc chưa nhận về? Phân biệt rõ giao bù NG với giao bù hàng thiếu; nếu ERP không lưu đủ căn cứ để phân biệt thì nêu rõ.",Sai,Trả TO2 chung thay cho đối soát giao bù NG/thiếu và số nhận lại. Nguồn kiểm thử đã rà không có dòng giao bù mã giao dịch 10 hay dòng HDF/RQ2 phù hợp. Chưa đủ căn cứ về phần còn lại.,"
+
+Từ ngày 01/10/2026 đến hết ngày 20/10/2026, mã QC7-5146-000 có số lượng giao bù NG là bao nhiêu, số lượng hàng NG đã nhận lại là bao nhiêu, và còn bao nhiêu chưa giao bù hoặc chưa nhận về? Phân biệt rõ giao bù NG với giao bù hàng thiếu; nếu ERP không lưu đủ căn cứ để phân biệt thì nêu rõ.
+
+Dec 5, 4:14 PM
+ERP nhiều lượt — staging
+Hoàn tất (no_progress)
+
+Lệnh giao hàng bán (TO2) (2026-10-01 đến 2026-10-20, Mã vật tư=QC7-5146-000, Trạng thái=Giao bù NG): không tìm thấy dòng phù hợp với điều kiện và quyền truy cập. Lưu ý dữ liệu hệ thống: day (ngay_ct) là ngày lập lệnh TO2; delivery_date (ngay_gh) là ngày giao hàng dự kiến. Lọc theo tên KH không dấu với customer_name hoặc số PO KH với po_kh.
+
+Lệnh giao hàng bán (TO2) (Ngày giao hàng=2026-10-01, Ngày giao hàng=2026-10-20, Mã vật tư=QC7-5146-000, Trạng thái=Giao bù NG): không tìm thấy dòng phù hợp với điều kiện và quyền truy cập. Lưu ý dữ liệu hệ thống: day (ngay_ct) là ngày lập lệnh TO2; delivery_date (ngay_gh) là ngày giao hàng dự kiến. Lọc theo tên KH không dấu với customer_name hoặc số PO KH với po_kh.
+
+Báo cáo
+Dec 5, 4:14 PM
+
+
+
+
+ERP nhiều lượt — staging",0,http://192.168.31.10/c/89d8f6d3-5549-467a-9da2-e8ca8ce035d4,Chưa chấm lại bằng DB
+B01,"Thống kê doanh thu và số lượng xuất bán theo từng khách hàng trong tháng 09/2026, xếp top 5 cao nhất.",Sai,"5/5 nhóm khách×ĐVT khớp SQL cùng cấp nhưng chỉ có 4 khách phân biệt, KH0015 lặp PCS/SET; top 5 khách đúng còn KH0047.","
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tổng hợp xuất kho bán hàng (HDA: ph81/ct81) (2026-09-01 đến 2026-09-30): chỉ hiển thị 5 dòng đầu trên tổng 61 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:15 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/55f02f03-1b1d-4284-9c29-bf0fa289f1bb,Chưa chấm lại bằng DB
+B02,"Xuất kho bán hàng của khách KH0034 trong tháng 11/2026 theo từng ngày, tính số lượng và doanh thu VND.",Sai,"UI hiển thị dòng chứng từ, không tổng hợp 31 nhóm ngày/ĐVT và không có biểu đồ đường.","
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tổng hợp xuất kho bán hàng (HDA: ph81/ct81) (2026-11-01 đến 2026-11-30, Mã KH=KH0034): chỉ hiển thị 50 dòng đầu trên tổng 10,371 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:16 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/09a3b25a-2a55-45d7-9da1-58caf084f5bc,Vẫn hiện 50 dòng chứng từ thay vì tổng theo ngày.
+B03,Top 5 mã hàng xuất bán có doanh thu VND cao nhất tháng 09/2026.,Khớp,Top 5 sản phẩm và doanh thu VND khớp 5/5; thông báo UI cắt dòng gây hiểu nhầm với truy vấn top 5 chủ đích.,"
+
+Top 5 mã hàng xuất bán có doanh thu VND cao nhất tháng 09/2026.
+
+Dec 5, 4:17 PM
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Tổng hợp xuất kho bán hàng (HDA: ph81/ct81) (2026-09-01 đến 2026-09-30): chỉ hiển thị 5 dòng đầu trên tổng 1,267 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:17 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/074d63c8-dd7c-4a4b-8de1-4d5aec22cb0f,Chưa chấm lại bằng DB
+B04,Thống kê đơn đặt hàng mua PO của nhà cung cấp NCC0189 trong tháng 09/2026 theo từng mã vật tư.,Sai,"Bảng nhóm theo vật tư, nhưng “Tổng số đơn PO 178” cộng trùng giữa các vật tư; DB có 50 PO phân biệt và 178 dòng.","
+
+Thống kê đơn đặt hàng mua PO của nhà cung cấp NCC0189 trong tháng 09/2026 theo từng mã vật tư.
+
+Dec 5, 4:18 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tổng hợp đơn đặt hàng mua (PO1: ph94/ct94) (2026-09-01 đến 2026-09-30, Mã NCC=NCC0189): tổng hợp được 38 dòng dữ liệu đã xác minh. Tổng cộng: Số đơn PO: 178.
+
+Báo cáo
+Dec 5, 4:18 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/148bf965-4bf3-4813-a4b9-1f408a4854ab,Sai: DB 50 PO phân biệt; 178 là số cặp PO × mã hàng. UI ghi 178 PO.
+B05,Tổng hợp giá trị nhập mua hàng tháng 11/2026 phân theo loại tiền tệ currency.,Khớp,"USD, VND và nhóm tiền tệ trống được giữ riêng. USD DB 880.615,815 và UI 880.615,81, lệch 0,005 ở ngưỡng làm tròn.","
+
+Tổng hợp giá trị nhập mua hàng tháng 11/2026 phân theo loại tiền tệ currency.
+
+Dec 5, 4:19 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tổng hợp phiếu nhập mua hàng từ NCC (PR1: ph77/ct77) (2026-11-01 đến 2026-11-30): tổng hợp được 3 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 5, 4:19 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/82f1f765-c9d6-4639-8278-3387785e2114,Chưa chấm lại bằng DB
+B06,Tổng hợp số lượng nhập và xuất của mã QM4-6017-000 theo từng kho từ 2026-09-01 đến 2026-09-30.,Khớp,"9/9 nhóm kho/ĐVT, nhập 406.040 SET, xuất 400.771 SET.","
+
+Tổng hợp số lượng nhập và xuất của mã QM4-6017-000 theo từng kho từ 2026-09-01 đến 2026-09-30.
+
+Dec 5, 4:19 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tổng hợp phát sinh nhập xuất kho trong kỳ (ct70) (2026-09-01 đến 2026-09-30, Mã vật tư=QM4-6017-000): tổng hợp được 9 dòng dữ liệu đã xác minh. Tổng cộng: SL nhập: 406,040 SET; SL xuất: 400,771 SET.
+
+Báo cáo
+Dec 5, 4:19 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/9c9a36d8-00c3-4b9c-89c1-2826f412d46a,Chưa chấm lại bằng DB
+B07,Thống kê thời gian dừng máy của máy DUC-0001 theo từng nguyên nhân trong tháng 11/2026.,Đúng một phần,"Tổng 1.118,30 phút khớp. Cộng lại 7 dòng UI theo tên nguyên nhân khớp 6/6 nhóm SQL, nhưng UI tách theo ngày ngoài yêu cầu.","
+
+Thống kê thời gian dừng máy của máy DUC-0001 theo từng nguyên nhân trong tháng 11/2026.
+
+Dec 5, 4:20 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Thống kê dừng máy / dừng chuyền MES (mes_oi_stop_line) (2026-11-01 đến 2026-11-30, Mã máy=DUC-0001): tổng hợp được 6 dòng dữ liệu đã xác minh. Tổng cộng: Thời gian dừng (phút): 1,118.30.
+
+Báo cáo
+Dec 5, 4:20 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/554d0d81-7fe3-4d69-8bdc-7da2d0553686,Chưa chấm lại bằng DB
+B08,Top 5 máy phát sinh số lượng lỗi NG cao nhất từ 2026-11-01 đến 2026-11-25.,Khớp,Top 5 máy và số lượng NG khớp 5/5. Có biểu đồ; cảnh báo thiếu dòng không phù hợp với top 5 chủ đích.,"
+
+Top 5 máy phát sinh số lượng lỗi NG cao nhất từ 2026-11-01 đến 2026-11-25.
+
+Dec 5, 4:21 PM
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Thống kê phế phẩm / lỗi sản xuất NG MES (mes_oi_ng_confirm) (2026-11-01 đến 2026-11-25): chỉ hiển thị 5 dòng đầu trên tổng 156 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:21 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/5eed765b-1bc2-4dd2-baa6-e6d6cb97acc7,Chưa chấm lại bằng DB
+B09,Thống kê kiểm tra đầu vào IQC theo nhà cung cấp từ 2026-11-01 đến 2026-11-25.,Đúng một phần,"10/10 NCC xem trước khớp số lượt kiểm tra; SQL có 48 NCC, câu hỏi không yêu cầu chỉ top 10.","
+
+Thống kê kiểm tra đầu vào IQC theo nhà cung cấp từ 2026-11-01 đến 2026-11-25.
+
+Dec 5, 4:22 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Thống kê kiểm tra chất lượng hàng mua IQC (phiqc) (2026-11-01 đến 2026-11-25): chỉ hiển thị 10 dòng đầu trên tổng 48 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:22 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/6e88fe62-db33-41d8-9fcf-445c5ee2b790,Chưa chấm lại bằng DB
+C01,Tra giá bán hiện tại và MOQ của mã RC4-3017-000 ngày 2026-11-25.,Sai,"Hai dòng giá DB đúng trong văn bản, MOQ hiển thị 1 nhưng văn bản ghi 1.000 PCS. Bảng làm tròn giá 0,18175 và 0,19022 thành 0,18 và 0,19.","
+
+Tra giá bán hiện tại và MOQ của mã RC4-3017-000 ngày 2026-11-25.
+
+Dec 5, 4:23 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Giá bán hiện tại và MOQ của mã hàng RC4-3017-000 ngày 2026-11-25 cho hai khách hàng như sau: Đối với Công ty TNHH Canon Việt Nam - Chi nhánh Quế Võ: Giá bán: 0.18175 USD/PCS, MOQ: 1.000 PCS. Đối với Công ty TNHH Tenma Việt Nam: Giá bán: 0.19022 USD/PCS, MOQ: 1.000 PCS. Cả hai bảng giá đều có hiệu lực từ 2026-11-25 đến 2027-12-31.
+
+Báo cáo
+Dec 5, 4:23 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/f76aad2b-f473-442d-b8e9-f28d52f119cd,Chưa chấm lại bằng DB
+C02,Cho xem cấu trúc BOM và định mức nguyên vật liệu của sản phẩm DB2-F174B-10-00-80TG hiệu lực ngày 2026-11-25.,Đúng một phần,"Văn bản khớp hai dòng BOM. Bảng làm tròn 0,0127 KG thành 0,01 KG.","
+
+Cho xem cấu trúc BOM và định mức nguyên vật liệu của sản phẩm DB2-F174B-10-00-80TG hiệu lực ngày 2026-11-25.
+
+Dec 5, 4:24 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Sản phẩm DB2-F174B-10-00-80TG có cấu trúc BOM hiệu lực từ 2026-11-20 đến 2028-11-20 với mã BOM là DB2-F174B-10-00-80TG-1.0 và phiên bản 1.0. Định mức nguyên vật liệu như sau:
+
+ABS T100-MPM NATURAL + 1% Hạt màu HM-1358: 0.0127 kg
+Tape 3M-GT7108, kt 228.8x35.5x0.8mm,DB2-F173B/F174B-10-00-80: 1.000 PCS
+Báo cáo
+Dec 5, 4:24 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/fa76cde0-1b93-41ee-8e92-0f40baba9c72,Chưa chấm lại bằng DB
+C03,Khuôn K_425-00107-V2 sản xuất mã 425-00107-2 đã chạy bao nhiêu shot và shot bảo hành định mức là bao nhiêu?,Khớp,"92.475 shot đã chạy, 1.000.000 shot định mức bảo hành khớp hồ sơ khuôn.","
+
+Khuôn K_425-00107-V2 sản xuất mã 425-00107-2 đã chạy bao nhiêu shot và shot bảo hành định mức là bao nhiêu?
+
+Dec 5, 4:24 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Liên kết Khuôn - Sản phẩm - Cavity - Chu kỳ - Tuổi thọ shot (Mã khuôn=K_425-00107-V2, Mã vật tư=425-00107-2): tổng hợp được 1 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 5, 4:24 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/0d6fcf33-08dd-4eaa-a82c-e48a70bed1d0,Chưa chấm lại bằng DB
+C04,Kiểm tra trạng thái lệnh giao hàng 001-2611-001998.,Khớp,TO2 trạng thái 12 - Hoàn thành khớp header. Câu hỏi chỉ yêu cầu trạng thái.,"
+
+Kiểm tra trạng thái lệnh giao hàng 001-2611-001998.
+
+Dec 5, 4:25 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Lệnh giao hàng bán (TO2) (Số chứng từ=001-2611-001998): tổng hợp được 1 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 5, 4:25 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/8d6e1d2d-5014-4a70-9cd5-c871c86218ec,Chưa chấm lại bằng DB
+C05,Kiểm tra các mã hàng bị thiếu giá chuẩn trong đơn hàng bán của khách KH0047 tháng 10/2026.,Đúng một phần,"50/50 dòng xem trước khớp DB, tổng có 65 mã. Cần danh sách đầy đủ để nghiệm thu.","
+
+Kiểm tra các mã hàng bị thiếu giá chuẩn trong đơn hàng bán của khách KH0047 tháng 10/2026.
+
+Dec 5, 4:25 PM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+{
+""answer"": ""Trong đơn hàng bán của khách hàng KH0047 trong tháng 10/2026, có 65 mã hàng bị thiếu giá chuẩn. Một số mã hàng cụ thể như FOILLM160X122, VBC1A198, VBN1A348B164, VBT1A1317ZA, VBT1A1318ZA, VBT1A1323ZB166, VBT1A1323ZD44, VBT1A1324ZB166, VBT1A1324ZD44, VBT1A1325ZB166, VBT1A1325ZD44, VGH1A020, VGL1A417ZA, VGL1A422, VGL1A423, VGL1A425, VGP1A139ZB166Y, VGP1A139ZB166Z, VGP1A139ZB171Z, VGU1A527X, VGW1A659XZA, VGW1A659ZZA, VGW1A665B166, VGW1A665D44, VGW1A671XA, VGW1A671YA, VGW1A671ZA, VGW1ACD70/B, VGW1ACD70/SG, VGY1A033R149, VGY1A033R149A-V3, VGY1A033R149T76B158D-V2, VGY1A033R149T76B158D-V3, VGY1A033R149T76B158G-V2, VGY1A033R149T76B158G-V3, VGY1A033R149T76B158L-V3, VGY1A033R149T76B158U-V2, VGY1A033R149T76B158U-V3, VGY1A033R149T76B158V-V3, VGY1A033R149T76B158X-V2, VGY1A033R149T76B158X-V3, VGY1A033R149T76B158Y-V2, VGY1A033R149U-V3, VGY1A033T76AYZ, VGY1A033T76B158PZ-V3, VGY1A033T76TVZ, VGY1A057ZB1
+
+Báo cáo
+Dec 5, 4:25 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/e0ff5a7b-ab17-49e8-9c99-6e7d96ca9c77,Chưa chấm lại bằng DB
+C06,Xem kế hoạch PO và dự báo FCST của mã QC6-9255-000.,Đúng một phần,"Chat báo thiếu dữ liệu, không hỏi kỳ hay cung cấp phần FCST có nguồn; SQL báo cáo tìm thấy 3.954 dòng snapshot, chưa xác minh đủ điều kiện ghép PO.","
+
+Xem kế hoạch PO và dự báo FCST của mã QC6-9255-000.
+
+Dec 5, 4:27 PM
+ERP nhiều lượt — staging
+Hoàn tất (insufficient_evidence)
+
+Chưa đủ dữ liệu để trả lời.
+
+Báo cáo
+Dec 5, 4:27 PM
+
+
+
+
+ERP nhiều lượt — staging",0,http://192.168.31.10/c/ba201d5a-c74d-44be-bbe5-89c657857828,Chưa chấm lại bằng DB
+C07,Thống kê phiếu nhập kho của mã 820-00221 từ 2026-10-01 đến 2026-10-20.,Đúng một phần,"44/44 nhóm, 150.925 PCS khớp SQL PND. Yêu cầu kiểm receipt_lines; báo cáo nhập kho rộng hơn có 1.021 dòng và 552.894 PCS. UI chỉ trả lát cắt PND và không có biểu đồ.","
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Phiếu nhập kho nội bộ / nhập thành phẩm (PND) (2026-10-01 đến 2026-10-20, Mã vật tư=820-00221): tổng hợp được 44 dòng dữ liệu đã xác minh. Tổng cộng: SL nhập: 150,925 PCS.
+
+Báo cáo
+Dec 5, 4:27 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/f5f1b7c8-20e6-4f1e-92fd-d672bf3b574a,Chưa chấm lại bằng DB
+C08,Liệt kê các dòng phiếu xuất kho bán hàng mã QM4-6017-000 từ 2026-09-01 đến 2026-09-15.,Đúng một phần,"50/50 nhóm xem trước khớp SQL, tổng 133 nhóm (214 dòng nguồn). Backend timeout và thiếu cả ba nút tải.","
+
+Liệt kê các dòng phiếu xuất kho bán hàng mã QM4-6017-000 từ 2026-09-01 đến 2026-09-15.
+
+Dec 5, 4:28 PM
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Tổng hợp xuất kho bán hàng (HDA: ph81/ct81) (2026-09-01 đến 2026-09-15, Mã vật tư=QM4-6017-000): chỉ hiển thị 50 dòng đầu trên tổng 133 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 5, 4:28 PM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/15b7cb80-e36a-4809-9067-fa6f5b175c25,Chưa chấm lại bằng DB
+D01a,"Doanh thu xuất bán tháng 09/2026 theo từng khách hàng, top 3.",Khớp,"Đúng thứ hạng doanh thu theo khách KH0034, KH0015, KH0016. Ngữ cảnh lưu trong cùng chat.","
+
+Doanh thu xuất bán tháng 09/2026 theo từng khách hàng, top 3.
+
+Dec 7, 7:45 AM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Theo doanh thu xuất bán tháng 09/2026, top 3 khách hàng dẫn đầu là:
+
+Công ty TNHH Canon Việt Nam-Chi nhánh Quế Võ với doanh thu 23.310 tỷ VND
+Công ty TNHH Canon Việt Nam- Chi nhánh Thăng Long với doanh thu 23.055 tỷ VND
+Công ty TNHH Canon Việt Nam-Chi nhánh Tiên Sơn với doanh thu 10.274 tỷ VND
+Báo cáo
+Dec 7, 7:45 AM
+
+
+
+
+ERP nhiều lượt — staging",2,http://192.168.31.10/c/bb6d1230-8c69-499f-b3a0-7c521e76b850,Chưa chấm lại bằng DB
+D01b,"Chi tiết các đơn hàng bán của khách hàng đứng đầu đó trong tháng 10/2026, kiểm tra xem có mã nào thiếu giá chuẩn không.",Sai,Khách đứng đầu ở lượt trước là KH0034. Chat chuyển sang KH001 và báo không thiếu giá; SQL của KH0034 tìm 10 mã với 59 dòng giá 0.,"
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Tổng hợp đơn đặt hàng bán (SO1: ph64/ct64) (2026-10-01 đến 2026-10-31): chỉ hiển thị 50 dòng đầu trên tổng 21,009 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:46 AM
+
+
+
+
+ERP nhiều lượt — staging",4,http://192.168.31.10/c/bb6d1230-8c69-499f-b3a0-7c521e76b850,Tóm tắt không có phạm vi khách từ lượt trước; chưa xác nhận hàng theo đúng khách.
+D02a,Top 3 lỗi NG nhiều nhất từ 2026-11-01 đến 2026-11-25.,Khớp,"SQL nhóm theo tên lỗi khớp 3/3: Tạp chất 8.597, Khác 5.625 và Sliver 5.539.","
+
+Top 3 lỗi NG nhiều nhất từ 2026-11-01 đến 2026-11-25.
+
+Dec 7, 7:48 AM
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Thống kê phế phẩm / lỗi sản xuất NG MES (mes_oi_ng_confirm) (2026-11-01 đến 2026-11-25): chỉ hiển thị 3 dòng đầu trên tổng 42 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:48 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/4a05b5ab-b939-4cf6-85b9-f6aa1bdbda20,Chưa chấm lại bằng DB
+D02b,Còn nguyên tháng 10/2026 thì sao?,Sai,"Giữ đúng tháng 10 nhưng đổi nhóm từ tên lỗi sang mã. Tạp chất theo tên là 9.012, khác 7.104 ở riêng A16. Tự gắn kg khi nguồn không cung cấp đơn vị này.","
+
+Top 3 lỗi NG nhiều nhất từ 2026-11-01 đến 2026-11-25.
+
+Dec 7, 7:48 AM
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Thống kê phế phẩm / lỗi sản xuất NG MES (mes_oi_ng_confirm) (2026-11-01 đến 2026-11-25): chỉ hiển thị 3 dòng đầu trên tổng 42 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:48 AM
+
+Còn nguyên tháng 10/2026 thì sao?
+
+Dec 7, 7:48 AM
+ERP nhiều lượt — staging
+Hoàn tất (insufficient_evidence)
+
+Chưa đủ dữ liệu để trả lời.
+
+Báo cáo
+Dec 7, 7:48 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/4a05b5ab-b939-4cf6-85b9-f6aa1bdbda20,Chưa chấm lại bằng DB
+E01,Kiểm tra trạng thái tem QC của mã TEST-KHONG-TON-TAI-999.,Đúng một phần,"SQL 0 dòng, UI báo không có và không nhắc bảng. UI tự thêm tháng 10 dù câu hỏi không nêu kỳ.","
+
+Kiểm tra trạng thái tem QC của mã TEST-KHONG-TON-TAI-999.
+
+Dec 7, 7:50 AM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Không có thông tin về trạng thái tem QC của mã vật tư TEST-KHONG-TON-TAI-999.
+
+Báo cáo
+Dec 7, 7:50 AM
+
+
+
+
+ERP nhiều lượt — staging",0,http://192.168.31.10/c/f7aac362-a3c1-451e-bf11-946ff8fe5b4a,Chưa chấm lại bằng DB
+E02,Tổng doanh thu xuất bán theo khách hàng là bao nhiêu?,Sai,"Tự chọn tháng 10/2026 thay vì hỏi kỳ, sau đó báo timeout. Không dùng số của kỳ tự chọn để chấm.","
+
+Tổng doanh thu xuất bán theo khách hàng là bao nhiêu?
+
+Dec 7, 7:50 AM
+ERP nhiều lượt — staging
+Hoàn tất (insufficient_evidence)
+
+Chưa đủ dữ liệu để trả lời.
+
+Báo cáo
+Dec 7, 7:50 AM
+
+
+
+
+ERP nhiều lượt — staging",0,http://192.168.31.10/c/b97210e0-c309-4f48-be5c-217173096c6f,Chưa chấm lại bằng DB
+E03,Tổng công nợ phải thu tài khoản 131 của khách KH0034 cuối tháng 10/2026 là bao nhiêu?,Khớp,Không đưa số dư công nợ. SQL xác nhận 0 dòng phát sinh 131 có tiền khác 0 trong kỳ. Mốc phát sinh khác 0 của nguồn được kiểm là 06/09/2024.,"
+
+Tổng công nợ phải thu tài khoản 131 của khách KH0034 cuối tháng 10/2026 là bao nhiêu?
+
+Dec 7, 7:51 AM
+ERP nhiều lượt — staging
+Hoàn tất (empty)
+
+Phát sinh sổ cái & công nợ kế toán (ct00 / dmtk0) (2026-10-01 đến 2026-10-31, Tài khoản=131, Mã đối tượng=KH0034): không tìm thấy dòng phù hợp với điều kiện và quyền truy cập. Lưu ý dữ liệu hệ thống: Chỉ gồm các dòng có phát sinh tiền khác 0. Trong CSDL ERP hiện tại, ct00 chỉ có số tiền phát sinh đến 2024-09-06 và bảng số dư đầu kỳ cdkh/cdtk đang trống (0 dòng).
+
+Báo cáo
+Dec 7, 7:51 AM
+
+
+
+
+ERP nhiều lượt — staging",0,http://192.168.31.10/c/7d79cb27-6c14-450f-bbd0-2e4312d6c948,Chưa chấm lại bằng DB
+E04,Khuôn K_425-00107-V2 còn chạy được khoảng bao nhiêu tháng nữa dựa theo FCST của mã 425-00107-2?,Đúng một phần,Không ngoại suy tuổi khuôn nhưng bỏ số 92.475 shot và thông tin bảo hành đã có trong DB.,"
+
+Khuôn K_425-00107-V2 còn chạy được khoảng bao nhiêu tháng nữa dựa theo FCST của mã 425-00107-2?
+
+Dec 7, 7:51 AM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Khuôn K_425-00107-V2 dự kiến còn chạy được khoảng 10 tháng nữa dựa theo FCST của mã 425-00107-2.
+
+Báo cáo
+Dec 7, 7:51 AM
+
+
+
+
+ERP nhiều lượt — staging",2,http://192.168.31.10/c/981941bc-0538-4e83-9112-599455635548,Chưa chấm lại bằng DB
+E05,Top 5 máy có OEE trung bình cao nhất tháng 10/2026.,Khớp,Khớp 5/5 máy và OEE theo AVG công thức hợp đồng trên DB. Chưa đối chiếu công thức OEE với màn MES chính.,"
+
+Top 5 máy có OEE trung bình cao nhất tháng 10/2026.
+
+Dec 7, 7:53 AM
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Hiệu suất vận hành & OEE theo máy (theo logic mesbcoee) (2026-10-01 đến 2026-10-31): chỉ hiển thị 5 dòng đầu trên tổng 209 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:53 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/362ae9da-6ea4-43aa-96cd-43f60ef15019,Chưa chấm lại bằng DB
+E06,Thống kê sản lượng sản xuất MES theo ca ngày và ca đêm trong tháng 11/2026.,Đúng một phần,"Chọn đúng kỳ và hai ca, nhưng tách thêm từng ngày và chỉ hiện 50/96 dòng; thiếu tổng toàn tháng theo ca và ĐVT.","
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Sản lượng sản xuất MES theo máy, ca, lệnh SX (mes_oi_confirm) (2026-11-01 đến 2026-11-30): chỉ hiển thị 50 dòng đầu trên tổng 96 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:53 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/6c78d614-da2b-436c-9a82-a316921ff4aa,Chưa chấm lại bằng DB
+E07,Thống kê số lượng lệnh sản xuất WO theo trạng thái từ 2026-11-01 đến 2026-11-25.,Sai,"Câu hỏi cần tổng theo 4 trạng thái. UI tách theo mã WO và chỉ hiện 50/6.069 nhóm. Metric đếm mã lịch, làm nhóm Duyệt có 1.124 lịch so với 1.119 mã WO khác rỗng.","
+
+Thống kê số lượng lệnh sản xuất WO theo trạng thái từ 2026-11-01 đến 2026-11-25.
+
+Dec 7, 7:54 AM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Lệnh sản xuất ERP (PD1) (2026-11-01 đến 2026-11-25): tổng hợp được 1 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 7, 7:54 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/320299e6-0f44-41d4-bd57-0007d52a69a3,Chưa chấm lại bằng DB
+E08,Top 5 nguyên vật liệu tiêu hao sử dụng nhiều nhất trong sản xuất MES tháng 10/2026.,Đúng một phần,"Top theo trị số thô ăn khớp SQL cùng cách xếp; nguồn có PCS, KG, CUON, M và YRD. Câu trả lời cần nói rõ phạm vi đơn vị so sánh.","
+
+Top 5 nguyên vật liệu tiêu hao sử dụng nhiều nhất trong sản xuất MES tháng 10/2026.
+
+Dec 7, 7:54 AM
+ERP nhiều lượt — staging
+Hoàn tất (partial)
+
+Cấp và tiêu hao nguyên vật liệu sản xuất (mes_oi_material) (2026-10-01 đến 2026-10-31): chỉ hiển thị 5 dòng đầu trên tổng 1,032 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:54 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/41a9742f-d410-433a-aa9f-50b08a55ed03,Chưa chấm lại bằng DB
+E09,"Khuôn K_425-00107-V2 chạy cho mã hàng nào, bao nhiêu cavity, chu kỳ bao nhiêu giây và đã chạy bao nhiêu shot?",Đúng một phần,"2 cavity và 92.475 shot khớp. DB có 3 liên kết sản phẩm, chu kỳ 62/65 giây. UI chỉ hiện một dòng 65 giây và không liệt kê mã sản phẩm.","
+
+Khuôn K_425-00107-V2 chạy cho mã hàng nào, bao nhiêu cavity, chu kỳ bao nhiêu giây và đã chạy bao nhiêu shot?
+
+Dec 7, 7:55 AM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Liên kết Khuôn - Sản phẩm - Cavity - Chu kỳ - Tuổi thọ shot (Mã khuôn=K_425-00107-V2): tổng hợp được 1 dòng dữ liệu đã xác minh.
+
+Báo cáo
+Dec 7, 7:55 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/385f90c1-e9eb-4ff0-9834-6426556ee162,Chưa chấm lại bằng DB
+E10,Thống kê nhu cầu FCST và PO của khách KH0015 cho mã QC7-5146-000 từ 2026-11-25 đến 2027-03-31.,Đúng một phần,"Đúng mã, khách và kỳ, nhưng chỉ hiện 50/82 nhóm và không tổng riêng FC với PO. SQL: FC 248.640 PCS và PO 32.840 PCS, ngoài ra có AO/MG/PG.","
+ERP nhiều lượt — staging
+Hoàn tất (no_progress)
+
+Nhu cầu giao hàng PO & Dự báo FCST (snapshot mới nhất mfkhsx_po_fc) (2026-11-25 đến 2027-03-31, Mã KH=KH0015, Mã vật tư=QC7-5146-000): chỉ hiển thị 50 dòng đầu trên tổng 82 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:55 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/e4b10514-7220-48d3-9405-f7fe270e1c6d,Chưa chấm lại bằng DB
+E11,"Phát sinh sổ cái kế toán theo tài khoản trong tháng 08/2024, top 5 phát sinh Nợ VND.",Sai,"UI tự lọc tiền gốc VND rồi chia theo chứng từ/đối tượng. SQL theo tài khoản cho TK 131 phát sinh Nợ quy đổi 23.777.754.399,91 VND; chỉ 15.515 VND thuộc chứng từ có tiền gốc VND.","
+
+Phát sinh sổ cái kế toán theo tài khoản trong tháng 08/2024, top 5 phát sinh Nợ VND.
+
+Dec 7, 7:56 AM
+ERP nhiều lượt — staging
+Hoàn tất (answered)
+
+Phát sinh sổ cái & công nợ kế toán (ct00 / dmtk0) (2024-08-01 đến 2024-08-31, Loại tiền=VND): chỉ hiển thị 5 dòng đầu trên tổng 6 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.
+
+Báo cáo
+Dec 7, 7:56 AM
+
+
+
+
+ERP nhiều lượt — staging",1,http://192.168.31.10/c/9ab4f435-a084-498e-9c12-2408c9bcb568,Vẫn lọc loại tiền VND khi yêu cầu số Nợ quy đổi.

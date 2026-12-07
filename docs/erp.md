@@ -41,7 +41,7 @@ Câu hỏi + lịch sử Open WebUI
 
 ### 3.1. Hợp đồng dữ liệu khai báo tập trung
 
-- [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) định nghĩa **66 Fact**, **15 Entity** dùng chung và **224 `field_catalog`** (`request_aliases`, `grain_cues`, `dimensions`, `metrics`, `value_aliases`, `alternate_date_field`, `max_date_span_days`), được [`erp_ai/semantic_model.py`](file:///home/admin/ai-stack/erp_ai/semantic_model.py) biên dịch đồng bộ vào [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json).
+- [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) định nghĩa **68 Fact**, **15 Entity** dùng chung và **224 `field_catalog`** (`request_aliases`, `grain_cues`, `dimensions`, `metrics`, `value_aliases`, `alternate_date_field`, `max_date_span_days`), được [`erp_ai/semantic_model.py`](file:///home/admin/ai-stack/erp_ai/semantic_model.py) biên dịch đồng bộ vào [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json).
 - Mở rộng nghiệp vụ mới ưu tiên thực hiện bằng khai báo metadata/hợp đồng dữ liệu hoặc báo cáo SQL tham số hóa (`config/erp-reports/` + `sql/erp-reports/`) sau khi đối chiếu màn 3SERP thật; không thêm `if/else` đặc thù theo tên dataset/report trong code Python.
 
 ### 3.2. Ngữ cảnh hội thoại, khóa vai trò và tính mơ hồ

@@ -4,7 +4,7 @@
 >
 > Phạm vi: `/home/admin/ai-stack`
 >
-> Trạng thái: **lab/pilot đang hoạt động; luồng ERP/MES dùng Pipe `htmp-erp-agent-staging` (66 hợp đồng semantic + 20 báo cáo); chưa đạt production readiness cho toàn công ty**
+> Trạng thái: **lab/pilot đang hoạt động; luồng ERP/MES dùng Pipe `htmp-erp-agent-staging` (68 hợp đồng semantic + 20 báo cáo); chưa đạt production readiness cho toàn công ty**
 
 Một tích hợp CAD đang hoạt động ngoài repository: FreeCAD chạy trên máy local của
 người dùng, được Open WebUI kết nối qua MCP bridge trên mạng Tailscale. Tích hợp này
@@ -13,6 +13,10 @@ Bridge, endpoint, cơ chế xác thực, tool schema và file CAD không nằm t
 này; repo chưa thể tái tạo, kiểm tra health hoặc sao lưu nó. Xem
 [`docs/freecad-mcp-local.md`](./docs/freecad-mcp-local.md) trước khi vận hành hay mở
 rộng tích hợp này.
+
+## Kết quả ERP/MES gần nhất
+
+Bộ live đầy đủ ngày 04/12 đạt **166/171** trên mốc 66 hợp đồng. Bản 68 hợp đồng đạt **173/173 dry-run** và **2/2 câu Open WebUI** cho KK0 và DmViTri. Báo cáo vị trí trống của kho mẫu khớp **3.451** giữa 3SERP chính và SQL. Ca vị trí trống còn chờ triển khai và kiểm thử chatbot. [Ma trận độ phủ và bằng chứng](docs/ERP_MES_COVERAGE.md)
 
 ## 1. Mục tiêu và cách đọc tài liệu
 
@@ -26,7 +30,7 @@ Các tài liệu chuẩn của repository gồm:
 - [`AGENTS.md`](./AGENTS.md): quy tắc làm việc, ranh giới sửa ERP/GPT và các lệnh kiểm thử chuẩn.
 - [`RUNBOOK.md`](./RUNBOOK.md): triển khai, kiểm thử, vận hành và production gate.
 - [`docs/PROJECT_MAP.md`](./docs/PROJECT_MAP.md): **Bản đồ cấu trúc dự án** — tóm tắt chức năng từng file/thư mục hiện hành.
-- [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md): ma trận độ phủ 66 hợp đồng semantic, 20 báo cáo và kiểm kê đối soát.
+- [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md): ma trận độ phủ 68 hợp đồng semantic, 20 báo cáo và kiểm kê đối soát.
 - [`docs/ERP_CHANGE_CHECKLIST.md`](./docs/ERP_CHANGE_CHECKLIST.md): quy trình kiểm tra khi thay đổi nghiệp vụ ERP/MES.
 - [`docs/PLAN.md`](./docs/PLAN.md): trạng thái blocker hạ tầng, lộ trình rollout và nhật ký các mốc kiến trúc.
 
@@ -89,7 +93,7 @@ flowchart LR
 
 Luồng chat ERP/MES: model profile duy nhất `htmp-erp-agent-staging` đi qua Pipe
 trực tiếp [`functions/htmp_erp_agent_pipe.py`](./functions/htmp_erp_agent_pipe.py), dùng `erp_ai/`
-(66 hợp đồng semantic + 20 báo cáo, 7 role phòng ban) truy hồi ứng viên từ BM25 + metadata
+(68 hợp đồng semantic + 20 báo cáo, 7 role phòng ban) truy hồi ứng viên từ BM25 + metadata
 3SERP + Qdrant (`htmp_erp_semantic_catalog`, embedding `BAAI/bge-m3`), gọi `vLLM` lập plan JSON
 có tham số và thực thi qua adapter PostgreSQL chỉ đọc trước khi dựng Rich UI / bảng xác định.
 Xem chi tiết tại [`docs/PROJECT_MAP.md`](./docs/PROJECT_MAP.md) và [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md).

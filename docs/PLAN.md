@@ -73,8 +73,13 @@ Owner + baseline -> release pinning + secret/network hardening -> IAM + RAG ACL
 
 ---
 
+### Kết quả ngày 05/12/2026
+
+Đã bổ sung KK0 và DmViTri, đưa cấu hình lên 68 hợp đồng và xác nhận hai câu Open WebUI khớp SQL. Dry-run đạt 173/173. Đã xác nhận tổng số vị trí trống của một kho bằng 3SERP chính và SQL. [Ma trận và bằng chứng](ERP_MES_COVERAGE.md)
+
 ## 3. Việc còn mở tiếp theo
 
-1. Cấu hình bảng ánh xạ `HTMP_AGENT_GRANTS` đã duyệt từ tài khoản Open WebUI → mã người dùng ERP → vai trò phòng ban (thay chế độ fallback dùng chung `is_super = 1` hiện báo `blocked / shared_fallback_active` trên 1.198 tài khoản), sau đó chạy `generate_erp_grants.py --check-runtime` và nghiệm thu RBAC/xuất Excel trên 7 vai trò qua Open WebUI.
-2. Mở tunnel CDP 3SERP (`127.0.0.1:19223`) / phiên đăng nhập trình duyệt để đối chiếu UI cho các màn `pending_ui_validation` (đặc biệt MES OEE/sản lượng/dừng máy/NG, FCST snapshot và danh mục lỗi/máy).
-3. Đóng các gate hạ tầng P0 còn mở trong [`RUNBOOK.md`](file:///home/admin/ai-stack/RUNBOOK.md) (`OWN-01`, `EVD-01`, `SEC-02`, `REL-01`, `NET-01/02`, `IAM-01`, `GOV-01`, `OBS-01`, `DR-01`, `PERF-01`, `CAD-01/02`) trước khi rollout rộng.
+1. Đối chiếu từng mã vị trí và thêm một kho mẫu cho báo cáo vị trí trống. Kiểm các chỉ tiêu lên lệnh, đã giao và còn lại theo lịch giao. Rà KK1 khi phiên 3SERP mở được màn. Chạy lại bộ live đầy đủ trên bản 68 hợp đồng.
+2. Dùng phiên CDP đã xác nhận trên 3SERP chính để đối chiếu UI cho các màn `pending_ui_validation` (đặc biệt MES OEE/sản lượng/dừng máy/NG, FCST snapshot và danh mục lỗi/máy).
+3. Khi quay lại nghiệm thu quyền theo tài khoản, cấu hình bảng ánh xạ `HTMP_AGENT_GRANTS` đã duyệt từ tài khoản Open WebUI → mã người dùng ERP → vai trò phòng ban (thay chế độ fallback dùng chung `is_super = 1` hiện báo `blocked / shared_fallback_active` trên 1.198 tài khoản), sau đó chạy `generate_erp_grants.py --check-runtime` và nghiệm thu RBAC/xuất Excel trên 7 vai trò qua Open WebUI.
+4. Đóng các gate hạ tầng P0 còn mở trong [`RUNBOOK.md`](file:///home/admin/ai-stack/RUNBOOK.md) (`OWN-01`, `EVD-01`, `SEC-02`, `REL-01`, `NET-01/02`, `IAM-01`, `GOV-01`, `OBS-01`, `DR-01`, `PERF-01`, `CAD-01/02`) trước khi rollout rộng.

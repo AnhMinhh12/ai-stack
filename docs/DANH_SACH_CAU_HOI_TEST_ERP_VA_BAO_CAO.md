@@ -1,5 +1,7 @@
 # BỘ CÂU HỎI KIỂM THỬ NGHIỆP VỤ ERP/MES THAM CHIẾU (HTMP AI STACK)
 
+> Mốc kiểm chứng mới nhất và giới hạn từng ca nằm trong [ma trận độ phủ](ERP_MES_COVERAGE.md). Dùng ngày, dữ liệu và bộ lọc của lần chạy để xác lập đáp án.
+
 > **Vai trò tài liệu:** Ngân hàng câu hỏi tham khảo theo 8 phân hệ ERP 3S & MES trên `3SERP_HTMP_DATA`.
 > **Kiến trúc hiện hành (30/11/2026):** Model profile duy nhất `htmp-erp-agent-staging` qua Pipe [`functions/htmp_erp_agent_pipe.py`](file:///home/admin/ai-stack/functions/htmp_erp_agent_pipe.py) với 66 hợp đồng semantic & 20 báo cáo. Bộ đánh giá hồi quy tự động chính thức và đối soát tập dòng `scoped_sql_reference` nằm ở [`scripts/eval_erp_golden.py`](file:///home/admin/ai-stack/scripts/eval_erp_golden.py) (127 ca) và [`docs/ERP_MES_COVERAGE.md`](file:///home/admin/ai-stack/docs/ERP_MES_COVERAGE.md).
 > **Lưu ý khi dùng ngân hàng câu hỏi này:** Các số liệu mẫu ghi chú trong ngoặc đơn là kết quả tham chiếu lịch sử tại thời điểm khảo sát (tháng 11/2026); khi kiểm thử thực tế, luôn đối chiếu lại với DB ERP ở cùng kỳ lọc, điều kiện và quyền hiện hành.

@@ -1,7 +1,10 @@
 """Async runtime adapters; no credentials are returned or logged."""
+from collections import OrderedDict
 import json
 import os
 import re
+import threading
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +16,55 @@ from .semantic_model import load_erp_config
 from .semantic_normalizer import parse_plan_arguments
 
 _MAX_EXCEL_ROWS = 200
+_SESSION_LOCK = threading.Lock()
+_SESSION_STATE_CACHE: OrderedDict[tuple[str, str], tuple[float, dict, dict | None]] = OrderedDict()
+_SESSION_MAX_CHATS = 512
+_SESSION_TTL_SEC = 7200.0
+
+
+def _session_key(user, chat_id: str) -> tuple[str, str] | None:
+    cid = str(chat_id or "").strip()
+    if not cid or not isinstance(user, dict):
+        return None
+    uid = str(user.get("id") or user.get("email") or "").strip()
+    return (uid, cid) if uid else None
+
+
+def _get_session_state(user, chat_id: str, history, grant: dict) -> dict | None:
+    key = _session_key(user, chat_id)
+    if not key:
+        return None
+    now = time.monotonic()
+    with _SESSION_LOCK:
+        entry = _SESSION_STATE_CACHE.get(key)
+        if not entry:
+            return None
+        ts, cached_grant, state = entry
+        if now - ts > _SESSION_TTL_SEC:
+            _SESSION_STATE_CACHE.pop(key, None)
+            return None
+        previous_question = next(
+            (message.get("content") for message in reversed(history) if message.get("role") == "user"),
+            None,
+        )
+        if cached_grant != grant or not state or state.get("question") != previous_question:
+            return None
+        _SESSION_STATE_CACHE.move_to_end(key)
+        return state
+
+
+def _save_session_state(user, chat_id: str, grant: dict, state: dict | None, started: float) -> None:
+    key = _session_key(user, chat_id)
+    if not key:
+        return
+    with _SESSION_LOCK:
+        previous = _SESSION_STATE_CACHE.get(key)
+        if previous and previous[0] > started:
+            return
+        _SESSION_STATE_CACHE[key] = (started, grant, state)
+        _SESSION_STATE_CACHE.move_to_end(key)
+        while len(_SESSION_STATE_CACHE) > _SESSION_MAX_CHATS:
+            _SESSION_STATE_CACHE.popitem(last=False)
 
 
 def _extract_inline_tool_calls(message, tools):
@@ -153,7 +205,7 @@ async def _attach_complete_excel(result, question, user, backend, limits):
         table["excel_rows"] = rows
 
 
-async def answer(question, user, history=(), on_status=None):
+async def answer(question, user, history=(), on_status=None, chat_id=""):
     import httpx
     if os.getenv("HTMP_AGENT_ENABLED") in ("disabled", "-1"):
         return {"status": "disabled", "answer": "Luồng ERP nhiều lượt chưa được bật."}
@@ -178,9 +230,13 @@ async def answer(question, user, history=(), on_status=None):
     base = os.getenv("HTMP_AGENT_MODEL_URL", "http://vllm:8000/v1/").rstrip("/") + "/"
     key = os.getenv("VLLM_API_KEY", "")
     limits_obj = Limits(**config["limits"])
+    grant = backend.grant(user)
+    started = time.monotonic()
+    prior_state = _get_session_state(user, chat_id, history, grant)
     async with httpx.AsyncClient(base_url=base, headers={"Authorization": "Bearer " + key},
                                 timeout=float(limits_obj.seconds), follow_redirects=False, trust_env=False) as client:
         result = await run_agent(question, user=user, model=QwenClient(client, os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b")),
-                                 backend=backend, limits=limits_obj, history=history, on_status=on_status)
+                                 backend=backend, limits=limits_obj, history=history, on_status=on_status, prior_state=prior_state)
     await _attach_complete_excel(result, question, user, backend, limits_obj)
+    _save_session_state(user, chat_id, grant, result.pop("session_state", None), started)
     return result

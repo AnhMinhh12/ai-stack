@@ -6,14 +6,43 @@ from pathlib import Path
 
 from erp_ai.agent import Limits, run_agent
 from erp_ai.agent_backend import ReportBackend
+from erp_ai.agent_runtime import _get_session_state, _save_session_state
 from erp_ai.context_hints import extract_context_hints
 from erp_ai.incident_log import list_incidents, record
 from erp_ai.presentation import receipt_blocks
+from erp_ai.semantic_request import is_intentional_ranked_request
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class IncidentChangesTests(unittest.IsolatedAsyncioTestCase):
+    def test_ranked_result_requires_requested_count_and_order(self):
+        ranked_plan = {"limit": 5, "order_by": [{"field": "quantity", "direction": "desc"}]}
+        self.assertTrue(is_intentional_ranked_request("Top 5 mã hàng", 5, ranked_plan))
+        self.assertFalse(is_intentional_ranked_request("Top 10 mã hàng", 5, ranked_plan))
+        self.assertFalse(is_intentional_ranked_request("Top 5 mã hàng", 5, {"limit": 5}))
+        first_plan = dict(ranked_plan, limit=1)
+        self.assertTrue(is_intentional_ranked_request("Mã hàng đứng đầu đó là mã nào?", 1, first_plan))
+        self.assertFalse(is_intentional_ranked_request("Tất cả đơn xuất của mã hàng đứng đầu đó", 1, first_plan))
+
+    def test_session_state_follows_chat_history_scope_and_request_order(self):
+        from time import monotonic
+
+        user = {"id": "session-test-user"}
+        chat = "session-test-chat"
+        grant = {"erp_user_id": 11, "semantic_datasets": ["sales_order_lines"]}
+        state = {"question": "Top 5 khách hàng"}
+        history = [{"role": "user", "content": state["question"]}]
+        started = monotonic()
+        _save_session_state(user, chat, grant, state, started)
+        self.assertEqual(_get_session_state(user, chat, history, grant), state)
+        self.assertIsNone(_get_session_state(user, chat, [], grant))
+        self.assertIsNone(_get_session_state(user, chat, history, {"erp_user_id": 12}))
+        self.assertIsNone(_get_session_state(user, "another-chat", history, grant))
+        _save_session_state(user, chat, grant, None, started + 0.001)
+        _save_session_state(user, chat, grant, state, started)
+        self.assertIsNone(_get_session_state(user, chat, history, grant))
+
     def test_obsolete_legacy_modules_removed(self):
         obsolete = (
             ROOT / "functions/htmp_postgres_query.py",

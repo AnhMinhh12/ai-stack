@@ -39,6 +39,45 @@ _CROSS_MODULE_RISK_RE = re.compile(
 )
 _ALL_SCOPE_RESET_RE = re.compile(r"\b(?:tat ca|toan bo|moi)\b", re.I)
 _UPPER_CODE_RE = re.compile(r"\b[A-Z0-9]+(?:[-_/][A-Z0-9]+)+\b")
+_ANAPHORA_RANK_RE = re.compile(
+    r"\b(?:(?:dung dau|top\s*1|cao nhat|thap nhat|nhieu nhat|it nhat)\s+(?:do|nay|vua neu|o tren)|khach hang do|nha cung cap do|ma hang do|san pham do|vat tu do|may do|khuon do|don hang do|lenh do)\b",
+    re.I,
+)
+_PRIOR_ROW_ENTITY_MAP = (
+    ("customer", "ma_kh", ("khach",)),
+    ("supplier", "ma_ncc", ("nha cung cap", "ncc")),
+    ("material", "ma_vt", ("vat tu", "san pham", "ma hang")),
+    ("product", "ma_vt", ("san pham", "ma hang")),
+    ("warehouse", "ma_kho", ("kho",)),
+    ("machine", "ma_may", ("may", "chuyen", "line")),
+    ("mold", "ma_khuon", ("khuon",)),
+    ("doc_no", "so_ct", ("chung tu", "phieu", "don", "lenh")),
+    ("so_no", "so_ct", ("don hang", "so1")),
+    ("po_no", "so_ct", ("don mua", "po")),
+)
+
+
+def _extract_prior_top_entities(prior_state: dict[str, Any] | None, question_norm: str) -> dict[str, str]:
+    if not isinstance(prior_state, dict):
+        return {}
+    top_rows = prior_state.get("top_rows") or ()
+    if not isinstance(top_rows, (list, tuple)) or not top_rows or not isinstance(top_rows[0], dict):
+        return {}
+    first = top_rows[0]
+    found: dict[str, str] = {}
+    for col, ent_key, _ in _PRIOR_ROW_ENTITY_MAP:
+        val = first.get(col)
+        if isinstance(val, str) and val.strip() and ent_key not in found:
+            found[ent_key] = val.strip()
+    if not found:
+        return {}
+    # If the follow-up refers to a specific noun ("khach hang dung dau do"), prefer only matching role(s).
+    matched_specific: dict[str, str] = {}
+    for col, ent_key, hints in _PRIOR_ROW_ENTITY_MAP:
+        val = first.get(col)
+        if isinstance(val, str) and val.strip() and any(h in question_norm for h in hints):
+            matched_specific[ent_key] = val.strip()
+    return matched_specific or found
 
 
 def _has_cue(text: str, cue: str) -> bool:
@@ -144,6 +183,8 @@ def _analyze_turn_signal(text: str, prev_user_text: str = "") -> tuple[dict[str,
 def resolve_turn_context(
     question: str,
     history: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+    *,
+    prior_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Single canonical resolver for multi-turn entity/date carryover vs new-topic boundary."""
     user_history = [
@@ -152,13 +193,16 @@ def resolve_turn_context(
         if isinstance(m, dict) and m.get("role") == "user" and isinstance(m.get("content"), str)
     ][-3:]
     q_str = question or ""
+    q_norm = normalize_text(q_str)
     prev_user = user_history[-1] if user_history else ""
-    cur_entities_all, _, starts_fresh = _analyze_turn_signal(q_str, prev_user_text=prev_user)
+    cur_entities_all, cur_non_date, starts_fresh = _analyze_turn_signal(q_str, prev_user_text=prev_user)
+    if starts_fresh and prior_state and not cur_non_date and _ANAPHORA_RANK_RE.search(q_norm):
+        starts_fresh = False
     q_dates, q_months = _extract_dates_from_text(q_str)
 
     # Inherit prior turn context only when current turn signals continuation (not a fresh standalone topic),
     # and walk backwards only up to the root turn of the active topic.
-    inherits_prior = bool(user_history) and not starts_fresh
+    inherits_prior = (bool(user_history) or bool(prior_state)) and not starts_fresh
     topic_history: list[str] = []
     if inherits_prior:
         for i in range(len(user_history) - 1, -1, -1):
@@ -171,7 +215,6 @@ def resolve_turn_context(
         topic_history.reverse()
 
     merged_entities = dict(cur_entities_all)
-    q_norm = normalize_text(q_str)
     reset_all_scope = bool(_ALL_SCOPE_RESET_RE.search(q_norm))
     for prev in reversed(topic_history):
         prev_ents = extract_entities(prev)
@@ -186,16 +229,29 @@ def resolve_turn_context(
                 if any(re.search(rf"\b(?:tat ca|toan bo|moi)\s+(?:cac\s+)?{tok}\b", q_norm) for tok in phrase_tokens):
                     prev_ents = dict(prev_ents, **{reset_key: ""})
         merged_entities = merge_filters(merged_entities, prev_ents)
+    if inherits_prior and isinstance(prior_state, dict):
+        if not reset_all_scope:
+            prior_ents = dict(prior_state.get("detected_entities") or {})
+            if _ANAPHORA_RANK_RE.search(q_norm) and not cur_non_date:
+                prior_ents.update(_extract_prior_top_entities(prior_state, q_norm))
+            if prior_ents:
+                merged_entities = merge_filters(merged_entities, prior_ents)
     detected_entities = {k: v for k, v in merged_entities.items() if v}
 
     dates_from_history = False
-    if topic_history and not q_dates and not q_months:
+    if inherits_prior and not q_dates and not q_months:
         for prev in reversed(topic_history):
             p_dates, p_months = _extract_dates_from_text(prev)
             if p_dates or p_months:
                 q_dates, q_months = p_dates, p_months
                 dates_from_history = True
                 break
+        if not q_dates and not q_months and isinstance(prior_state, dict):
+            ps_dates = list(prior_state.get("detected_dates_iso") or ())
+            ps_months = list(prior_state.get("detected_months") or ())
+            if ps_dates or ps_months:
+                q_dates, q_months = ps_dates, ps_months
+                dates_from_history = True
 
     return {
         "user_history": user_history,
@@ -240,9 +296,10 @@ def extract_context_hints(
     person_cues: list[str] | tuple[str, ...] | None = None,
     person_lookup_tool: str = "",
     contracts: dict[str, Any] | None = None,
+    prior_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build deterministic date, entity, dataset, and join hints from metadata."""
-    ctx = resolve_turn_context(question, history)
+    ctx = resolve_turn_context(question, history, prior_state=prior_state)
     topic_msgs = [{"role": "user", "content": txt} for txt in ctx["topic_history"]]
     q_dates = ctx["detected_dates_iso"]
     q_months = ctx["detected_months"]
@@ -252,6 +309,11 @@ def extract_context_hints(
     combined_norm = _norm(" ".join([*ctx["topic_history"], question]))
     ranked = [ds for score, ds in score_datasets(question, topic_msgs, datasets, contracts=contracts) if score > 0]
     recommended = ranked[:6]
+    if ctx["inherits_prior_topic"] and isinstance(prior_state, dict) and prior_state.get("dataset"):
+        prior_ds_id = prior_state["dataset"]
+        by_id = {ds["id"]: ds for ds in datasets if isinstance(ds, dict) and ds.get("id")}
+        if prior_ds_id in by_id and not any(ds.get("id") == prior_ds_id for ds in recommended):
+            recommended = [by_id[prior_ds_id], *recommended][:6]
     if _CROSS_MODULE_RISK_RE.search(combined_norm):
         by_id = {ds["id"]: ds for ds in datasets if isinstance(ds, dict) and ds.get("id")}
         priority_ids = (
@@ -270,12 +332,26 @@ def extract_context_hints(
     hints: dict[str, Any] = {"today": date.today().isoformat()}
     if q_dates:
         hints["detected_dates_iso"] = q_dates
+        if len(q_dates) >= 4 and len(q_dates) % 2 == 0:
+            hints["detected_date_ranges"] = [
+                [q_dates[i], q_dates[i + 1]] for i in range(0, len(q_dates), 2)
+            ]
     if q_months:
         hints["detected_months"] = q_months
     if dates_from_history:
         hints["dates_inherited_from_history"] = True
     if merged_entities:
         hints["detected_entities"] = merged_entities
+    if ctx["inherits_prior_topic"] and isinstance(prior_state, dict):
+        prior_compact: dict[str, Any] = {}
+        for k in ("dataset", "dimensions", "metrics", "order_by", "limit"):
+            if prior_state.get(k) not in (None, [], ""):
+                prior_compact[k] = prior_state[k]
+        top_ents = _extract_prior_top_entities(prior_state, _norm(question or "")) if _ANAPHORA_RANK_RE.search(_norm(question or "")) else {}
+        if top_ents:
+            prior_compact["top_entities"] = top_ents
+        if prior_compact:
+            hints["prior_turn"] = prior_compact
     if any(_has_cue(combined_norm, cue) for cue in active_person_cues):
         hints["employee_lookup_suggested"] = True
         if person_lookup_tool:
