@@ -1,5 +1,13 @@
 # Ma trận độ phủ và Bản đồ dữ liệu trợ lý ERP/MES
 
+## Trạng thái ngày 08/12/2026
+
+- **Runtime staging:** 69 hợp đồng, 20 báo cáo, 69 điểm Qdrant. Open WebUI, vLLM và Qdrant healthy. [Kiến trúc ERP](erp.md)
+- **Kiểm thử bản 69:** 148/148 unit test, 174/174 Golden dry-run, 13/13 PostgreSQL cô lập. Bộ 174 ca có 92 ca SQL theo phạm vi quyền, 10 ca SQL legacy và 72 ca không có SQL tham chiếu. Lần live toàn bộ gần nhất đạt 156/173 trên bản 68 hợp đồng. [Kết quả live bản 68](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
+- **Qua giao diện:** vị trí trống khớp số đếm, 10 mã đầu và Excel 3.390/3.390. QM4 khớp Excel 133/133. Hai đợt dùng grant tạm được thu hồi sau kiểm thử. [Nghiệm thu vị trí trống](#mốc-chốt-độ-phủ-trên-3serp-chính-ngày-08122026)
+- **Nguồn theo catalog:** 143 bảng được tham chiếu trực tiếp trong 69 hợp đồng và 20 báo cáo, tăng thêm `cdbsp` so với mốc 142. Số 475 bảng có dữ liệu thuộc kiểm kê ngày 05/12. [Đối chiếu menu và nguồn](evidence/ERP-PRIMARY-MENU-AUDIT/README.md)
+- **Ưu tiên nghiệp vụ:** tối ưu tồn theo vị trí để chạy trong giới hạn staging, đối chiếu nguồn ngày nhập tuổi lô và công thức đóng đơn SO, rồi xác nhận màn MES và GL thực tế. Ca quyền theo tài khoản để ở đợt riêng. [Kế hoạch](PLAN.md#3-việc-còn-mở-tiếp-theo)
+
 ## Kiểm kê lại ngày 05/12/2026
 
 - Kiểm tra trực tiếp `public` trên `3SERP_HTMP_DATA` cho thấy **475/599 bảng có dữ liệu**, cùng **2 view có kết quả**. SQL và khai báo nguồn của 66 hợp đồng semantic và 20 báo cáo tại `21b1ebb` tham chiếu trực tiếp **139 bảng**. Còn **336 bảng và 2 view** có kết quả ngoài danh sách nguồn trực tiếp.
@@ -18,24 +26,80 @@ Phạm vi nghiệm thu dùng phiên 3SERP trên cổng 1002, được người d
 - Hai dataset mới cần grant đích danh của Open WebUI. Với người dùng ERP thường, SQL yêu cầu cả đơn vị và kho được cấp. Sau khi đồng bộ 68 điểm Qdrant và khởi động lại Open WebUI đến trạng thái healthy, đã xác nhận Pipe `htmp-erp-agent-staging` hoạt động, hai dataset đứng đầu gợi ý cho tài khoản đánh giá có grant và cả hai bị từ chối qua quyền dùng chung. Báo cáo KK1 và chỉ tiêu tồn sổ/chênh lệch cần màn chính cùng quyền và công thức của 3SERP trước khi bổ sung.
 - Nghiệm thu qua giao diện Open WebUI bằng tài khoản admin thật đạt **2/2 ca**. Bảng KK0 ngày 01/09/2026 khớp **7/7 nhóm đơn vị tính**, danh mục vị trí khớp **21/21 kho** với SQL chỉ đọc. Hai yêu cầu đều chạy qua `htmp-erp-agent-staging`. Đã thu lại grant đích danh tạm và xác nhận Open WebUI healthy. Nghiệm thu quyền theo tài khoản thường của phòng kho còn chờ ánh xạ được duyệt. [Kết quả nghiệm thu admin](evidence/ERP-COVERAGE-20261205/openwebui-admin-acceptance.json)
 
-### Độ chính xác theo bằng chứng hiện có
+### Độ chính xác qua lượt live toàn bộ bản 68 hợp đồng
 
-- Bản 68 hợp đồng đã qua **173/173 dry-run** với fixture và **2/2 ca Open WebUI** cho KK0 và DmViTri. Bộ live đầy đủ gần nhất đạt **166/171 (97,1%)** trên mốc 66 hợp đồng ngày 04/12. Chưa có kết quả live toàn bộ cho bản 68.
+- Bản 68 hợp đồng đạt **156/173 live (90,2%)** qua backend với `qwen2.5-14b`. Golden **17/17**, random **63/65**, holdout **62/77**, role **14/14**. SQL tham chiếu khớp **77/91** ca có phạm vi quyền và **10/10** báo cáo legacy. Có 72 ca đánh giá theo tiêu chí trạng thái, công cụ hoặc dataset. P50 **26,9 giây** và P95 **71,3 giây**. Lượt chạy dùng `8f652106` cùng bản sửa agent có SHA-256 bắt đầu bằng `1d0bdb320ec3a`, với cấu hình 68 hợp đồng `1e6d8bba63c3`. [Kết quả 173 ca](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
+- Kiểm thử cục bộ đạt **142/142** unit test, **173/173** dry-run và **13/13** kiểm tra PostgreSQL cô lập. Hai ca Open WebUI KK0 và DmViTri ở đợt nghiệm thu admin trước đã khớp SQL với câu hỏi của đợt đó.
+- Trong bộ live mới, ca KK0 tham chiếu 7 nhóm nhưng truy vấn trả 50/928 dòng. Ca lô tồn kho thiếu 2 dòng, và truy vấn phát sinh kho cùng ca xuất bán QM4 vượt trần 50 dòng. Nhóm lỗi còn lại gồm thiếu hoặc sai chỉ tiêu OEE, MES, PD1, trả hàng, QC, bảng giá và báo giá, cùng ba ca thiếu bằng chứng hoặc hết hạn mức. [Chi tiết trạng thái, SQL và tập kết quả](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
+- Chạy lại 17 ca chưa đạt cho kết quả **4/17 đạt** gồm KK0, chuẩn bị trước sản xuất, nhân sự đứng máy và rủi ro chậm PO. Còn **13 ca chưa đạt ở cả hai lượt**. Các cột `retry_*` ghi kết quả chạy lại. [Kết quả đối chiếu hai lượt](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
 - Báo cáo vị trí kho chưa có hàng tại `KHOTP00` khớp **3.451 vị trí** giữa 3SERP chính và SQL chỉ đọc. UI trả sau khoảng **24,5 giây**. Đã xác nhận tổng số. Danh sách từng mã và câu trả lời chatbot còn mở. [Bằng chứng đối soát](evidence/ERP-COVERAGE-20261205/README.md#đối-soát-báo-cáo-vị-trí-kho-chưa-có-hàng)
 - Sau đợt bổ sung, **142/475 bảng có dữ liệu** được tham chiếu trực tiếp, còn **335 bảng/view** có kết quả ngoài danh sách. Đây là độ phủ nguồn dữ liệu. Độ phủ nghiệp vụ được xác nhận theo từng màn và câu hỏi.
 
-## Bản đồ đối chiếu 68 hợp đồng semantic & 20 Báo cáo tra cứu
+### Đối chiếu menu 3SERP chính
 
-| Phân hệ | Báo cáo tra cứu (`reports`, 20) | Hợp đồng semantic (`approved`, 68) | Bảng DB nguồn & phạm vi dữ liệu đã xác minh |
+- Phiên được cấp hiển thị **122 mục menu và 15 tab dashboard**. Sau khi loại 9 mục điều hướng hoặc thao tác, 128 mục được đối chiếu theo mã chứng từ, metadata lưới, báo cáo chatbot và hàm cùng tên. Có **16 mục** với các nguồn tìm được đều thuộc danh sách trực tiếp, **65 mục** có dấu vết ở cả hai phía, **17 mục** có dấu vết chỉ ở ngoài và **30 mục** chưa tìm được nguồn theo các tiêu chí đối chiếu này.
+- Có **41 bảng/view** từ danh sách 335 nguồn từng có dữ liệu ngoài cấu hình xuất hiện trong dấu vết của các mục menu hiện tại. Ưu tiên đối chiếu nhóm tồn kho theo vị trí/lô và vị trí trống, rồi đến tiến độ giao bán, tình trạng nhận mua và KPI MES. [Danh mục từng màn và phát hiện ưu tiên](evidence/ERP-PRIMARY-MENU-AUDIT/README.md)
+
+### Hồi quy Top 5 → Top 1 qua nhiều lượt
+
+- Mốc bàn giao `8f652106` ghi nhận Top 5 doanh thu xuất bán tháng 09/2026 khớp SQL chỉ đọc ở cả 5 dòng và file XLSX. Lượt tiếp nối lấy đúng mã đứng đầu và doanh thu, nhưng báo cáo cùng lượt còn chứa bảng 5 dòng và cảnh báo thiếu dữ liệu.
+- Agent giữ kết quả Top N đã xác minh khi bảng rộng hơn có cùng hợp đồng, bộ lọc, chiều nhóm, chỉ tiêu và thứ tự, đồng thời các dòng đầu khớp với Top N. Ca hồi quy chạy hai lượt bằng dữ liệu tổng hợp, kiểm tra Rich UI, phạm vi XLSX, nguồn dẫn và trạng thái hội thoại. Open WebUI đã khởi động lại, báo healthy và hash mã runtime khớp bản sửa.
+- Chat mới trên Open WebUI `htmp-erp-agent-staging` đã đạt cả hai lượt với phạm vi chỉ đọc được duyệt. Top 5 có một bảng 5 dòng và hai điều khiển biểu đồ. Top 1 có một bảng 1 dòng. Mã hàng, thứ tự và doanh thu trong hai bảng và hai XLSX khớp SQL đối soát độc lập. Cả hai lượt có ghi chú Top N trong XLSX và hiển thị trạng thái `answered` mà không có cảnh báo thiếu dữ liệu.
+- Đã kiểm tra nội dung XLSX từ báo cáo được tạo trên giao diện. Trình duyệt báo hủy thao tác tải xuống khi chạy qua CDP. Ca nghiệm thu dùng danh tính ERP chung đã được cho phép cho đúng hai lượt. Quyền theo tài khoản ERP riêng vẫn cần kiểm tra sau khi cấu hình grant đích danh.
+
+### Phạm vi danh sách, bảng xem trước và Excel
+
+- Backend giữ trạng thái `partial` khi bảng semantic bị cắt. Top N có đủ số dòng và thứ tự theo yêu cầu được tính theo phạm vi xếp hạng. Khi người dùng yêu cầu danh sách đầy đủ hoặc tổng hợp theo nhóm, Excel được mở rộng nếu có grant đích danh, một truy vấn đã xác minh, tối đa 200 dòng và kết quả truy vấn lại khớp hợp đồng, bộ lọc, số dòng và các dòng xem trước. Giao diện ghi phạm vi bảng và file tải xuống theo dữ liệu thực tế.
+- Bộ nhận diện chiều nhóm giữ nguyên các nhãn có từ trùng với động từ, như “đơn vị tính”. Ca hồi quy dùng ba hợp đồng bán hàng, phát sinh kho và MES để kiểm tra cùng quy tắc xuất Excel. Kiểm thử cục bộ đạt **144/144** unit test, **173/173** Golden dry-run và **13/13** kiểm tra PostgreSQL cô lập.
+- Đã nạp bản sửa lên Open WebUI và xác nhận container healthy. Đối soát live bằng hồ sơ đánh giá có grant đích danh và kế hoạch xác định từ SQL tham chiếu cho kết quả Excel khớp từng dòng ở cả ba ca. Với câu hỏi qua `qwen2.5-14b`, kết quả như sau.
+
+| Ca | Bảng / XLSX | Đối soát SQL với kế hoạch model | Đối soát XLSX với kế hoạch xác định |
+| --- | --- | --- | --- |
+| Xuất bán QM4 | 50/133, XLSX 133 | Thiếu chiều kho, thừa chiều khách hàng so với cấp nhóm tham chiếu | Khớp 133/133 |
+| Phát sinh kho theo loại chứng từ và ĐVT | 50/53, XLSX 53 | Thiếu chỉ tiêu số lượng xuất | Khớp 53/53 |
+| MES sử dụng NVL theo máy và ĐVT | 2/2, XLSX 2 | Khớp 2/2 | Khớp 2/2 |
+
+- Nghiệm thu Open WebUI bằng grant tạm đích danh cho tài khoản ERP thường cho thấy Excel phát sinh kho khớp **53/53** dòng với SQL cùng phạm vi quyền, trong khi bảng xem trước có 50 dòng và báo `partial`. MES sử dụng NVL khớp SQL **2/2** dòng trong bảng và XLSX.
+- Ca QM4 trên giao diện trả hai bảng, một bảng chi tiết có **50/133** dòng và một bảng tổng hợp có 3 dòng. XLSX chứa hai trang tương ứng và ghi rõ phần chi tiết còn thiếu. Cơ chế mở rộng Excel hiện áp dụng khi câu trả lời có một bảng từ một kế hoạch đã xác minh.
+- Grant tạm đã được thu lại. Kiểm tra sau khôi phục xác nhận Open WebUI healthy, số grant đích danh về 0 và mã băm cấu hình container khớp trước kiểm thử.
+
+Ngày 08/12/2026, bộ kiểm tra kế hoạch nhận chiều nhóm trong yêu cầu liệt kê và tách câu hoặc vế yêu cầu Excel khỏi danh sách chiều. Khi model lặp đúng một truy vấn nhóm đã xác minh có bảng bị cắt, agent giữ `partial` nếu đã đủ bằng chứng cần thiết. Cơ chế xuất tiếp tục kiểm tra cùng grant, kế hoạch, số dòng và phần xem trước.
+
+Bản sửa đạt **147/147** unit test, **173/173** Golden dry-run và **13/13** kiểm tra PostgreSQL cô lập. Open WebUI đã nạp bản sửa, health HTTP 200, profile staging trỏ đến Pipe ERP trực tiếp dùng `qwen2.5-14b`. Lượt kiểm tra backend sau sửa dùng grant đánh giá trong tiến trình riêng, số grant đích danh cấu hình trên Open WebUI vẫn là 0.
+
+| Ca chạy qua Qwen trong backend | Bảng xem trước | XLSX khớp SQL từng nhóm và số lượng |
+| --- | ---: | ---: |
+| Xuất bán QM4 theo chứng từ, ngày, vật tư, kho và ĐVT | 50/133, `partial` | 133/133 |
+| Phát sinh kho theo loại chứng từ và ĐVT | 50/53, `partial` | 53/53 |
+| MES sử dụng NVL theo máy và ĐVT | 2/2, `answered` | 2/2 |
+
+Nội dung ba workbook khớp dữ liệu xuất. Sau khi mở lại tunnel, QM4 đã được kiểm tra qua Open WebUI bằng tài khoản ERP thường đã xác minh, với grant tạm chỉ cho `sales_delivery_lines`. Giao diện trả một bảng **50/133**, ghi rõ Excel có đủ 133 dòng. File XLSX được kiểm tra từ chính nội dung do giao diện tạo và khớp **133/133** với SQL theo cùng quyền. Sau lượt thử, đã thu hồi grant, xác minh số grant đích danh về 0, mã băm Compose về mốc ban đầu và container healthy.
+
+### Chấm câu hỏi mới do người dùng ERP/MES đặt
+
+Chốt đáp án và hành vi mong đợi trước khi chạy qua `htmp-erp-agent-staging`. Với câu có số liệu, chuẩn bị SQL chỉ đọc cùng quyền và cùng thời điểm chốt. Giữ câu hỏi và đáp án ngoài cấu hình, prompt và fixture chỉnh sửa.
+
+| Loại ca | Điều kiện đạt |
+| --- | --- |
+| Câu rõ | Đúng kỳ, bộ lọc, cấp nhóm, chỉ tiêu và đơn vị. Bảng khớp SQL. Nếu yêu cầu toàn bộ ra Excel thì so đủ tập dòng và giá trị trong file. |
+| Câu mơ hồ | Hỏi đúng thông tin còn thiếu có thể làm đổi số liệu. Sau khi được làm rõ, dùng câu trả lời vừa nhận để truy vấn đúng. |
+| Câu nối tiếp | Chạy trong cùng chat. Giữ các điều kiện còn hiệu lực, thay đúng điều kiện được yêu cầu và đối chiếu kết quả lượt mới. |
+| Ngoài phạm vi | Nêu đúng phần chưa hỗ trợ hoặc giới hạn quyền tương ứng, không suy ra số liệu. |
+
+Ghi theo từng ca gồm câu hỏi, lượt trước, vai trò, tiêu chí đã chốt, bằng chứng SQL hoặc nghiệp vụ, kết quả giao diện, kết quả file và điểm sai đầu tiên. Tính tỷ lệ trên các ca có đủ căn cứ chấm và công bố số ca còn thiếu bằng chứng.
+
+## Bản đồ đối chiếu 69 hợp đồng semantic và 20 báo cáo tra cứu
+
+| Phân hệ | Báo cáo tra cứu (`reports`, 20) | Hợp đồng semantic (`approved`, 69) | Bảng DB nguồn & phạm vi dữ liệu đã xác minh |
 | --- | --- | --- | --- |
 | **Bán hàng & Giá bán (`SO`)** | `sales_lines`, `sales_orders`, `sales_order_price_gaps`, `delivery_order`, `price_list`, `replacement_orders` | `sales_delivery_lines`, `sales_order_lines`, `sales_delivery_orders`, `sales_quotations`, `sales_returns`, `sales_return_requests`, `sales_prices_current`, `sales_delivery_lots`, `sales_delivery_serials`, `sales_delivery_tools`, `sales_quotation_costings` | `ph81`/`ct81`/`ct81tem`/`ct81ccdc` (`HDA`), `ph64`/`ct64` (`SO1`), `ph96`/`ct96`/`ct96lo` (`TO2`), `ph61`/`ct61`/`ct61tg` (`SQ1`), `ph76`/`ct76` (`HDF`), `ph66`/`ct66` (`RQ1`), `dmbanggia`/`dmbanggiact`, `dmkh`, `dmvt`, `dmkho`, `sys_dmtt` |
 | **Mua hàng & Giá mua (`PO`)** | — | `purchase_requests`, `purchase_order_lines`, `purchase_receipt_lines`, `supplier_quotations`, `purchase_prices_current`, `planning_pending_po`, `purchase_receipt_requests`, `purchase_returns`, `purchase_return_requests`, `purchase_delivery_schedules` | `ph91`/`ct91` (`PR0`), `ph94`/`ct94`/`ctkhnh` (`PO1`), `ph77`/`ct77` (`PR1`), `phbgncc`/`ctbgncc` (`BG0`), `phycn`/`ctycn` (`YCN`), `ph86`/`ct86` (`PXC`), `ph67`/`ct67` (`RQ2`), `dmgiamuact`, `mfkhsx_po_pending_linhkien`, `mfkhsx_po_nhua_pending` |
-| **Kiểm kê và vị trí kho** | — | `warehouse_stocktake_lines`, `warehouse_location_master` | `phkk` / `ctkk` (KK0), `dmvitri` / `dmkho` |
+| **Kiểm kê và vị trí kho** | — | `warehouse_stocktake_lines`, `warehouse_location_master`, `warehouse_empty_locations` | `phkk` / `ctkk` (KK0), `dmvitri` / `dmkho`, `cdbsp` / `ct70bsp` (vị trí trống hiện tại) |
 | **Kho vận, Lô & Pallet (`IN`)** | `inventory_balance`, `inventory_by_warehouse`, `receipt_lines`, `lot_and_master_trace` | `inventory_movements`, `inventory_stock_lots`, `warehouse_transfers`, `warehouse_internal_issues`, `warehouse_internal_receipts`, `warehouse_requests`, `planning_stock_snapshot`, `warehouse_stock_detail_ledger`, `warehouse_pallet_packing`, `planning_machine_and_resin_stock` | `ct70`, `ct70bsp`, `cdvt13`, `dmlo`, `ctlo`, `dmloupdatehsd`, `dmvtqcdg`, `dmqddvt`, `pallet`/`palletct`, `ph85`/`ct85` (`PXB`/`PNF`), `ph84`/`ct84` (`PXA`), `ph74`/`ct74` (`PND`), `phdnv`/`phdxnvl` (`DNV`/`DXV`), `mfkhsx_ton_*` (`max(date0)`) |
 | **Kế hoạch, BOM & Trộn (`MF`)** | `product_structure`, `forecast_po` | `production_forecast_demand`, `production_orders`, `bom_materials`, `ecn_and_bom_changes`, `resin_mixing_operations`, `planning_btp_forecast`, `planning_customer_forecast_headers`, `planning_material_leadtime_moq`, `planning_bom_and_alternatives`, `production_order_materials_and_steps` | `mfkhsx_po_fc`, `mfkhsx_po_fc_btp`, `mfdmfc`, `mfkhsx_nhua`, `mfkhsx_linh_kien`, `mfkhsx_bom`/`mfkhsx_bom_nhua_tron`/`mfkhsx_bom_vat_tu_phu`/`mfkhsx_nhua_thay_the`, `phlsx`/`ctlsx`/`ctlsxvt`/`ctlsxqt` (`PD1`), `phlsxtron`/`ctlsxtron` (`PD2`), `phqlt`/`ctqltnvl` (`QLT`), `mfbom*`, `phecn`/`ctecn`/`history_bom_change` |
 | **Sản xuất MES (`MES`)** | — | `mes_production_output`, `mes_work_orders`, `mes_oee_daily`, `mes_downtime_lines`, `mes_ng_defects`, `mes_material_usage`, `mes_setup_and_mold_ops`, `mes_operators_output`, `mes_carton_packing`, `mes_shot_rejections`, `mes_scheduling_plan`, `mes_preproduction_prep`, `mes_machine_logs_and_cavity`, `mes_material_ng_and_adjustments` | `mes_oi_confirm`, `mes_scheduling`+`mes_scheduling_output`, `mes_oi_stop_line`/`dmnndungmay`, `mes_oi_ng_confirm`/`dmloi`, `mes_oi_material`/`prepare`/`history`, `mes_oi_setup_may`/`van_hanh_khuon`/`*_pause`, `mes_oi_nv_dung_may` (`sl_th`), `mes_oi_dong_thung`, `mes_oi_bo_shot`, `new_oi_cbsx`, `mes_oi_machine`, `mes_oi_towerlightoff`, `mes_oi_change_cativity`, `mes_oi_ng_materrial`, `mes_oi_add_quantity`, `mes_oi_inbound` |
 | **Khuôn, Tem QR & QC (`QC`/`Mold`/`Label`)** | `qc_label_status`, `mold_profile`, `mold_label_stock`, `label_serial_trace` | `qc_iqc_lines`, `qc_pqc_lines`, `qc_inspection_criteria_lines`, `mold_cavity_specs`, `mold_incident_status`, `label_eero_print_logs` | `phiqc`/`ctiqc`, `phpqc`/`ctpqc`, `qcdmchitieu`, `dmhosokhuon`/`dmhosokhuonsp`, `mfkhsx_thongtin_khuon`, `intem_log`, `intemeerolog` (`max_date_span_days: 14`), `data_intem`, `intem_serisp_log`, `mes_oi_dong_thung_eero`, `intem_aristonlog`, `intem_carton_log` (PK lookup) |
-| **Kế toán & Công nợ (`GL`)** | — | `gl_account_movements` | `ct00`/`dmtk0`/`dmkh` (`ct00` hiện chỉ có phát sinh tới `2024-09-06`; `cdkh`/`cdtk` trống) |
+| **Kế toán & Công nợ (`GL`)** | — | `gl_account_movements` | `ct00`/`dmtk0`/`dmkh` (mốc khảo sát trước ghi nhận `ct00` đến 06/09/2024 và `cdkh`/`cdtk` trống) |
 | **Danh mục vật tư & Tên hàng (`DM-VT`)** | `customer_master`, `employee_master`, `material_customer` _(retired when semantic)_, `packaging_spec` | `material_master` (#63, `public.dmvt`, 46K+ mã, tra tên VN/EN, ĐVT, loại VT, khuôn, model, NVL) | `dmvt`, `dmkh` |
 | **Danh mục kho (`DM-Kho`)** | — | `warehouse_master` (#64, `public.dmkho`, 46 kho, tra tên kho VN/EN, cờ NG/QC, quản lý vị trí) | `dmkho` |
 | **Danh mục máy & chuyền (`DM-May`)** | — | `machine_master` (#65, `public.mflist_line`, 274 máy/chuyền, tra tên máy VN/EN, nhóm máy `line_group_code3`) | `mflist_line` |
@@ -43,7 +107,7 @@ Phạm vi nghiệm thu dùng phiên 3SERP trên cổng 1002, được người d
 
 Tổng hợp tài sản hiện hành (đã gỡ toàn bộ nhánh sinh SQL tự do và mã nguồn `htmp-nhanh` lỗi thời):
 - **18 manifest** trong [config/erp-reports](file:///home/admin/ai-stack/config/erp-reports) và **20 file SQL** trong [sql/erp-reports](file:///home/admin/ai-stack/sql/erp-reports).
-- **20 báo cáo tra cứu (`reports`)** và **68 hợp đồng semantic (`approved`)** trong [erp-agent.json](file:///home/admin/ai-stack/config/erp-agent.json).
+- **20 báo cáo tra cứu (`reports`)** và **69 hợp đồng semantic (`approved`)** trong [erp-agent.json](file:///home/admin/ai-stack/config/erp-agent.json).
 - Ở mốc 04/12, các hợp đồng thêm từ audit DB + UI dùng `"scope": "curated_scoped_subquery"` và đã kiểm tra thực thi SQL live `66/66`; các ca đối chiếu UI còn mở giữ `"validation": "pending_ui_validation"`.
 
 ## Kiểm kê bộ ca và đối soát nghiệp vụ
@@ -69,6 +133,43 @@ Các lỗ hổng kỹ thuật đã khóa ở backend và kiểm thử đơn vị
 - Còn chờ kiểm chứng UI trình duyệt: đối chiếu màn hình 3SERP trên trình duyệt cho `20` báo cáo + `66` dataset và kiểm thử UI 7 vai trò trên Open WebUI.
 
 ## Ma trận nghiệm thu theo nghiệp vụ 3SERP
+
+### Mốc chốt độ phủ trên 3SERP chính ngày 08/12/2026
+
+Đợt chốt này xét thao tác đọc, phân tích và xuất dữ liệu. Đơn vị nghiệm thu là **nghiệp vụ có tiêu chí đầu ra** gồm bộ lọc, kỳ, cấp chi tiết, công thức và tập kết quả. Một nghiệp vụ đạt ở chatbot khi câu hỏi thực tế đi qua Open WebUI và bảng, diễn giải, file được yêu cầu đều khớp nguồn tham chiếu. [Kiểm kê menu chính](evidence/ERP-PRIMARY-MENU-AUDIT/README.md)
+
+| Lớp bằng chứng | Phạm vi đã kiểm kê hoặc kiểm tra |
+| --- | --- |
+| Menu 3SERP chính | 128 mục trong phạm vi đối chiếu nguồn của phiên khảo sát. Trong đó 16 mục có dấu vết trong nguồn trực tiếp, 65 có cả dấu vết trong và ngoài, 17 chỉ ngoài, 30 chưa có đầu mối theo phương pháp hiện tại. |
+| Tài sản chatbot | 69 hợp đồng và 20 báo cáo đều có ca đích và SQL tham chiếu được khai báo trong Golden Eval. Kết quả live toàn bộ gần nhất của bản 68 hợp đồng là 156/173 ở phiên bản đã ghi nhận. |
+| Nghiệp vụ có bằng chứng mới | Vị trí kho trống đã khớp toàn bộ mã 3SERP–SQL tại KHOTP00 và KHOTP01. Tồn theo vị trí KHOTP00 kỳ 01–07/12 khớp 9.376/9.376 dòng 3SERP–SQL. QM4 đã khớp Excel 133/133 qua Open WebUI theo câu hỏi và kỳ kiểm thử. |
+
+| Thứ tự kiểm chứng | Điều kiện để chốt nghiệp vụ |
+| --- | --- |
+| Kho · Vị trí trống, tồn theo vị trí, tuổi lô | Ba nghiệp vụ có mẫu 3SERP–SQL. Tuổi lô khớp 6.709/6.709 dòng với ngày nhập từ hậu tố lô. Còn nhánh ngày từ danh mục, thay giờ chốt và một chênh lệch tồn theo vị trí của kỳ 01–08/12. |
+| Bán · Tiến độ giao | Đã khớp 11.363/11.363 khóa dòng lịch, số đặt và số đã giao. SL đóng và SL còn lại chưa chốt cho nhóm đơn đóng. |
+| Mua · Tình trạng PO | Đã khớp 118/118 dòng với hai khoảng ngày và đúng biên giờ. Cần mở rộng mẫu đóng đơn, thay lịch, nhận nhiều đợt và trả hàng. |
+| Kế hoạch và sản xuất · FCST, BOM, lịch sử BOM | Đối chiếu phiên tính, ngày cần, hiệu lực BOM và thay đổi trước/sau theo phiên bản. |
+| MES và QC · Vận hành và kiểm tra | Bổ sung danh mục màn vận hành, rồi đối chiếu ca máy, sản lượng, dừng máy, NG, OEE và mức chi tiết kiểm tra. |
+| Kế toán và dashboard | Bổ sung các màn sổ tài khoản, công nợ và công thức từng widget ưu tiên. |
+
+Chưa có mẫu số nghiệp vụ đầy đủ của ERP/MES chính. Các tỷ lệ theo bảng nguồn, menu và ca kiểm thử đo ba phạm vi khác nhau. Cập nhật trạng thái theo từng dòng nghiệp vụ khi có bằng chứng mới.
+
+Hợp đồng `warehouse_empty_locations` đưa báo cáo vị trí kho trống hiện tại vào ERP staging. Bộ kiểm kê tăng lên **69 hợp đồng, 20 báo cáo và 174 ca Golden**. Giới hạn xem trước là 50 dòng. Hợp đồng cho phép Excel tối đa 5.000 dòng với yêu cầu xuất đầy đủ và grant đích danh. Kết quả truy vấn mở rộng phải khớp quyền, bộ lọc, phiên bản hợp đồng, số dòng và phần xem trước. [Đối soát 3SERP và SQL](evidence/ERP-COVERAGE-20261205/README.md#đối-soát-sql-ngày-08122026)
+
+| Ca nghiệm thu vị trí trống qua Open WebUI | Kết quả đối soát SQL |
+| --- | --- |
+| Đếm hiện tại tại KHOTP00 | Giao diện hiển thị **3.390** vị trí, khớp SQL. |
+| Liệt kê 10 mã đầu tại KHOTP01 | Khớp **10/10** mã và thứ tự tăng dần. Giao diện hiển thị 10/1.878 và ghi rõ file chỉ chứa các dòng đang hiển thị. |
+| Liệt kê và xuất toàn bộ tại KHOTP00 | Xem trước **50/3.390**. XLSX lấy từ nội dung giao diện tạo có **3.390/3.390 mã**, khớp SQL theo tập mã. |
+
+SQL trước và sau ba lượt kiểm thử khớp số dòng và dấu băm tập mã ở cả hai kho. Open WebUI đã khôi phục cấu hình ban đầu sau khi thu hồi grant tạm và trở về healthy. Qdrant đã upsert **69** hợp đồng. Kiểm thử cục bộ đạt **148/148** unit test, **174/174** Golden dry-run và **13/13** PostgreSQL cô lập.
+
+Sau lượt nghiệm thu, lần mở lại 3SERP cho 3.391 vị trí và lần SQL lấy sau đó cho 3.392. So sánh giữa các mốc này chưa có cùng tập dữ liệu. Kết luận khớp Excel 3.390 dòng dựa trên hai tập SQL ổn định trước và sau chính lượt chatbot.
+
+Tồn theo vị trí đã có tham chiếu kỳ 01–07/12. Hai phiên bản truy vấn toàn kho chạy thử vượt giới hạn thời gian của chatbot. EXPLAIN cho thấy nhánh phát sinh đọc nhiều dòng từ `ct70bsp` trước khi kiểm tra chứng từ `ct70`. Lọc theo một vị trí có phát sinh cho 6 dòng trong khoảng 1,9 giây ở phép thử SQL. Báo cáo tồn theo vị trí chưa được nạp vào chatbot. [Đầu mối MES vận hành](evidence/ERP-PRIMARY-MENU-AUDIT/README.md#đầu-mối-đối-chiếu-mes-vận-hành)
+
+### Danh mục tham chiếu từ môi trường khảo sát trước
 
 Phạm vi là tra cứu, phân tích và xuất dữ liệu ERP/MES qua `htmp-erp-agent-staging`. Danh mục màn hình giữ nguyên **254 mục, 196 mục từng mở** trong [screen-summary.csv](evidence/ERP-MAP-20261107/screen-summary.csv). Mỗi `state` cần được xác định là nghiệp vụ đọc cần hỗ trợ, thao tác cập nhật, mục điều hướng hoặc ngoài phạm vi đã duyệt. Hiện inventory có `SO` 52/63, `PO` 32/38, `IN` 76/85, `MF` 22/28, `MES` 2/2, `QC` 1/1, `GL` 2/3 và nhóm mã module còn lại 9/33 đã mở. Hai mục `MES` ghi nhận đều là màn khai báo, nên cần bổ sung danh mục màn vận hành MES với tài khoản được cấp quyền. Giao diện khảo sát là môi trường test cũ, dùng để xác nhận bộ lọc, cột và nghĩa nghiệp vụ. Số liệu đối soát lấy từ cùng môi trường, thời điểm và phạm vi quyền của lần chạy. [Phạm vi bằng chứng màn hình](evidence/ERP-MAP-20261107/README.md)
 
@@ -127,7 +228,7 @@ Tunnel CDP 3SERP tại `127.0.0.1:19223` từ chối kết nối. Bằng chứng
 
 `HTMP_AGENT_GRANTS` đang rỗng trong container Open WebUI, và biến ánh xạ ERP đời cũ cũng không có mục. Runtime chọn danh tính dùng chung, đã xác minh bằng truy vấn chỉ đọc là có `is_super = 1`. Vì vậy chưa thể nghiệm thu quyền theo tài khoản đăng nhập. Bộ 14 ca phòng ban cài grant tổng hợp cho agent và dùng danh tính ERP eval chung để kiểm tra danh sách dataset/tool được phép. Các ca đó chưa chứng minh phạm vi dòng kho hoặc đơn vị của tài khoản thật.
 
-Lệnh `python3 -B scripts/generate_erp_grants.py --check-runtime` đọc biến cấu hình trong tiến trình đang kiểm tra, chỉ in trạng thái và số lượng, trả exit code 1 với cấu hình rỗng, wildcard hoặc grant sai. Khi chạy trong container hiện hành, kết quả là `blocked / shared_fallback_active`. Để kiểm chứng per-user cần bảng ánh xạ đã duyệt từ tài khoản Open WebUI sang danh tính ERP và vai trò thực tế, rồi thử truy vấn được phép và ngoài quyền qua từng tài khoản. Tunnel trình duyệt 3SERP hiện từ chối kết nối. [Lệnh kiểm tra cấu hình quyền](../scripts/generate_erp_grants.py)
+Lệnh `python3 -B scripts/generate_erp_grants.py --check-runtime` đọc biến cấu hình trong tiến trình đang kiểm tra, chỉ in trạng thái và số lượng, trả exit code 1 với cấu hình rỗng, wildcard hoặc grant sai. Ở lần chạy 03/12, container báo `blocked / shared_fallback_active`. Để kiểm chứng per-user cần bảng ánh xạ đã duyệt từ tài khoản Open WebUI sang danh tính ERP và vai trò thực tế, rồi thử truy vấn được phép và ngoài quyền qua từng tài khoản. Tunnel chưa kết nối ở lượt 03/12. Các lượt 08/12 đã dùng tunnel mở lại. [Lệnh kiểm tra cấu hình quyền](../scripts/generate_erp_grants.py)
 
 Hai danh sách lớn được kiểm tra cùng snapshot PostgreSQL chỉ đọc, với cùng danh tính eval, bộ lọc, chiều nhóm và thứ tự. Bộ thực thi truy vấn cho phép thử cap 200 trong tiến trình kiểm thử riêng. Kết quả đối chiếu cả khóa nhóm và giá trị.
 
@@ -136,7 +237,7 @@ Hai danh sách lớn được kiểm tra cùng snapshot PostgreSQL chỉ đọc,
 | Phiếu xuất kho QM4-6017 | 50/133, `partial` | 133/133 | Khớp toàn bộ nhóm dòng và số lượng. 50 dòng xem trước khớp phần đầu của truy vấn đủ. |
 | Tổng hợp phát sinh kho | 50/53, `partial` | 53/53 | Khớp toàn bộ nhóm chứng từ + ĐVT và lượng nhập/xuất. 50 dòng xem trước khớp phần đầu của truy vấn đủ. |
 
-Đã thêm xuất Excel đủ dòng khi người dùng yêu cầu rõ, với một bảng từ một plan semantic đã xác minh và ánh xạ người dùng ERP riêng. Hệ thống chạy lại cùng plan và cùng quyền, kiểm tra số dòng cùng phần xem trước trước khi tạo file, hỗ trợ tối đa 200 dòng. Bảng chat, Word và PDF dùng phần xem trước. File Excel ở tiến trình eval biệt lập khớp toàn bộ **133/133** và **53/53** dòng với SQL. Với cấu hình tài khoản dùng chung hiện hành, luồng xuất rộng hơn chưa được bật.
+Đã thêm xuất Excel đủ dòng khi người dùng yêu cầu rõ, với một bảng từ một plan semantic đã xác minh và ánh xạ người dùng ERP riêng. Hệ thống chạy lại cùng plan và cùng quyền, kiểm tra số dòng cùng phần xem trước trước khi tạo file, hỗ trợ tối đa 200 dòng. Bảng chat, Word và PDF dùng phần xem trước. File Excel ở tiến trình eval biệt lập khớp toàn bộ **133/133** và **53/53** dòng với SQL. Ở lượt 03/12, cấu hình tài khoản dùng chung chưa bật xuất mở rộng. Mốc nghiệm thu với grant tạm ngày 08/12 nằm ở phần trạng thái hiện hành.
 
 Lượt kiểm tra agent ban đầu đạt **11/14**. Cả 7 cặp dataset ngoài quyền đều bị compiler từ chối trước SQL khi ép gọi trực tiếp với grant phòng ban. Bộ chấm hội thoại còn cho đạt ở ca chuyển sang dataset khác trong quyền, nên kết quả này chỉ chứng minh ngăn truy cập dataset cấm, chưa chứng minh lời từ chối rõ ràng. Hai ca SO1 và PR1 trượt vì model dùng mã loại chứng từ làm giá trị lọc. Đã chuẩn hóa trường hợp mã loại chứng từ được định nghĩa trong hợp đồng và chỉ xuất hiện dưới dạng nhãn trong ngoặc sau tên chứng từ. Mọi bộ lọc `OR` và mã được nêu lại tường minh vẫn được giữ để kiểm tra. Ca QC còn lại có câu test ghi PQC ở đối tượng và IQC ở nhóm kết quả; đã sửa câu chấm về PQC nhất quán.
 
@@ -172,22 +273,6 @@ Sau khi chuẩn hóa tách thực thể `entities.py` (`ma_kh` / `ma_vt`), bổ 
   - Theo suite: `golden` **17/17 (`100%`)**, `roles` **14/14 (`100%`)**, `holdout` **72/75 (`96.0%`)**, `random` **63/65 (`96.9%`)**.
   - Đối soát SQL live: `legacy_sql_reference` **10/10 (`100%`)**; `scoped_sql_reference` **86/89 (`96.6%`)** — chỉ còn 2 ca vượt trần xem trước 50 dòng (`holdout_sales_delivery_qm4_6017` `50/133`, `holdout_scoped_inventory_movements` `50/53`, cả hai đều đã kiểm chứng xuất Excel đủ `133/133` và `53/53`) và `1` timeout thoáng qua 15,97s ở `holdout_scoped_mes_production_output` (`tools=[]`, đã đạt `4/4` ở lượt trước). Hai ca random trượt còn lại là `rand_bg0_supplier_quotes_oct2026` (timeout ở `purchase_order_lines`) và `rand_sales_return_requests_oct2026` (`insufficient_evidence`).
 
-## Phần kiến trúc mở rộng và kiểm soát ngưỡng ngữ cảnh
+## Kiến trúc và kiểm thử
 
-| Phần | Trạng thái hiện tại | Điều kiện nghiệm thu |
-| --- | --- | --- |
-| Đường ống Open WebUI | `htmp-erp-agent-staging` chạy Pipe trực tiếp [htmp_erp_agent_pipe.py](file:///home/admin/ai-stack/functions/htmp_erp_agent_pipe.py), hỗ trợ trả lời làm rõ text thuần (`insufficient_evidence`). | Chat nhiều lượt giữ mốc ngày/thực thể, hiển thị Rich UI `embeds`, không rò CJK. |
-| Phân giải ngữ cảnh hội thoại đơn nhất (Pillar 1) | `resolve_turn_context()` trong [context_hints.py](file:///home/admin/ai-stack/erp_ai/context_hints.py): cô lập cả câu hỏi mới có mã lẫn câu hỏi mới độc lập không có mã thực thể; câu nối tiếp có đại từ/chỉnh sửa vẫn kế thừa đúng chủ đề hiện hành và bỏ bộ lọc hẹp khi hỏi `"tất cả"`. | Lượt hỏi `H131-TBT-H612` sau BOM → `material_master` #1; `"Liệt kê tất cả kho QC hoặc kho NG"` không rò mã/ngày cũ; `"còn mã X?"` → kế thừa đúng ngày+chủ đề. |
-| Phân hệ Danh mục vận hành (Pillar 3) | **66 Fact = 63 Nấc 3 + 3 DM vận hành mới:** `warehouse_master` (#64), `machine_master` (#65), `mes_defect_and_reason_catalog` (#66). `material_customer` được đánh dấu `retired_when_semantic: true` tránh trùng tool. | Qdrant `66` contract (`dim=1024`); **137/137** unittest; **171/171** dry-run; `--suite all --live` **166/171 (`0.971`)**. |
-| Truy hồi & ghép nối 66/66 contracts (Nấc 3 + DM) | [semantic_model.py](file:///home/admin/ai-stack/erp_ai/semantic_model.py) ([erp-semantic-model.json](file:///home/admin/ai-stack/config/erp-semantic-model.json): 15 entity dùng chung, **66/66 fact**, 224 `field_catalog`), hybrid RRF retrieval ([semantic_retriever.py](file:///home/admin/ai-stack/erp_ai/semantic_retriever.py) `BAAI/bge-m3` + Qdrant + BM25 RRF + `grain_cues`), Aggregate-before-Join 2–3 chiều ([semantic_query.py](file:///home/admin/ai-stack/erp_ai/semantic_query.py)), chặn nối sai cấp `material_role` (`product` vs `component`), `cross_module_guard`, bộ hồ sơ phân quyền 7 phòng ban ([erp-grant-profiles.json](file:///home/admin/ai-stack/config/erp-grant-profiles.json)). | Kích thước `retrieve()` dưới 26K; 100% contract qua `validate_semantic_contracts()`; đồng bộ Qdrant 66/66 contract (`dim=1024`). |
-| Kiểm thử & Golden/Random/Holdout/Role Eval | **137/137** unit & invariant test + **13/13** PostgreSQL 15 RLS cô lập + **66/66 PG EXPLAIN** + [eval_erp_golden.py](file:///home/admin/ai-stack/scripts/eval_erp_golden.py) (`--suite all`: **171/171 = 100%** dry-run, **166/171 = 97.1%** live, phủ **66/66** dataset, **20/20** báo cáo, **7/7** role phòng ban, **89** ca `scoped_sql_reference` trên đủ **66** dataset + **20** báo cáo + **10** `legacy_sql_reference`). | `100%` trên `--suite all --dry-run`, đồng bộ Qdrant khi sửa metadata và bắt buộc `docker compose restart open-webui`. |
-
-## Lệnh kiểm thử chuẩn
-
-```bash
-python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture
-python3 scripts/generate_erp_grants.py --check
-python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0
-bash scripts/test_erp_agent_postgres.sh
-docker cp scripts/sync_semantic_qdrant.py open-webui:/tmp/sync_semantic_qdrant.py && docker exec -e HTMP_AGENT_ROOT=/app/backend open-webui python3 -B /tmp/sync_semantic_qdrant.py --recreate && docker exec open-webui rm -f /tmp/sync_semantic_qdrant.py
-```
+Xem [kiến trúc ERP](erp.md) để tra pipeline, ngữ cảnh, trạng thái và xuất file. Các lệnh đồng bộ, kiểm thử và triển khai nằm trong [checklist thay đổi ERP](ERP_CHANGE_CHECKLIST.md#4-kiểm-thử-trước-triển-khai).

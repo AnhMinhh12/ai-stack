@@ -62,6 +62,71 @@ class ExportTests(unittest.TestCase):
         self.assertEqual([sheet.cell(i, 1).value for i in range(2, 55)], [row["warehouse"] for row in rows])
         self.assertIn("File Excel có đủ 53 dòng", render_erp_embed(result, downloads))
 
+    def test_large_excel_requires_explicit_request_and_contract_limit(self):
+        dataset = "warehouse_empty_locations"
+        cfg = load_erp_config(Path(__file__).resolve().parents[1])
+        contract = cfg["semantic_contracts"][dataset]
+        rows = [{"location": f"TEST-{i:04d}", "empty_location_count": 1} for i in range(300)]
+        filters = [{"field": "warehouse", "op": "eq", "value": "TEST-KHO"}]
+        plan = {"dataset": dataset, "dimensions": ["location"], "metrics": ["empty_location_count"],
+                "filters": filters, "order_by": [{"field": "location", "direction": "asc"}], "limit": 50}
+        table = dict(BLOCKS[0], rows=rows[:50], total_rows=len(rows), source_ids=["records:1"])
+        preview = {"rows": rows[:50], "total_rows": len(rows), "applied_filters": filters, "contract_id": dataset,
+                   "contract_version": contract["version"], "sources": [{"id": "records:1"}]}
+        result = {"status": "partial", "blocks": [table], "verified_results": [
+            {"tool": "query_semantic_plan", "arguments": {"plan_json": plan}, "result": preview},
+        ]}
+        grant = {"erp_user_id": 42, "semantic_datasets": [dataset]}
+        db = AsyncMock(return_value=[dict(row, __total_rows=len(rows)) for row in rows])
+        backend = SimpleNamespace(config=cfg, grants={"u": grant}, grant=lambda _: grant, db=db)
+        question = "Liệt kê toàn bộ vị trí trống trong kho TEST-KHO"
+        asyncio.run(_attach_complete_excel(result, question, {"id": "u"}, backend, Limits()))
+        db.assert_not_awaited()
+        asyncio.run(_attach_complete_excel(result, question + " và xuất Excel", {"id": "u"}, backend, Limits()))
+        db.assert_awaited_once()
+        self.assertEqual(table["excel_rows"], rows)
+        self.assertEqual(table["rows"], rows[:50])
+
+    def test_complete_list_exports_verified_rows_across_semantic_datasets(self):
+        from openpyxl import load_workbook
+
+        cfg = load_erp_config(Path(__file__).resolve().parents[1])
+        cases = (
+            ("sales_delivery_lines", "doc_no", "quantity", "Liệt kê các dòng phiếu xuất bán"),
+            ("inventory_movements", "doc_type", "in_qty", "Tổng số lượng nhập kho theo loại chứng từ và đơn vị tính là bao nhiêu?"),
+            ("mes_material_usage", "machine", "used_qty", "Tổng SL sử dụng NVL theo mã máy và đơn vị tính trong tháng 10/2026?"),
+        )
+        for dataset, dimension, metric, question in cases:
+            with self.subTest(dataset=dataset):
+                rows = [{dimension: f"TEST-{i:03d}", "unit": "PCS", metric: i} for i in range(53)]
+                columns = [{"key": key, "label": key} for key in (dimension, "unit", metric)]
+                table = dict(BLOCKS[0], rows=rows[:50], columns=columns, total_rows=53, source_ids=["records:1"])
+                filters = [{"field": "day", "op": "gte", "value": "2026-10-01"},
+                           {"field": "day", "op": "lte", "value": "2026-10-10"}]
+                plan = {"dataset": dataset, "dimensions": [dimension, "unit"], "metrics": [metric], "filters": filters,
+                        "limit": 50, "order_by": [{"field": dimension, "direction": "asc"}]}
+                preview = {"rows": rows[:50], "total_rows": 53, "has_more": True, "contract_id": dataset,
+                           "contract_version": cfg["semantic_contracts"][dataset]["version"],
+                           "applied_filters": filters, "sources": [{"id": "records:1"}]}
+                result = {"status": "partial", "blocks": [table], "verified_results": [
+                    {"tool": "query_semantic_plan", "arguments": {"plan_json": plan}, "result": preview},
+                ]}
+                grant = {"erp_user_id": 42, "semantic_datasets": [dataset]}
+                db = AsyncMock(return_value=[dict(row, __total_rows=53) for row in rows])
+                backend = SimpleNamespace(config=cfg, grants={"u": grant}, grant=lambda _: grant, db=db)
+                for limited in ("Top 5 kết quả cao nhất", "Liệt kê 5 dòng"):
+                    asyncio.run(_attach_complete_excel(result, limited, {"id": "u"}, backend, Limits()))
+                db.assert_not_awaited()
+                asyncio.run(_attach_complete_excel(result, question, {"id": "u"}, backend, Limits()))
+                db.assert_awaited_once()
+                xlsx, = build_downloads(result["blocks"], ("xlsx",))
+                with BytesIO(xlsx["data"]) as data:
+                    workbook = load_workbook(data, read_only=True)
+                    self.assertEqual(list(workbook.active.values)[1:-2], [(r[dimension], r["unit"], r[metric]) for r in rows])
+                    workbook.close()
+                self.assertEqual(table["rows"], rows[:50])
+                self.assertEqual(result["status"], "partial")
+
     def test_forecast_and_delivery_charts_compare_each_metric_separately(self):
         blocks = blocks_from_rows({"rows": [
             {"chi_tieu": "FCST", "hien_tai": 821040, "ban_truoc": 827580},
@@ -94,16 +159,8 @@ class ExportTests(unittest.TestCase):
         blocks = blocks_from_rows({"rows": [{"so_ct": "A"}], "total_rows": 5, "truncated": True})
         html = render_erp_embed({"blocks": blocks})
         self.assertIn('Chỉ hiển thị 1 dòng trên tổng 5 dòng', html)
-        self.assertIn('file tải xuống chưa đầy đủ', html)
-        self.assertNotIn('xuất toàn bộ ra Excel', html)
-
-        blocks_medium = blocks_from_rows({"rows": [{"so_ct": "A"}], "total_rows": 75, "truncated": True})
-        html_medium = render_erp_embed({"blocks": blocks_medium})
-        self.assertIn('xuất toàn bộ ra Excel', html_medium)
-
-        blocks_large = blocks_from_rows({"rows": [{"so_ct": "A"}], "total_rows": 250, "truncated": True})
-        html_large = render_erp_embed({"blocks": blocks_large})
-        self.assertNotIn('xuất toàn bộ ra Excel', html_large)
+        html_with_file = render_erp_embed({"blocks": blocks}, build_downloads(blocks, ("xlsx",)))
+        self.assertIn('File tải xuống chứa các dòng đang hiển thị.', html_with_file)
 
     def test_blocks_from_rows_cleans_trailing_zeros(self):
         payload = {

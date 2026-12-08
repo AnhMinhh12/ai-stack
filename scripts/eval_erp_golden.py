@@ -2057,6 +2057,40 @@ def build_holdout_cases() -> list[GoldenCase]:
             reconcile_scoped=True,
         ),
         GoldenCase(
+            case_id="holdout_scoped_warehouse_empty_locations",
+            question="Hiện tại kho KHOTP00 có bao nhiêu vị trí kho trống?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_semantic_plan",),
+            expected_dataset="warehouse_empty_locations",
+            dry_dimensions=("warehouse",),
+            dry_metrics=("empty_location_count",),
+            dry_equalities=(("warehouse", "KHOTP00"),),
+            reconcile_sql=(
+                "WITH active AS (SELECT DISTINCT v.ma_vi_tri FROM public.dmvitri v "
+                "JOIN public.dmkho k ON k.ma_kho=v.ma_kho "
+                "JOIN public.userinfo u ON u.user_id=%(erp_user_id)s "
+                "WHERE v.ma_kho='KHOTP00' AND v.status<>'0' AND (coalesce(u.is_super,0)=1 OR ("
+                "string_to_array(coalesce(nullif(k.ds_ma_dvcs,''),k.ma_dvcs,''),',') "
+                "&& string_to_array(coalesce(u.ds_branchs,''),',') "
+                "AND (coalesce(u.ds_stocks,'')='' OR k.ma_kho=ANY(string_to_array(u.ds_stocks,',')))))), "
+                "ledger AS (SELECT x.ma_vi_tri, sum(x.ton00) AS qty FROM public.cdbsp x "
+                "JOIN active a USING(ma_vi_tri) WHERE x.ma_kho='KHOTP00' "
+                "AND x.nam=extract(year FROM public.sys_getstartdate(current_date)) GROUP BY x.ma_vi_tri "
+                "UNION ALL SELECT x.ma_vi_tri,sum(x.sl_nhap-x.sl_xuat) FROM public.ct70bsp x "
+                "JOIN active a USING(ma_vi_tri) WHERE x.ma_kho='KHOTP00' AND x.ngay_ct<=current_date GROUP BY x.ma_vi_tri), "
+                "balances AS (SELECT a.ma_vi_tri FROM active a LEFT JOIN ledger l USING(ma_vi_tri) "
+                "GROUP BY a.ma_vi_tri HAVING coalesce(sum(l.qty),0)<1) "
+                "SELECT 'KHOTP00' AS warehouse,count(*) AS empty_location_count FROM balances"
+            ),
+            reconcile_check=_exact_semantic_rows(
+                "warehouse_empty_locations", "warehouse", "empty_location_count",
+                fixed_fields={"warehouse": "KHOTP00"},
+            ),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
             case_id="holdout_scoped_inventory_stock_lots",
             question="Tổng số lượng tồn kho hiện hành tại kho KHOTP02 theo đơn vị tính là bao nhiêu?",
             history=(),

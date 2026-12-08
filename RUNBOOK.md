@@ -1,10 +1,14 @@
 # RUNBOOK TRIỂN KHAI VÀ VẬN HÀNH LOCAL AI STACK
 
-> Cập nhật: **2026-11-30**
+> Cập nhật: **2026-12-08**
 >
 > Trạng thái: **P0 còn mở; chưa được phép qua production gate toàn công ty**
 >
 > Bối cảnh và kiến trúc: [`README.md`](./README.md)
+
+## Trạng thái ERP staging ngày 08/12/2026
+
+`htmp-erp-agent-staging` trỏ đến Pipe `htmp_erp_agent_pipe` đang hoạt động và dùng `qwen2.5-14b`. Kiểm tra runtime ghi nhận Open WebUI, vLLM và Qdrant healthy, chỉ mục `htmp_erp_semantic_catalog` có 69 điểm và cấu hình Open WebUI có 0 grant ERP đích danh sau nghiệm thu. Bản 69 hợp đồng có 174 ca Golden dry-run đạt và ba ca vị trí trống khớp SQL qua Open WebUI với grant tạm. Mốc live toàn bộ 156/173 thuộc bản 68 hợp đồng. [Kết quả ERP/MES](docs/ERP_MES_COVERAGE.md)
 
 ## 1. Quy tắc vận hành
 
@@ -408,6 +412,7 @@ version/digest trong release manifest, vì nội dung trang và default có th�
 
 | Ngày | Thay đổi |
 | --- | --- |
+| 2026-12-08 | Xác minh trạng thái runtime ERP, 69 điểm semantic và mốc nghiệm thu Open WebUI ngày 08/12. |
 | 2026-11-30 | Bỏ tham chiếu `rollout_wave_gate.py` đã gỡ, gắn liên kết checklist triển khai ERP/MES (`docs/ERP_CHANGE_CHECKLIST.md`) |
 | 2026-09-09 | Gộp bối cảnh, tài liệu mở rộng, canonical runbook và kế hoạch chi tiết thành `README.md` + `RUNBOOK.md`; cập nhật runtime 8 service và Tika |
 | 2026-09-09 | Phân loại benchmark 2026-09-04 là historical evidence, không phải SLO proof; tách UI design reference khỏi tài liệu vận hành |

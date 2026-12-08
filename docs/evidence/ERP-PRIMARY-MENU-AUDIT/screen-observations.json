@@ -1,0 +1,1608 @@
+[
+  {
+    "state": "SOBCTienDoGH",
+    "requested_route": "#/SO/Report/SOBCTienDoGH",
+    "actual_route": "/SO/Report/SOBCTienDoGH",
+    "headings": [
+      "BÁO CÁO TIẾN ĐỘ GIAO HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã KH",
+      "Mã kho",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POStatus",
+    "requested_route": "#/PO/Report/POStatus",
+    "actual_route": "/PO/Report/POStatus",
+    "headings": [
+      "BÁO CÁO TÌNH TRẠNG ĐƠN HÀNG MUA"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Thời gian từ",
+      "Thời gian đến",
+      "Từ ngày YC nhận hàng",
+      "Đến ngày YC nhận hàng",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã NCC",
+      "Mã kho",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "Trạng thái",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBCTonTheoVitri",
+    "requested_route": "#/IN/Report/InBCTonTheoVitri",
+    "actual_route": "/IN/Report/InBCTonTheoVitri",
+    "headings": [
+      "TỔNG HỢP NHẬP XUẤT TỒN THEO VỊ TRÍ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Kho hàng",
+      "Mã vị trí",
+      "Mã vật tư",
+      "Mã khách hàng",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCTuoiThoTheoLo",
+    "requested_route": "#/IN/Report/INBCTuoiThoTheoLo",
+    "actual_route": "/IN/Report/INBCTuoiThoTheoLo",
+    "headings": [
+      "BÁO CÁO TUỔI HÀNG THEO LÔ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ giờ",
+      "Đến giờ",
+      "Mã kho",
+      "Mã VT",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT6(KH/NCC0)",
+      "Mã ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCViTriKhoTrong",
+    "requested_route": "#/IN/Report/INBCViTriKhoTrong",
+    "actual_route": "/IN/Report/INBCViTriKhoTrong",
+    "headings": [
+      "BÁO CÁO VỊ TRÍ KHO CHƯA CÓ HÀNG"
+    ],
+    "labels": [
+      "Mã kho",
+      "Mã vị trí",
+      "Mẫu báo cáo"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "MfBKHistoryBomChange",
+    "requested_route": "#/MF/Reports/MfBKHistoryBomChange",
+    "actual_route": "/MF/Reports/MfBKHistoryBomChange",
+    "headings": [
+      "BÁO CÁO LỊCH SỬ THAY ĐỔI BOM LIST"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Mã sản phẩm",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "MfListOperation",
+    "requested_route": "#/MF/Lists/MfDmCongDoan",
+    "actual_route": "/MF/Lists/MfDmCongDoan",
+    "headings": [
+      "DANH MỤC CÔNG ĐOẠN SẢN XUẤT (3)"
+    ],
+    "labels": [],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "MfListProcessGroup",
+    "requested_route": "#/MES/Lists/MfListProcessGroup",
+    "actual_route": "/MES/Lists/MfListProcessGroup",
+    "headings": [
+      "DANH MỤC NHÓM QUY TRÌNH SẢN XUẤT (0)"
+    ],
+    "labels": [],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBCLSGia",
+    "requested_route": "#/SO/Report/SOBCLSGia",
+    "actual_route": "/SO/Report/SOBCLSGia",
+    "headings": [
+      "LỊCH SỬ THAY ĐỔI GIÁ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Loại bán",
+      "Loại bảng giá",
+      "Loại giá",
+      "Mã KH",
+      "Nhóm KH 1",
+      "Nhóm KH 2",
+      "Nhóm KH 3",
+      "Nhóm KH 4",
+      "Nhóm KH 5",
+      "Mã vật tư",
+      "Mã ĐVCS",
+      "Mẫu BC",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKImportGia",
+    "requested_route": "#/SO/Report/SOBKImportGia",
+    "actual_route": "/SO/Report/SOBKImportGia",
+    "headings": [
+      "Server Error",
+      "404 - File or directory not found.",
+      "The resource you are looking for might have been removed, had its name changed, or is temporarily unavailable."
+    ],
+    "labels": [],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKHoaDonBH",
+    "requested_route": "#/SO/Report/SOBKHoaDonBH",
+    "actual_route": "/SO/Report/SOBKHoaDonBH",
+    "headings": [
+      "BẢNG KÊ PHIẾU XUẤT KHO BÁN HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Thời gian từ",
+      "Thời gian đến",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã kho",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo hóa đơn",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKBaoGia",
+    "requested_route": "#/SO/Report/SOBKBaoGia",
+    "actual_route": "/SO/Report/SOBKBaoGia",
+    "headings": [
+      "BẢNG KÊ GIẤY BÁO GIÁ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo phiếu",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKDonHang",
+    "requested_route": "#/SO/Report/SOBKDonHang",
+    "actual_route": "/SO/Report/SOBKDonHang",
+    "headings": [
+      "BẢNG KÊ ĐƠN HÀNG BÁN"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã NVBH",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Mã ĐVCS",
+      "Giao dịch",
+      "Trạng thái",
+      "Nhóm theo đơn hàng",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKLenhGiaoHang",
+    "requested_route": "#/SO/Report/SOBKLenhGiaoHang",
+    "actual_route": "/SO/Report/SOBKLenhGiaoHang",
+    "headings": [
+      "BẢNG KÊ LỆNH GIAO HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ ngày giao hàng",
+      "Đến ngày giao hàng",
+      "Số lệnh giao hàng",
+      "Mã khách hàng",
+      "Trạng thái",
+      "Tình trạng chỉ thị vật tư",
+      "Nhóm theo phiếu",
+      "Mã vật tư",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKYCDoiTra",
+    "requested_route": "#/SO/Report/SOBKYCDoiTra",
+    "actual_route": "/SO/Report/SOBKYCDoiTra",
+    "headings": [
+      "BẢNG KÊ PHIẾU YÊU CẦU ĐỔI TRẢ HÀNG BÁN"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Thời gian từ",
+      "Thời gian đến",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo phiếu yêu cầu đổi, trả",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKCTHangTraLai",
+    "requested_route": "#/SO/Report/SOBKCTHangTraLai",
+    "actual_route": "/SO/Report/SOBKCTHangTraLai",
+    "headings": [
+      "BẢNG KÊ CHI TIẾT HÀNG BÁN TRẢ LẠI"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã NVBH",
+      "Mã vật tư",
+      "Mã kho",
+      "Giao dịch",
+      "Trạng thái",
+      "Mã ĐVCS",
+      "Nhóm theo phiếu",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBKDuBaoTieuThu",
+    "requested_route": "#/SO/Report/SOBKDuBaoTieuThu",
+    "actual_route": "/SO/Report/SOBKDuBaoTieuThu",
+    "headings": [
+      "BẢNG KÊ DỰ BÁO TIÊU THỤ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Mã sản phẩm",
+      "Mã khách hàng",
+      "Loại FC",
+      "Nhóm theo khách hàng",
+      "Trạng thái FC",
+      "Mẫu báo cáo"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOTH1",
+    "requested_route": "#/SO/Report/SOTH1",
+    "actual_route": "/SO/Report/SOTH1",
+    "headings": [
+      "TỔNG HỢP BÁN HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Loại vật tư",
+      "TK vật tư",
+      "TK doanh thu",
+      "Mã vụ việc",
+      "Mã NVBH",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBC2ChiTieu",
+    "requested_route": "#/SO/Report/SOBC2ChiTieu",
+    "actual_route": "/SO/Report/SOBC2ChiTieu",
+    "headings": [
+      "BÁO CÁO BÁN HÀNG THEO 2 CHỈ TIÊU"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Nhóm KH 1",
+      "Nhóm KH 2",
+      "Nhóm KH 3",
+      "Nhóm KH 4",
+      "Nhóm KH 5",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Loại vật tư",
+      "TK vật tư",
+      "Dạng nhập xuất",
+      "Mã nhân viên BH",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Loại báo cáo",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBCDSTheoKH",
+    "requested_route": "#/SO/Report/SOBCDSTheoKH",
+    "actual_route": "/SO/Report/SOBCDSTheoKH",
+    "headings": [
+      "DOANH SỐ BÁN HÀNG THEO KHÁCH HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Khách hàng",
+      "Nhóm KH 1",
+      "Nhóm KH 2",
+      "Nhóm KH 3",
+      "Nhóm KH 4",
+      "Nhóm KH 5",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBCDSTheoNhomVT",
+    "requested_route": "#/SO/Report/SOBCDSTheoNhomVT",
+    "actual_route": "/SO/Report/SOBCDSTheoNhomVT",
+    "headings": [
+      "BÁO CÁO DOANH SỐ BÁN HÀNG THEO NHÓM HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBCQuyTrinhBH",
+    "requested_route": "#/SO/Report/SOBCQuyTrinhBH",
+    "actual_route": "/SO/Report/SOBCQuyTrinhBH",
+    "headings": [
+      "BÁO CÁO QUY TRÌNH BÁN HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã kho",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Trạng thái",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu BC",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOTongHopHangTraLai",
+    "requested_route": "#/SO/Report/SOTongHopHangTraLai",
+    "actual_route": "/SO/Report/SOTongHopHangTraLai",
+    "headings": [
+      "BÁO CÁO TỔNG HỢP HÀNG BÁN BỊ TRẢ LẠI"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã kho",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Loại vật tư",
+      "TK vật tư",
+      "TK hàng bán trả lại",
+      "Mã vụ việc",
+      "Mã NVBH",
+      "Mã ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBCBHCostDown",
+    "requested_route": "#/SO/Report/SOBCBHCostDown",
+    "actual_route": "/SO/Report/SOBCBHCostDown",
+    "headings": [
+      "BÁO CÁO BÁN HÀNG COSTDOWN"
+    ],
+    "labels": [
+      "Năm",
+      "Từ tháng",
+      "Đến tháng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm theo",
+      "Mã ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBCPTThoiGian",
+    "requested_route": "#/SO/Report/SOBCPTThoiGian",
+    "actual_route": "/SO/Report/SOBCPTThoiGian",
+    "headings": [
+      "BÁO CÁO PHÂN TÍCH THEO THỜI GIAN"
+    ],
+    "labels": [
+      "Kiểu báo cáo",
+      "Số kỳ báo cáo",
+      "Từ ngày",
+      "Mã khách hàng",
+      "Từ số CT",
+      "Đến số CT",
+      "Kho hàng",
+      "Mã vật tư",
+      "Loại vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Dạng nhập xuất",
+      "Mã vụ việc",
+      "Mã NVBH",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "SOBCTinhTrangDoiHang",
+    "requested_route": "#/SO/Report/SOBCTinhTrangDoiHang",
+    "actual_route": "/SO/Report/SOBCTinhTrangDoiHang",
+    "headings": [
+      "BÁO CÁO TÌNH TRẠNG ĐỔI TRẢ HÀNG BÁN"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBKYCMua",
+    "requested_route": "#/PO/Report/POBKYCMua",
+    "actual_route": "/PO/Report/POBKYCMua",
+    "headings": [
+      "BẢNG KÊ PHIẾU YÊU CẦU MUA HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Nhân viên",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo đơn hàng",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBKDonHang",
+    "requested_route": "#/PO/Report/POBKDonHang",
+    "actual_route": "/PO/Report/POBKDonHang",
+    "headings": [
+      "BẢNG KÊ ĐƠN HÀNG MUA"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Nhà cung cấp",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo đơn hàng",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBKYCNhap",
+    "requested_route": "#/PO/Report/POBkYcnhap",
+    "actual_route": "/PO/Report/POBkYcnhap",
+    "headings": [
+      "BẢNG KÊ PHIẾU YÊU CẦU NHẬP HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Nhà cung cấp",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo phiếu yêu cầu nhập",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBKNhap",
+    "requested_route": "#/PO/Report/POBknhap",
+    "actual_route": "/PO/Report/POBknhap",
+    "headings": [
+      "BẢNG KÊ PHIẾU NHẬP HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ giờ",
+      "Đến giờ",
+      "Từ số CT",
+      "Đến số CT",
+      "Nhà cung cấp",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo phiếu nhập",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBKHoaDon",
+    "requested_route": "#/PO/Report/POBKHoaDon",
+    "actual_route": "/PO/Report/POBKHoaDon",
+    "headings": [
+      "BẢNG KÊ HÓA ĐƠN MUA HÀNG"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Nhà cung cấp",
+      "Kho hàng",
+      "Vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "Mã giao dịch",
+      "Mã ĐVCS",
+      "Trạng thái đơn hàng",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBKYCDoiTra",
+    "requested_route": "#/PO/Report/POBKYCDoiTra",
+    "actual_route": "/PO/Report/POBKYCDoiTra",
+    "headings": [
+      "BẢNG KÊ PHIẾU YÊU CẦU ĐỔI TRẢ NCC"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Nhà cung cấp",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo phiếu yêu cầu đổi, trả",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBKXuatTra",
+    "requested_route": "#/PO/Report/POBKXuatTra",
+    "actual_route": "/PO/Report/POBKXuatTra",
+    "headings": [
+      "BẢNG KÊ PHIẾU XUẤT TRẢ LẠI NCC"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã NCC",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Trạng thái",
+      "Nhóm theo phiếu xuất",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POThNhap",
+    "requested_route": "#/PO/Report/POThNhap",
+    "actual_route": "/PO/Report/POThNhap",
+    "headings": [
+      "TỔNG HỢP HÀNG NHẬP MUA"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã NCC",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POTHXuatTra",
+    "requested_route": "#/PO/Report/POTHXuatTra",
+    "actual_route": "/PO/Report/POTHXuatTra",
+    "headings": [
+      "TỔNG HỢP HÀNG XUẤT TRẢ LẠI NCC"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã NCC",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBCLSGia",
+    "requested_route": "#/PO/Report/POBCLSGia",
+    "actual_route": "/PO/Report/POBCLSGia",
+    "headings": [
+      "BÁO CÁO LỊCH SỬ THAY ĐỔI GIÁ NCC"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Nhà cung cấp",
+      "Nhóm NCC 1",
+      "Nhóm NCC 2",
+      "Nhóm NCC 3",
+      "Vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "POBCDSMuaHangNCC",
+    "requested_route": "#/PO/Report/POBCDSMuaHangNCC",
+    "actual_route": "/PO/Report/POBCDSMuaHangNCC",
+    "headings": [
+      "DOANH SỐ MUA HÀNG THEO NCC"
+    ],
+    "labels": [
+      "Năm",
+      "Mã NCC",
+      "Nhóm NCC 1",
+      "Nhóm NCC 2",
+      "Nhóm NCC 3",
+      "Nhóm NCC 4",
+      "Nhóm NCC 5",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6",
+      "Nhóm VT 7",
+      "Mã ĐVCS",
+      "Mẫu BC",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBKNhap",
+    "requested_route": "#/IN/Report/InBKNhap",
+    "actual_route": "/IN/Report/InBKNhap",
+    "headings": [
+      "BẢNG KÊ PHIẾU NHẬP KHO"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ giờ",
+      "Đến giờ",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã vụ việc",
+      "Mã chứng từ",
+      "Mã ĐVCS",
+      "Mã giao dịch",
+      "Nhóm theo phiếu",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBKXuat",
+    "requested_route": "#/IN/Report/InBKXuat",
+    "actual_route": "/IN/Report/InBKXuat",
+    "headings": [
+      "BẢNG KÊ PHIẾU XUẤT KHO"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ giờ",
+      "Đến giờ",
+      "Mã khách hàng",
+      "Kho hàng",
+      "Mã vật tư",
+      "Từ số CT",
+      "Đến số CT",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã chứng từ",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBKNhapXuatDC",
+    "requested_route": "#/IN/Report/InBKNhapXuatDC",
+    "actual_route": "/IN/Report/InBKNhapXuatDC",
+    "headings": [
+      "BẢNG KÊ PHIẾU NHẬP, XUẤT ĐIỀU CHUYỂN"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ giờ",
+      "Đến giờ",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã giao dịch",
+      "Mã khách hàng",
+      "Mã kho xuất",
+      "Mã kho nhập",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "Mã ĐVCS",
+      "Nhóm theo phiếu",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBKNhapXuatTheoLo",
+    "requested_route": "#/IN/Report/INBKNhapXuatTheoLo",
+    "actual_route": "/IN/Report/INBKNhapXuatTheoLo",
+    "headings": [
+      "BẢNG KÊ NHẬP XUẤT THEO LÔ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ giờ",
+      "Đến giờ",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT6(KH/NCC0)",
+      "Mã chứng từ",
+      "Mã ĐVCS",
+      "Mã lô",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBKKiemKe",
+    "requested_route": "#/IN/Report/INBKKiemKe",
+    "actual_route": "/IN/Report/INBKKiemKe",
+    "headings": [
+      "BẢNG KÊ PHIẾU KIỂM KÊ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã kỳ kiểm kê",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "Trạng thái",
+      "Mã ĐVCS",
+      "Nhóm theo phiếu",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InTHNhap",
+    "requested_route": "#/IN/Report/InTHNhap",
+    "actual_route": "/IN/Report/InTHNhap",
+    "headings": [
+      "TỔNG HỢP HÀNG NHẬP KHO"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "Mã vụ việc",
+      "TK vật tư",
+      "Mã chứng từ",
+      "Mã ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InTHXuat",
+    "requested_route": "#/IN/Report/InTHXuat",
+    "actual_route": "/IN/Report/InTHXuat",
+    "headings": [
+      "TỔNG HỢP HÀNG XUẤT KHO"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Từ số CT",
+      "Đến số CT",
+      "Mã khách hàng",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã chứng từ",
+      "Mã vụ việc",
+      "Mã ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InSO1",
+    "requested_route": "#/IN/Report/InSO1",
+    "actual_route": "/IN/Report/InSO1",
+    "headings": [
+      "THẺ KHO/SỔ CHI TIẾT VẬT TƯ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "TK vật tư",
+      "Mã ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBCTonKho",
+    "requested_route": "#/IN/Report/InBCTonKho",
+    "actual_route": "/IN/Report/InBCTonKho",
+    "headings": [
+      "BÁO CÁO TỒN KHO"
+    ],
+    "labels": [
+      "Đến ngày",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBCTonTheoKho",
+    "requested_route": "#/IN/Report/InBCTonTheoKho",
+    "actual_route": "/IN/Report/InBCTonTheoKho",
+    "headings": [
+      "BÁO CÁO TỒN THEO KHO"
+    ],
+    "labels": [
+      "Đến ngày",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(KH/NCC)",
+      "TK vật tư",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Trạng thái kho",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBCTHNXT",
+    "requested_route": "#/IN/Report/InBCTHNXT",
+    "actual_route": "/IN/Report/InBCTHNXT",
+    "headings": [
+      "TỔNG HỢP NHẬP XUẤT TỒN"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Đến giờ",
+      "Kho hàng",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "TK vật tư",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Kiểu mẫu in báo cáo",
+      "Trạng thái kho",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBCTonTheoLo",
+    "requested_route": "#/IN/Report/InBCTonTheoLo",
+    "actual_route": "/IN/Report/InBCTonTheoLo",
+    "headings": [
+      "TỔNG HỢP NHẬP XUẤT TỒN THEO LÔ"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Đến giờ",
+      "Kho hàng",
+      "Mã vật tư",
+      "Mã khách hàng",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "Trạng thái lô",
+      "TK vật tư",
+      "Mã ĐVCS",
+      "Nhóm theo",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCGoiYLayHang",
+    "requested_route": "#/IN/Report/INBCGoiYLayHang",
+    "actual_route": "/IN/Report/INBCGoiYLayHang",
+    "headings": [
+      "GỢI Ý LẤY HÀNG THEO LỆNH GIAO(CHƯA CHỈ THỊ)"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Số lệnh",
+      "Mã vật tư",
+      "Mã lô",
+      "Mã kho",
+      "Hiện đầy đủ dữ liệu",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCHangDaChiThi",
+    "requested_route": "#/IN/Report/INBCHangDaChiThi",
+    "actual_route": "/IN/Report/INBCHangDaChiThi",
+    "headings": [
+      "GỢI Ý LẤY HÀNG THEO LỆNH(ĐÃ CHỈ THỊ)"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Số lệnh",
+      "Mã vật tư",
+      "Mã lô",
+      "Mã kho",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCTonLoTheoViTriDemo",
+    "requested_route": "#/IN/Report/INBCTonLoTheoViTriDemo",
+    "actual_route": "/IN/Report/INBCTonLoTheoViTriDemo",
+    "headings": [
+      "BÁO CÁO TỒN LÔ THEO VỊ TRÍ TẤT CÁC KHO"
+    ],
+    "labels": [
+      "Đến ngày",
+      "Đến giờ",
+      "Mã vật tư",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "Mã lô",
+      "Mã kho",
+      "Mã vị trí",
+      "Thuộc tính vị trí",
+      "INBCTonLoTheoViTriDemo_cstatus",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "BCCanhBaoHSD",
+    "requested_route": "#/IN/Report/BCCanhBaoHSD",
+    "actual_route": "/IN/Report/BCCanhBaoHSD",
+    "headings": [
+      "BÁO CÁO CẢNH BÁO HẠN SỬ DỤNG"
+    ],
+    "labels": [
+      "Mã vật tư",
+      "Nhóm vật tư 1",
+      "Nhóm vật tư 2",
+      "Nhóm vật tư 3",
+      "Nhóm vật tư 4",
+      "Nhóm vật tư 5",
+      "Nhóm vật tư 6",
+      "Nhóm vật tư 7",
+      "Mã lô",
+      "Mã kho",
+      "Mã vị trí",
+      "Mã khách hàng",
+      "Hạn sử dụng",
+      "Mẫu báo cáo"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCTonKhoTheoSoKhuon",
+    "requested_route": "#/IN/Report/INBCTonKhoTheoSoKhuon",
+    "actual_route": "/IN/Report/INBCTonKhoTheoSoKhuon",
+    "headings": [
+      "BÁO CÁO TỒN KHO THEO SỐ KHUÔN"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Mã vật tư",
+      "Die No",
+      "Nhóm VT 1",
+      "Nhóm VT 2",
+      "Nhóm VT 3",
+      "Nhóm VT 4",
+      "Nhóm VT 5",
+      "Nhóm VT 6(NCC/KH)",
+      "Nhóm VT 7",
+      "Mã lô",
+      "Mã kho",
+      "Mã vị trí",
+      "Thuộc tính vị trí",
+      "Trạng thái lô",
+      "Mã khuôn",
+      "Mẫu báo cáo"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCChenhLechKhoTem",
+    "requested_route": "#/IN/Report/INBCChenhLechKhoTem",
+    "actual_route": "/IN/Report/INBCChenhLechKhoTem",
+    "headings": [
+      "BÁO CÁO SO SÁNH TỒN KHO VỚI TRẠNG THÁI TEM"
+    ],
+    "labels": [
+      "Đến ngày",
+      "Nhóm vật tư 6",
+      "Mã lô",
+      "Mã kho",
+      "Mã vị trí",
+      "Mã vật tư",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "InBCTonTheoMaChuan",
+    "requested_route": "#/IN/Report/InBCTonTheoMaChuan",
+    "actual_route": "/IN/Report/InBCTonTheoMaChuan",
+    "headings": [
+      "BÁO CÁO NHẬP XUẤT TỒN THEO MÃ CHUẨN"
+    ],
+    "labels": [
+      "Từ ngày",
+      "Đến ngày",
+      "Kho hàng",
+      "Mã vật tư",
+      "Mã ĐVCS",
+      "Mẫu báo cáo",
+      "Tiêu đề mẫu in"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "INBCTrangThaiKho",
+    "requested_route": "#/IN/Report/INBCTrangThaiKho",
+    "actual_route": "/IN/Report/INBCTrangThaiKho",
+    "error": "TimeoutError"
+  },
+  {
+    "state": "INBCTKTheoTTTem",
+    "requested_route": "#/IN/Report/INBCTKTheoTTTem",
+    "actual_route": "/IN/Report/INBCTKTheoTTTem",
+    "headings": [
+      "BÁO CÁO TỒN KHO THEO TRẠNG THÁI TEM"
+    ],
+    "labels": [
+      "Mã kho",
+      "Mã vật tư",
+      "Nhóm VT1",
+      "Nhóm VT2",
+      "Nhóm VT3",
+      "Nhóm VT4",
+      "Nhóm VT5",
+      "Nhóm VT6",
+      "Trạng thái QC",
+      "Mã lô",
+      "Mã vị trí",
+      "Mẫu báo cáo"
+    ],
+    "columns": [],
+    "login": false
+  },
+  {
+    "state": "MfBcCauTrucSP",
+    "requested_route": "#/MF/Reports/MfBcCauTrucSP",
+    "actual_route": "/MF/Reports/MfBcCauTrucSP",
+    "headings": [
+      "BÁO CÁO CẤU TRÚC SẢN PHẨM"
+    ],
+    "labels": [
+      "Mã sản phẩm",
+      "Mã SP con",
+      "Mã BTP/Vật tư",
+      "Mã công đoạn",
+      "Mã ĐVCS",
+      "Mẫu báo cáo"
+    ],
+    "columns": [],
+    "login": false
+  }
+]

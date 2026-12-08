@@ -1,7 +1,7 @@
 # BẢN ĐỒ CẤU TRÚC DỰ ÁN (PROJECT CODEBASE MAP)
 
 > **Dành cho:** Thành viên mới tham gia dự án, kỹ sư bảo trì và lập trình viên AI.
-> **Cập nhật:** 05/12/2026 (Semantic Layer 68 hợp đồng Fact + 15 Entity + 224 trường, 20 báo cáo tra cứu, 7 role RBAC phòng ban, hybrid Qdrant `BAAI/bge-m3` và bộ kiểm thử chuẩn hóa).
+> **Cập nhật:** 08/12/2026 (Semantic Layer 69 hợp đồng Fact + 15 Entity + 225 trường, 20 báo cáo tra cứu, 7 role RBAC phòng ban, hybrid Qdrant `BAAI/bge-m3` và bộ kiểm thử chuẩn hóa).
 > **Vị trí file:** [`docs/PROJECT_MAP.md`](file:///home/admin/ai-stack/docs/PROJECT_MAP.md)
 
 ---
@@ -23,7 +23,7 @@
 
 | Tên File / Thư mục | Chức năng & Nội dung chính |
 | :--- | :--- |
-| [`docs/ERP_MES_COVERAGE.md`](ERP_MES_COVERAGE.md) | Ma trận độ phủ ERP/MES, gồm 68 hợp đồng semantic, 20 báo cáo, 7 vai trò phòng ban và kiểm kê đối soát nguồn ngày 05/12/2026. |
+| [`docs/ERP_MES_COVERAGE.md`](ERP_MES_COVERAGE.md) | Ma trận độ phủ ERP/MES, gồm 69 hợp đồng semantic, 20 báo cáo, 7 vai trò phòng ban, kiểm kê và đối soát trên 3SERP chính đến ngày 08/12/2026. |
 | [`docs/ERP_CHANGE_CHECKLIST.md`](file:///home/admin/ai-stack/docs/ERP_CHANGE_CHECKLIST.md) | **Checklist thay đổi nghiệp vụ ERP:** Quy trình đối chiếu 3SERP, đồng bộ `erp-semantic-model.json` / Qdrant, chạy unit test, `--dry-run`, PostgreSQL test và restart `open-webui`. |
 | [`docs/erp.md`](file:///home/admin/ai-stack/docs/erp.md) | **Nguyên tắc kiến trúc truy vấn ERP:** Hợp đồng semantic xác định, guard PostgreSQL chỉ đọc, ràng buộc DSL và tiêu chuẩn regression test. |
 | [`docs/PLAN.md`](file:///home/admin/ai-stack/docs/PLAN.md) | Trạng thái gate hạ tầng (`Bước 0–9`) và nhật ký các mốc phát triển kiến trúc ERP/MES. |
@@ -33,7 +33,7 @@
 | [`docs/THONG_SO_CAU_HINH_SERVER.md`](file:///home/admin/ai-stack/docs/THONG_SO_CAU_HINH_SERVER.md) | Thông số phần cứng NVIDIA GB10, cấu hình dịch vụ Docker và thông số vận hành cơ bản. |
 | [`docs/freecad-mcp-local.md`](file:///home/admin/ai-stack/docs/freecad-mcp-local.md) | Ghi chú tích hợp FreeCAD MCP bridge chạy ngoài repo qua Tailscale. |
 | [`docs/knowledge/`](file:///home/admin/ai-stack/docs/knowledge) | Tài liệu nghiệp vụ có metadata nguồn phục vụ tra cứu tri thức nội bộ. |
-| [`docs/evidence/`](file:///home/admin/ai-stack/docs/evidence) | Bằng chứng kiểm thử lịch sử và bản đồ màn hình `ERP-MAP-20261107`. |
+| [`docs/evidence/`](file:///home/admin/ai-stack/docs/evidence) | Bằng chứng kiểm thử theo ngày, bản đồ màn hình test và [kiểm kê menu 3SERP chính](evidence/ERP-PRIMARY-MENU-AUDIT/README.md). |
 
 ---
 
@@ -41,10 +41,10 @@
 
 | Tên File | Chức năng & Nội dung chính |
 | :--- | :--- |
-| [`erp_ai/agent_runtime.py`](file:///home/admin/ai-stack/erp_ai/agent_runtime.py) | Nối `QwenClient` (`vLLM`), cấu hình `erp-agent.json`, quyền `role_scope` / `erp_user_id` và adapter PostgreSQL chỉ đọc. |
+| [`erp_ai/agent_runtime.py`](file:///home/admin/ai-stack/erp_ai/agent_runtime.py) | Nối `QwenClient` (`vLLM`), cấu hình `erp-agent.json`, quyền `role_scope` / `erp_user_id`, adapter PostgreSQL chỉ đọc và truy vấn mở rộng Excel có kiểm tra phạm vi. |
 | [`erp_ai/agent.py`](file:///home/admin/ai-stack/erp_ai/agent.py) | Vòng điều phối bounded tool-calling (`run_agent`, `parse_final`, `finish`, `Limits`), chặn lặp, kiểm tra đủ chỉ tiêu theo lượt hỏi và tách bạch trạng thái `empty` / `partial` / `ambiguous` / `insufficient_evidence`. |
 | [`erp_ai/agent_backend.py`](file:///home/admin/ai-stack/erp_ai/agent_backend.py) | Thực thi tool/semantic query/join/report tham số hóa, lọc phạm vi `model_specs` theo quyền, dò chéo giá trị bộ lọc có tôn trọng khóa vai trò thực thể + nhóm `OR` và báo mơ hồ khi khớp nhiều loại mã. |
-| [`erp_ai/semantic_model.py`](file:///home/admin/ai-stack/erp_ai/semantic_model.py) | Trình biên dịch hợp đồng semantic từ 68 Fact + 15 Entity dùng chung + 224 `field_catalog` trong `erp-semantic-model.json` sang `erp-agent.json` (`sync_model_to_agent_config`). |
+| [`erp_ai/semantic_model.py`](file:///home/admin/ai-stack/erp_ai/semantic_model.py) | Trình biên dịch hợp đồng semantic từ 69 Fact + 15 Entity dùng chung + 225 `field_catalog` trong `erp-semantic-model.json` sang `erp-agent.json` (`sync_model_to_agent_config`). |
 | [`erp_ai/semantic_catalog.py`](file:///home/admin/ai-stack/erp_ai/semantic_catalog.py) | Xây dựng & làm giàu catalog từ metadata lưới/báo cáo 3SERP (`erp_metadata_dictionary.json`), khóa join 2–3 chiều và gợi ý tìm kiếm dataset. |
 | [`erp_ai/semantic_retriever.py`](file:///home/admin/ai-stack/erp_ai/semantic_retriever.py) | Truy hồi hybrid RRF (`BM25` + metadata 3SERP + `grain_cues` + tách vế câu hỏi + vector `BAAI/bge-m3` qua Qdrant `htmp_erp_semantic_catalog`) chọn top-6 dataset kèm `search_semantic_datasets`. |
 | [`erp_ai/semantic_normalizer.py`](file:///home/admin/ai-stack/erp_ai/semantic_normalizer.py) | Kiểm tra cấu trúc DSL & giới hạn nhánh trước chuẩn hóa (`AND`, `OR`/`any`, `not`, chống làm biến đổi nghĩa điều kiện) và chuẩn hóa alias theo metadata hợp đồng. |
@@ -69,8 +69,8 @@
 ## 5. CẤU HÌNH, SQL, BẢN VÁ & KIỂM THỬ
 
 - **`config/`**:
-  - [`erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json): mô hình chuẩn **68 Fact + 15 Entity dùng chung + 224 `field_catalog`**.
-  - [`erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json): hợp đồng runtime biên dịch từ semantic model (**68 `semantic_contracts`** + **20 `reports`**).
+  - [`erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json): mô hình chuẩn **69 Fact + 15 Entity dùng chung + 225 `field_catalog`**.
+  - [`erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json): hợp đồng runtime biên dịch từ semantic model (**69 `semantic_contracts`** + **20 `reports`**).
   - [`erp_metadata_dictionary.json`](file:///home/admin/ai-stack/config/erp_metadata_dictionary.json): từ điển metadata lưới/báo cáo 3SERP đồng bộ cho retrieval.
   - [`erp-grant-profiles.json`](file:///home/admin/ai-stack/config/erp-grant-profiles.json): **7 role phân quyền phòng ban** (`sales`, `purchase`, `warehouse`, `planning`, `production_mes`, `qc_mold`, `finance`).
   - [`htmp-erp-agent-profile.json`](file:///home/admin/ai-stack/config/htmp-erp-agent-profile.json) & [`model-picker-policy.json`](file:///home/admin/ai-stack/config/model-picker-policy.json): cấu hình pipe & chính sách model (`htmp-erp-agent-staging`, `gpt-5.6-luna`).
@@ -78,8 +78,8 @@
 - **`sql/erp-reports/`**: **20** truy vấn SQL tham số hóa phục vụ **20** báo cáo tra cứu (bao gồm `agent-lot-trace.sql` và `agent-label-serial-trace.sql`).
 - **`backend-patches/` & `ui-patches/`**: Mount đè vào container `open-webui` để tách luồng GPT (`openai.py`, `images.py`), vá router/middleware (`middleware.py`, `models.py`) và tùy biến Rich UI (`custom.css`, `chart.umd.min.js`, JS bundle).
 - **`scripts/`**:
-  - [`eval_erp_golden.py`](file:///home/admin/ai-stack/scripts/eval_erp_golden.py): bộ đánh giá **173 ca** (`--dry-run` / `--live` / `--coverage`) phủ 68 dataset, 20 báo cáo và 7 hồ sơ role, gồm các ca `scoped_sql_reference` đối soát tập dòng trên DB thật.
-  - [`sync_semantic_qdrant.py`](file:///home/admin/ai-stack/scripts/sync_semantic_qdrant.py): lập chỉ mục 68 contract (`dim=1024`, `BAAI/bge-m3`) vào Qdrant `htmp_erp_semantic_catalog`.
+  - [`eval_erp_golden.py`](file:///home/admin/ai-stack/scripts/eval_erp_golden.py): bộ đánh giá **174 ca** (`--dry-run` / `--live` / `--coverage`) phủ 69 dataset, 20 báo cáo và 7 hồ sơ role, gồm các ca `scoped_sql_reference` đối soát tập dòng trên DB thật.
+  - [`sync_semantic_qdrant.py`](file:///home/admin/ai-stack/scripts/sync_semantic_qdrant.py): lập chỉ mục 69 hợp đồng (`dim=1024`, `BAAI/bge-m3`) vào Qdrant `htmp_erp_semantic_catalog`.
   - [`generate_erp_grants.py`](file:///home/admin/ai-stack/scripts/generate_erp_grants.py): kiểm tra/biên dịch 7 role phân quyền phòng ban.
   - [`openwebui_bootstrap_runtime.py`](file:///home/admin/ai-stack/scripts/openwebui_bootstrap_runtime.py): đồng bộ & kiểm tra (`--check`) Pipe + profile trong `webui.db`.
   - [`test_erp_agent_postgres.sh`](file:///home/admin/ai-stack/scripts/test_erp_agent_postgres.sh), `backup.sh`, `restore.sh`, `resource_status.sh`.

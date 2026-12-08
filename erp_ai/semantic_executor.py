@@ -25,13 +25,13 @@ def _clean_rows(rows, expected_cols):
     return cleaned_rows, total_rows
 
 
-async def execute_plan(plan, *, contracts, allowed_contracts, erp_user_id, db, limits):
+async def execute_plan(plan, *, contracts, allowed_contracts, erp_user_id, db, limits, for_excel=False):
     """The adapter must enforce a read-only transaction and a statement timeout.
 
     `contracts` and `erp_user_id` must come from server-owned configuration and
     authentication, never from a tool argument or a model response.
     """
-    compiled = compile_query(plan, contracts, allowed_contracts, erp_user_id, max_rows=limits.rows)
+    compiled = compile_query(plan, contracts, allowed_contracts, erp_user_id, max_rows=limits.rows, for_excel=for_excel)
     rows = await db(compiled.sql, compiled.parameters, limits)
     expected = set(plan.get('dimensions', [])) | set(plan['metrics'])
     rows, total_rows = _clean_rows(rows, expected)

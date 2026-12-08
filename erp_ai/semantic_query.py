@@ -149,6 +149,12 @@ def compile_filter_clauses(filters, filter_defs):
     return where, params, date_bounds
 
 
+def excel_row_limit(contract):
+    """Allow a reviewed contract to raise the server-side Excel cap only."""
+    configured = contract.get("max_excel_rows", 200)
+    return configured if type(configured) is int and 200 <= configured <= 5000 else 200
+
+
 def _compile_subplan(
     plan,
     contracts,
@@ -159,6 +165,7 @@ def _compile_subplan(
     include_total_rows=True,
     enforce_limit_clause=True,
     extra_truncation_row=True,
+    for_excel=False,
 ):
     if type(erp_user_id) is not int or erp_user_id <= 0:
         raise PlanError('invalid_identity')
@@ -291,7 +298,8 @@ def _compile_subplan(
     if selected_dims and include_total_rows:
         select.append('COUNT(*) OVER () AS "__total_rows"')
     limit = plan.get('limit', 50)
-    if type(max_rows) is not int or not 1 <= max_rows <= 200 or type(limit) is not int or not 1 <= limit <= max_rows:
+    row_ceiling = excel_row_limit(contract) if for_excel else 200
+    if type(max_rows) is not int or not 1 <= max_rows <= row_ceiling or type(limit) is not int or not 1 <= limit <= max_rows:
         raise PlanError('invalid_limit')
     query = f"SELECT {', '.join(select)} FROM {table}"
     if where:
@@ -306,8 +314,8 @@ def _compile_subplan(
     return CompiledQuery(query, tuple(params), dataset, version, tuple(dimensions + metrics))
 
 
-def compile_query(plan, contracts, allowed_contracts, erp_user_id, max_rows=100):
-    return _compile_subplan(plan, contracts, allowed_contracts, erp_user_id, max_rows=max_rows)
+def compile_query(plan, contracts, allowed_contracts, erp_user_id, max_rows=100, *, for_excel=False):
+    return _compile_subplan(plan, contracts, allowed_contracts, erp_user_id, max_rows=max_rows, for_excel=for_excel)
 
 
 def build_join_output_layout(legs, join_on):

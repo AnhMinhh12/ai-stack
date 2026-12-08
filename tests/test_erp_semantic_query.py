@@ -163,6 +163,50 @@ class RealSourceContractTests(unittest.TestCase):
             compile_query(plan, self.contracts, {'sales_orders_scoped'}, 123)
 
 class SemanticRequestGuardTests(unittest.TestCase):
+    def test_list_request_enforces_grouping_before_a_separate_metric_sentence(self):
+        import json
+        from pathlib import Path
+        from erp_ai.semantic_request import require_semantic_request
+
+        config = json.loads(Path('config/erp-agent.json').read_text())
+        question = (
+            'Liệt kê toàn bộ các dòng phiếu xuất kho bán hàng mã QM4-6017-000 '
+            'từ 2026-09-01 đến 2026-09-15, theo số chứng từ, ngày, mã vật tư, mã kho và đơn vị tính. '
+            'Cho biết tổng số lượng xuất của mỗi nhóm và xuất toàn bộ ra Excel.'
+        )
+        plan = {
+            'dataset': 'sales_delivery_lines',
+            'dimensions': ['doc_no', 'day', 'material', 'warehouse', 'unit'],
+            'metrics': ['quantity'],
+            'filters': [
+                {'field': 'material', 'op': 'eq', 'value': 'QM4-6017-000'},
+                {'field': 'day', 'op': 'gte', 'value': '2026-09-01'},
+                {'field': 'day', 'op': 'lte', 'value': '2026-09-15'},
+            ],
+        }
+        require_semantic_request(question, [plan], config)
+        wrong_plan = dict(plan, dimensions=['doc_no', 'day', 'material', 'customer', 'unit'])
+        with self.assertRaisesRegex(PlanError, 'requested_projection_not_preserved'):
+            require_semantic_request(question, [wrong_plan], config)
+
+    def test_grouping_survives_an_excel_request(self):
+        import json
+        from pathlib import Path
+        from erp_ai.semantic_request import requested_projection
+
+        config = json.loads(Path('config/erp-agent.json').read_text())
+        contract = config['semantic_contracts']['mes_material_usage']
+        question = (
+            'Tổng SL sử dụng nguyên vật liệu của máy DUC-0065 trong tháng 10/2026 '
+            'theo mã máy và đơn vị tính'
+        )
+        for suffix in ('. Xuất toàn bộ kết quả ra Excel.', ' và xuất toàn bộ ra Excel.'):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(
+                    requested_projection(question + suffix, [contract], config['field_catalog']),
+                    ({'machine', 'unit'}, {'used_qty'}),
+                )
+
     def test_explicit_month_must_match_both_bounds(self):
         from erp_ai.semantic_request import require_explicit_month
         plan = {'filters': [{'field': 'day', 'op': 'gte', 'value': '2026-10-01'},
@@ -246,6 +290,35 @@ class SemanticMissingResultsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('chưa đầy đủ', result['answer'])
         self.assertEqual(len(calls), 1)
 
+    async def test_truncated_semantic_table_keeps_partial_status_after_model_final(self):
+        import json
+        from pathlib import Path
+        from erp_ai.agent import run_agent
+        from erp_ai.agent_backend import ReportBackend
+
+        async def db(*args):
+            return [{'customer': 'A', 'orders': 1}, {'customer': 'B', 'orders': 2}]
+
+        backend = ReportBackend(Path('.'), {'reports': [], 'knowledge': [], 'semantic_contracts': CONTRACTS},
+                                {'u': {'erp_user_id': 7, 'semantic_datasets': ['sales']}}, db)
+        plan = {'dataset': 'sales', 'metrics': ['orders'], 'dimensions': ['customer'],
+                'order_by': [{'field': 'customer', 'direction': 'asc'}]}
+
+        async def model(messages, specs):
+            if messages[-1]['role'] == 'tool':
+                output = json.loads(messages[-1]['content'])
+                return {'content': json.dumps({'answer': 'Đã tra cứu.', 'source_ids': [output['sources'][0]['id']]})}
+            return {'tool_calls': [
+                {'id': f'q{limit}', 'type': 'function', 'function': {'name': 'query_semantic_plan',
+                 'arguments': json.dumps({'plan_json': dict(plan, limit=limit)})}}
+                for limit in (2, 1)
+            ]}
+
+        result = await run_agent('Số đơn bán là bao nhiêu?', user={'id': 'u'}, model=model, backend=backend)
+        self.assertEqual(len(result['verified_results']), 2)
+        self.assertEqual(result['status'], 'partial')
+        self.assertIn('chưa đầy đủ', result['answer'])
+
 class PilotApprovalStatusTests(unittest.TestCase):
     def test_unreviewed_contracts_are_not_activated_by_configuration(self):
         import json
@@ -324,7 +397,7 @@ class CuratedSubqueryAndPresentationTests(unittest.TestCase):
         from pathlib import Path
         cfg = json.loads((Path(__file__).resolve().parents[1] / 'config/erp-agent.json').read_text())
         contracts = cfg.get('semantic_contracts', {})
-        self.assertEqual(len(contracts), 68)
+        self.assertEqual(len(contracts), 69)
         for name, contract in contracts.items():
             self.assertEqual(contract.get('status'), 'approved')
             first_dim = next(d for d in contract['dimensions'] if d not in ('day', 'unit', 'currency'))

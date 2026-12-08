@@ -1179,6 +1179,14 @@
     "catalog_count": {
       "label": "Số lượng mã lỗi / nguyên nhân",
       "type": "number"
+    },
+    "empty_location_count": {
+      "label": "Số vị trí trống",
+      "type": "number",
+      "request_aliases": [
+        "số vị trí kho trống",
+        "số vị trí trống"
+      ]
     }
   },
   "facts": {
@@ -8137,7 +8145,8 @@
         "vị trí",
         "số lô",
         "mã nhập xuất",
-        "thẻ kho"
+        "thẻ kho",
+        "vi tri kho va so lo"
       ]
     },
     "warehouse_pallet_packing": {
@@ -11699,6 +11708,106 @@
         "location_name": "Tên vị trí",
         "location_count": "Số vị trí đã khai báo"
       }
+    },
+    "warehouse_empty_locations": {
+      "version": "2026-12-08-v1",
+      "title": "Vị trí kho trống hiện tại",
+      "notes": "Báo cáo 3SERP Vị trí kho chưa có hàng. Một dòng là một vị trí hoạt động trong một kho. Vị trí trống có tồn dưới 1 sau khi cộng tồn đầu và nhập trừ xuất đến ngày hiện tại. Chỉ có ảnh chụp hiện tại. Đếm toàn kho dùng empty_location_count và chỉ nhóm theo kho, liệt kê dùng warehouse và location (thêm location_name khi cần).",
+      "requires_explicit_grant": true,
+      "require_bounded_date": false,
+      "max_excel_rows": 5000,
+      "cues": [
+        "vi tri kho trong",
+        "vi tri trong",
+        "vi tri con trong",
+        "vi tri chua co hang",
+        "vi tri kho chua co hang",
+        "inbcvitrikhotrong"
+      ],
+      "grain_cues": [
+        "vi tri kho trong",
+        "vi tri chua co hang"
+      ],
+      "base_from": "public.dmkho k JOIN LATERAL (SELECT a.ma_kho, a.ma_vi_tri, max(a.ten_vi_tri) AS ten_vi_tri FROM public.dmvitri a LEFT JOIN (SELECT ma_vi_tri, sum(ton00) AS qty FROM public.cdbsp WHERE ma_kho = k.ma_kho AND nam = extract(year FROM public.sys_getstartdate(current_date)) GROUP BY ma_vi_tri) o ON o.ma_vi_tri = a.ma_vi_tri LEFT JOIN (SELECT ma_vi_tri, sum(sl_nhap - sl_xuat) AS qty FROM public.ct70bsp WHERE ma_kho = k.ma_kho AND ngay_ct <= current_date GROUP BY ma_vi_tri) m ON m.ma_vi_tri = a.ma_vi_tri WHERE a.ma_kho = k.ma_kho AND a.status <> '0' AND coalesce(o.qty, 0) + coalesce(m.qty, 0) < 1 GROUP BY a.ma_kho, a.ma_vi_tri) v ON true",
+      "base_select": {
+        "warehouse": "trim(v.ma_kho)",
+        "warehouse_name": "coalesce(k.ten_kho, '')",
+        "location": "trim(v.ma_vi_tri)",
+        "location_name": "coalesce(v.ten_vi_tri, '')",
+        "day": "current_date"
+      },
+      "own_dimensions": {
+        "warehouse": "warehouse",
+        "warehouse_name": "warehouse_name",
+        "location": "location",
+        "location_name": "location_name",
+        "day": "day"
+      },
+      "own_filters": {
+        "warehouse": {
+          "column": "warehouse",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "warehouse_name": {
+          "column": "warehouse_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location": {
+          "column": "location",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "location_name": {
+          "column": "location_name",
+          "type": "text",
+          "ops": [
+            "eq",
+            "contains"
+          ]
+        },
+        "day": {
+          "column": "day",
+          "type": "date",
+          "ops": [
+            "eq"
+          ]
+        }
+      },
+      "measures": {
+        "empty_location_count": {
+          "aggregate": "count",
+          "column": "location"
+        }
+      },
+      "rls": {
+        "mode": "custom",
+        "clause": "(coalesce(u.is_super, 0) = 1 OR (string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',') AND (coalesce(u.ds_stocks, '') = '' OR v.ma_kho = ANY(string_to_array(u.ds_stocks, ',')))))"
+      },
+      "default_dimensions": [
+        "warehouse",
+        "location",
+        "location_name"
+      ],
+      "default_metrics": [
+        "empty_location_count"
+      ],
+      "field_labels": {
+        "location": "Mã vị trí",
+        "location_name": "Tên vị trí",
+        "day": "Ngày chốt"
+      },
+      "retrieval_role": "specialized"
     }
   }
 }

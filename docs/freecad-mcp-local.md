@@ -1,6 +1,7 @@
 # FreeCAD MCP qua Tailscale — trạng thái vận hành local
 
-**Cập nhật:** 2026-09-25  
+**Mốc xác nhận tích hợp:** 2026-09-25
+
 **Trạng thái:** `operator-confirmed; repository-unmanaged`
 
 ## Điều đã xác nhận

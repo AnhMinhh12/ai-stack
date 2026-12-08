@@ -2,8 +2,16 @@
 
 ## Nguồn và dữ liệu
 Tồn kho sổ sách được tính từ tồn đầu kỳ năm trong public.cdvt (ton00) cộng với tổng phát sinh nhập xuất luỹ kế từ đầu năm đến ngày chỉ định trong public.ct70 (sum(sl_nhap - sl_xuat)).
-Khi hỏi về số lượng tồn kho sổ sách hiện tại của mã hàng tính đến ngày tham chiếu, BẮT BUỘC gọi công cụ `query_inventory_balance` (cần material, date_as_of). Lấy số lượng tồn từ trường so_luong_ton.
+Báo cáo `query_inventory_balance` phục vụ tồn sổ sách của một mã hàng theo `material` và `date_as_of`. Lấy chỉ tiêu từ `so_luong_ton`.
 
 ## Quy tắc nghiệp vụ
 Tồn kho sổ sách (ledger stock) là số dư tồn tại thời điểm chỉ định (date_as_of).
 Dòng phiếu xuất kho bán hàng (sales issues) là dòng luân chuyển (flow), không phải là số lượng tồn kho (stock). Phân biệt rõ giữa tồn kho sổ sách kế toán trong cdvt và tồn kho tem thực tế quét trong intem_log.
+
+## Vị trí kho trống, tồn theo vị trí và tuổi lô
+
+- `warehouse_empty_locations` dùng `dmvitri`, tồn đầu năm `cdbsp` và phát sinh `ct70bsp`. Mỗi dòng là vị trí hoạt động trong một kho, giữ vị trí có tồn dưới 1 đến ngày hiện tại. Đã kiểm qua Open WebUI trên hai kho, gồm một Excel đủ 3.390 mã.
+- Tồn theo vị trí gồm tồn đầu, nhập, xuất và tồn cuối theo vật tư, vị trí và ĐVT. Mẫu KHOTP00 kỳ 01–07/12 khớp 9.376/9.376 dòng. Truy vấn toàn kho còn vượt giới hạn thời gian của chatbot.
+- Tuổi lô dùng ngày nhập từ hậu tố DDMMYY hoặc từ danh mục lô. Mẫu KHOTP00 đã kiểm 6.709 dòng cho nhánh hậu tố, còn nhánh danh mục và biên giờ.
+
+[Bằng chứng ngày 08/12](../ERP_MES_COVERAGE.md)

@@ -3,10 +3,14 @@ import copy
 import importlib.util
 import json
 import unittest
+from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
 from erp_ai.agent import Limits, run_agent, parse_final
 from erp_ai.agent_backend import ReportBackend
+from erp_ai.export_files import build_downloads
+from erp_ai.rich_ui import render_erp_embed
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / 'config/erp-agent.json').read_text())
@@ -78,10 +82,103 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.db_calls), 1)
         self.assertTrue(result['verified_results'])
 
+    @patch.dict('erp_ai.semantic_retriever._INDEX_CACHE', clear=True)
+    @patch('erp_ai.agent._is_multi_part_question', return_value=True)
+    async def test_repeated_verified_grouped_list_preserves_partial_table(self, _multi_part):
+        plan = {
+            'dataset': 'sales_delivery_lines',
+            'dimensions': ['material', 'unit'],
+            'metrics': ['quantity'],
+            'filters': [{'field': 'day', 'op': 'gte', 'value': '2026-09-01'},
+                        {'field': 'day', 'op': 'lte', 'value': '2026-09-30'}],
+            'order_by': [{'field': 'material', 'direction': 'asc'}],
+        }
+        self.backend.grants = {USER['id']: {'erp_user_id': 12, 'semantic_datasets': [plan['dataset']]}}
+
+        async def db(sql, params, limits):
+            self.db_calls.append((sql, params))
+            return [{'material': f'TEST-{i}', 'unit': 'PCS', 'quantity': 1, '__total_rows': 3}
+                    for i in range(3)]
+
+        async def model(messages, specs):
+            return {'tool_calls': [call('query_semantic_plan', {'plan_json': plan})]}
+
+        self.backend.db = db
+        result = await run_agent(
+            'Liệt kê toàn bộ xuất bán tháng 09/2026 theo mã vật tư và đơn vị tính. '
+            'Cho biết tổng số lượng xuất và xuất toàn bộ ra Excel.',
+            user=USER, model=model, backend=self.backend, limits=Limits(rows=2),
+        )
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(len(self.db_calls), 1)
+        self.assertEqual(result['metrics']['rounds'], 2)
+        self.assertEqual(len(result['verified_results']), 1)
+        table, = [block for block in result['blocks'] if block['type'] == 'table']
+        self.assertTrue(table['has_more'])
+
     async def test_multiple_tools_sequential_and_correlated(self):
         result = await self.run_script([{'tool_calls': [call('describe_table', {'report_id': 'sales_lines'}), call(ident='c2')]}, self.final])
         self.assertEqual(result['metrics']['tools'], 2)
         self.assertEqual([m['tool_call_id'] for m in self.model_calls[1] if m['role']=='tool'], ['c1','c2'])
+
+    @patch.dict("erp_ai.semantic_retriever._INDEX_CACHE", clear=True)
+    async def test_ranked_followup_omits_same_query_with_a_wider_limit(self):
+        from openpyxl import load_workbook
+
+        first_question = 'Top 5 mã hàng xuất bán có doanh thu VND cao nhất tháng 09/2026.'
+        question = 'Mã hàng đứng đầu đó là mã nào, doanh thu VND là bao nhiêu trong cùng tháng?'
+        plan = {
+            'dataset': 'sales_delivery_lines',
+            'dimensions': ['material'],
+            'metrics': ['revenue_vnd'],
+            'filters': [{'field': 'day', 'op': 'gte', 'value': '2026-09-01'},
+                        {'field': 'day', 'op': 'lte', 'value': '2026-09-30'}],
+            'order_by': [{'field': 'revenue_vnd', 'direction': 'desc'}],
+        }
+        self.backend.grants = {USER['id']: {'erp_user_id': 12, 'semantic_datasets': [plan['dataset']]}}
+
+        async def db(sql, params, limits):
+            return [{'material': f'TEST-{i}', 'revenue_vnd': 100 - i, '__total_rows': 6}
+                    for i in range(6)]
+
+        self.backend.db = db
+        script = [
+            {'tool_calls': [call('query_semantic_plan', {'plan_json': dict(plan, limit=5)})]},
+            {'tool_calls': [call('query_semantic_plan', {'plan_json': dict(plan, limit=1)}),
+                            call('query_semantic_plan', {'plan_json': dict(plan, limit=5)}, 'c2')]},
+            self.final,
+        ]
+
+        async def model(messages, specs):
+            item = script.pop(0)
+            return item(messages) if callable(item) else item
+
+        first = await run_agent(first_question, user=USER, model=model, backend=self.backend)
+        self.assertEqual(first['status'], 'answered')
+        self.assertEqual(first['session_state']['limit'], 5)
+        result = await run_agent(
+            question, user=USER, model=model, backend=self.backend, prior_state=first['session_state'],
+            history=[{'role': 'user', 'content': first_question}, {'role': 'assistant', 'content': first['answer']}],
+        )
+        self.assertEqual(result['status'], 'answered')
+        self.assertEqual(len(result['verified_results']), 1)
+        self.assertEqual(result['session_state']['limit'], 1)
+        self.assertEqual(result['sources'], result['verified_results'][0]['result']['sources'])
+        tables = [block for block in result['blocks'] if block['type'] == 'table']
+        self.assertEqual(len(tables), 1)
+        self.assertEqual(tables[0]['rows'], [{'material': 'TEST-0', 'revenue_vnd': 100}])
+        self.assertTrue(tables[0]['ranked_top'])
+        self.assertFalse(tables[0]['has_more'])
+        self.assertNotIn('chưa đầy đủ', result['display_markdown'])
+        for reply, count in [(first, 5), (result, 1)]:
+            download, = build_downloads(reply['blocks'], ('xlsx',))
+            self.assertEqual(render_erp_embed(reply, [download]).count('<table'), 1)
+            workbook = load_workbook(BytesIO(download['data']), read_only=True)
+            self.assertEqual(len(workbook.sheetnames), 1)
+            rows = list(workbook.active.values)
+            self.assertEqual(rows[1:-2], [(f'TEST-{i}', 100 - i) for i in range(count)])
+            self.assertIn(f'Top {count}', rows[-1][0])
+            workbook.close()
 
     async def test_timeout_retains_verified_results(self):
         async def model(messages, specs):

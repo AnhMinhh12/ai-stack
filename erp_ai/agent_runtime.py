@@ -5,7 +5,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import replace
+from dataclasses import dataclass
 from pathlib import Path
 
 from .agent import Limits, run_agent
@@ -14,12 +14,19 @@ from .export_files import requests_complete_excel
 from .semantic_executor import execute_plan
 from .semantic_model import load_erp_config
 from .semantic_normalizer import parse_plan_arguments
+from .semantic_query import excel_row_limit
+from .semantic_request import requests_full_grouping, requests_full_list
 
-_MAX_EXCEL_ROWS = 200
 _SESSION_LOCK = threading.Lock()
 _SESSION_STATE_CACHE: OrderedDict[tuple[str, str], tuple[float, dict, dict | None]] = OrderedDict()
 _SESSION_MAX_CHATS = 512
 _SESSION_TTL_SEC = 7200.0
+
+
+@dataclass(frozen=True)
+class _ExcelQueryLimits:
+    rows: int
+    seconds: float
 
 
 def _session_key(user, chat_id: str) -> tuple[str, str] | None:
@@ -166,7 +173,7 @@ async def query(sql, parameters, limits):
 
 async def _attach_complete_excel(result, question, user, backend, limits):
     """Expand one verified table with the same explicit grant and normalized plan."""
-    if result.get("status") != "partial" or not requests_complete_excel(question) or not user:
+    if result.get("status") != "partial" or not user:
         return
     if "*" in backend.grants or not any(
         principal in backend.grants for principal in (str(user.get("id", "")), str(user.get("email", "")).lower())
@@ -179,7 +186,8 @@ async def _attach_complete_excel(result, question, user, backend, limits):
     item, table = items[0], tables[0]
     preview = item["result"]
     total = preview.get("total_rows")
-    if not preview.get("has_more") or type(total) is not int or not limits.rows < total <= _MAX_EXCEL_ROWS:
+    if (not table.get("has_more") or table.get("ranked_top")
+            or type(total) is not int or total <= len(preview["rows"])):
         return
     if table.get("source_ids") != [source["id"] for source in preview.get("sources", [])]:
         return
@@ -187,10 +195,21 @@ async def _attach_complete_excel(result, question, user, backend, limits):
     grant = backend.grant(user)
     try:
         plan = parse_plan_arguments(item["arguments"])
+        contracts = backend.config["semantic_contracts"]
+        contract = contracts[plan["dataset"]]
+        complete_excel_requested = requests_complete_excel(question)
+        if total > (excel_row_limit(contract) if complete_excel_requested else 200):
+            return
+        if not (
+            complete_excel_requested or requests_full_list(question)
+            or requests_full_grouping(question, [contract], backend.config.get("field_catalog") or {})
+        ):
+            return
         full = await execute_plan(
-            dict(plan, limit=total), contracts=backend.config["semantic_contracts"],
+            dict(plan, limit=total), contracts=contracts,
             allowed_contracts=set(grant.get("semantic_datasets", [])), erp_user_id=grant.get("erp_user_id"),
-            db=backend.db, limits=replace(limits, rows=_MAX_EXCEL_ROWS, seconds=min(limits.seconds, 10)),
+            db=backend.db, limits=_ExcelQueryLimits(total, min(limits.seconds, 20 if total > 200 else 10)),
+            for_excel=True,
         )
     except Exception:
         # Preserve the verified preview when the full snapshot is unavailable.
@@ -200,6 +219,7 @@ async def _attach_complete_excel(result, question, user, backend, limits):
     if (
         full["status"] in ("complete", "missing") and full["contract_id"] == preview["contract_id"]
         and full["contract_version"] == preview["contract_version"]
+        and full["applied_filters"] == preview.get("applied_filters", plan.get("filters", []))
         and full["total_rows"] == total == len(rows) and rows[:len(preview_rows)] == preview_rows
     ):
         table["excel_rows"] = rows

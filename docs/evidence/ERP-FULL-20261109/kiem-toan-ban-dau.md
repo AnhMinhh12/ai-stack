@@ -1,4 +1,6 @@
-# Kiểm thử mở rộng ngày 09/11/2026 — đang thực hiện
+# Biên bản kiểm thử mở rộng ngày 09/11/2026
+
+Đợt thử dưới đây dừng ở phạm vi ghi nhận trong biên bản. Xem [kết quả hiện hành ngày 08/12](../../ERP_MES_COVERAGE.md) cho profile ERP staging.
 
 Dữ liệu trong `suite.json` là 76 câu hỏi nằm trong khối `text` của tài liệu câu hỏi, không đại diện toàn bộ tình huống ERP/MES. Các tệp `ui-results*.jsonl` lưu từng hội thoại, phản hồi và đầu vào/đầu ra công cụ được mở trên giao diện. `completed=true` chỉ có nghĩa giao diện dừng sinh, không có nghĩa kết quả đạt.
 

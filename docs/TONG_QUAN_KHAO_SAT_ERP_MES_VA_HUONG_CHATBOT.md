@@ -1,9 +1,9 @@
 # KHẢO SÁT HỆ THỐNG ERP/MES & NGUYÊN TẮC ĐỐI SOÁT DỮ LIỆU
 
-> Khảo sát tháng 11 lưu bằng chứng cấu trúc từ môi trường test. Xem [ma trận hiện hành](ERP_MES_COVERAGE.md) để tra kết quả khảo sát và đối soát trên 3SERP chính ngày 05/12.
+> Khảo sát tháng 11 lưu bằng chứng cấu trúc từ môi trường test. Xem [ma trận hiện hành](ERP_MES_COVERAGE.md) để tra kết quả khảo sát và đối soát trên 3SERP chính đến ngày 08/12.
 
 > **Vai trò tài liệu:** Lưu kết quả khảo sát thực nghiệm hệ thống Fast ERP 3S & MES (`3SERP_HTMP_DATA`), phân tích chênh lệch tồn kho và cơ chế phân quyền `sys_getrolerecord`.
-> **Kiến trúc chatbot hiện hành (30/11/2026):** Dùng duy nhất profile `htmp-erp-agent-staging` qua Pipe [`functions/htmp_erp_agent_pipe.py`](file:///home/admin/ai-stack/functions/htmp_erp_agent_pipe.py) + Semantic Layer (`66` hợp đồng semantic, `20` báo cáo, `7` role phòng ban). Xem chi tiết tại [`docs/PROJECT_MAP.md`](file:///home/admin/ai-stack/docs/PROJECT_MAP.md) và [`docs/ERP_MES_COVERAGE.md`](file:///home/admin/ai-stack/docs/ERP_MES_COVERAGE.md).
+> **Kiến trúc chatbot hiện hành (08/12/2026):** Dùng duy nhất profile `htmp-erp-agent-staging` qua Pipe [`functions/htmp_erp_agent_pipe.py`](file:///home/admin/ai-stack/functions/htmp_erp_agent_pipe.py) + Semantic Layer (`69` hợp đồng semantic, `20` báo cáo, `7` role phòng ban). Xem chi tiết tại [`docs/PROJECT_MAP.md`](file:///home/admin/ai-stack/docs/PROJECT_MAP.md) và [`docs/ERP_MES_COVERAGE.md`](file:///home/admin/ai-stack/docs/ERP_MES_COVERAGE.md).
 
 ---
 

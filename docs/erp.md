@@ -1,6 +1,6 @@
 # Kiến trúc ERP AI Query Engine (HTMP AI Stack)
 
-> **Cập nhật:** 30/11/2026
+> **Cập nhật:** 08/12/2026
 > **Nguyên tắc cốt lõi:** *AI linh hoạt ở ngôn ngữ, backend cứng ở nghiệp vụ, quyền và dữ liệu.*
 
 ---
@@ -41,7 +41,7 @@ Câu hỏi + lịch sử Open WebUI
 
 ### 3.1. Hợp đồng dữ liệu khai báo tập trung
 
-- [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) định nghĩa **68 Fact**, **15 Entity** dùng chung và **224 `field_catalog`** (`request_aliases`, `grain_cues`, `dimensions`, `metrics`, `value_aliases`, `alternate_date_field`, `max_date_span_days`), được [`erp_ai/semantic_model.py`](file:///home/admin/ai-stack/erp_ai/semantic_model.py) biên dịch đồng bộ vào [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json).
+- [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) định nghĩa **69 Fact**, **15 Entity** dùng chung và **225 trường trong `field_catalog`** (`request_aliases`, `grain_cues`, `dimensions`, `metrics`, `value_aliases`, `alternate_date_field`, `max_date_span_days`), được [`erp_ai/semantic_model.py`](file:///home/admin/ai-stack/erp_ai/semantic_model.py) biên dịch đồng bộ vào [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json).
 - Mở rộng nghiệp vụ mới ưu tiên thực hiện bằng khai báo metadata/hợp đồng dữ liệu hoặc báo cáo SQL tham số hóa (`config/erp-reports/` + `sql/erp-reports/`) sau khi đối chiếu màn 3SERP thật; không thêm `if/else` đặc thù theo tên dataset/report trong code Python.
 
 ### 3.2. Ngữ cảnh hội thoại, khóa vai trò và tính mơ hồ
@@ -62,7 +62,8 @@ Backend và lớp trình bày ([`erp_ai/presentation.py`](file:///home/admin/ai-
 
 | Trạng thái | Ý nghĩa |
 | --- | --- |
-| `success` | Truy vấn thành công, số dòng và tổng khớp điều kiện lọc hiệu lực |
+| `complete` / `answered` | Tool semantic đã trả đủ tập theo yêu cầu và agent đã có căn cứ trả lời |
+| `missing` | Chỉ tiêu trả NULL hoặc thiếu giá trị, giữ riêng với số 0 |
 | `empty` | Truy vấn hợp lệ trả 0 dòng (hiển thị đúng bộ lọc đã áp, không tự bịa số liệu) |
 | `partial` | Vượt ngưỡng hiển thị 50 dòng (`has_more=true`, `total_rows`) hoặc thiếu chỉ tiêu |
 | `ambiguous` / `insufficient_evidence` | Câu hỏi hoặc mã thực thể khớp nhiều cách hiểu hợp lệ, cần hỏi lại |
@@ -70,6 +71,10 @@ Backend và lớp trình bày ([`erp_ai/presentation.py`](file:///home/admin/ai-
 | `db_error` | Lỗi/timeout DB — không bao giờ đánh tráo thành `empty` ("không có dữ liệu") |
 
 ---
+
+### 3.5. Phạm vi bảng và file tải xuống
+
+Mỗi bảng semantic trong chat, Word và PDF dùng tối đa 50 dòng xem trước. Với một bảng semantic đã xác minh, Excel mở rộng khi yêu cầu phù hợp và có grant đích danh. Trần thông thường là 200 dòng. Hợp đồng `warehouse_empty_locations` cho phép tối đa 5.000 dòng khi người dùng yêu cầu xuất đầy đủ. Truy vấn lại phải giữ cùng hợp đồng, danh tính, bộ lọc, số dòng và phần xem trước. Bản 08/12 đã khớp Excel 3.390 mã vị trí trống với SQL. [Bằng chứng](ERP_MES_COVERAGE.md)
 
 ## 4. Tiêu chuẩn kiểm thử hồi quy tối thiểu
 

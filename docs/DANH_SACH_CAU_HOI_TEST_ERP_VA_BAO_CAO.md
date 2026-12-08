@@ -3,10 +3,18 @@
 > Mốc kiểm chứng mới nhất và giới hạn từng ca nằm trong [ma trận độ phủ](ERP_MES_COVERAGE.md). Dùng ngày, dữ liệu và bộ lọc của lần chạy để xác lập đáp án.
 
 > **Vai trò tài liệu:** Ngân hàng câu hỏi tham khảo theo 8 phân hệ ERP 3S & MES trên `3SERP_HTMP_DATA`.
-> **Kiến trúc hiện hành (30/11/2026):** Model profile duy nhất `htmp-erp-agent-staging` qua Pipe [`functions/htmp_erp_agent_pipe.py`](file:///home/admin/ai-stack/functions/htmp_erp_agent_pipe.py) với 66 hợp đồng semantic & 20 báo cáo. Bộ đánh giá hồi quy tự động chính thức và đối soát tập dòng `scoped_sql_reference` nằm ở [`scripts/eval_erp_golden.py`](file:///home/admin/ai-stack/scripts/eval_erp_golden.py) (127 ca) và [`docs/ERP_MES_COVERAGE.md`](file:///home/admin/ai-stack/docs/ERP_MES_COVERAGE.md).
+> **Kiến trúc hiện hành (08/12/2026):** Model profile duy nhất `htmp-erp-agent-staging` qua Pipe [`functions/htmp_erp_agent_pipe.py`](file:///home/admin/ai-stack/functions/htmp_erp_agent_pipe.py) với 69 hợp đồng semantic và 20 báo cáo. Bộ đánh giá hồi quy tự động chính thức và đối soát tập dòng `scoped_sql_reference` nằm ở [`scripts/eval_erp_golden.py`](file:///home/admin/ai-stack/scripts/eval_erp_golden.py) (174 ca) và [`docs/ERP_MES_COVERAGE.md`](file:///home/admin/ai-stack/docs/ERP_MES_COVERAGE.md).
 > **Lưu ý khi dùng ngân hàng câu hỏi này:** Các số liệu mẫu ghi chú trong ngoặc đơn là kết quả tham chiếu lịch sử tại thời điểm khảo sát (tháng 11/2026); khi kiểm thử thực tế, luôn đối chiếu lại với DB ERP ở cùng kỳ lọc, điều kiện và quyền hiện hành.
 
 ---
+
+## Ca hồi quy bổ sung ngày 08/12/2026
+
+- Hiện tại kho KHOTP00 có bao nhiêu vị trí kho trống?
+- Liệt kê 10 dòng vị trí kho trống tại kho KHOTP01 theo mã vị trí tăng dần.
+- Liệt kê toàn bộ vị trí kho trống tại kho KHOTP00 theo mã vị trí. Xuất toàn bộ danh sách ra Excel.
+
+Lấy SQL trước và sau lượt kiểm thử để kiểm soát biến động tồn. Kiểm số đếm, thứ tự và toàn bộ mã trong workbook theo yêu cầu từng ca. [Bằng chứng nghiệm thu](ERP_MES_COVERAGE.md)
 
 ## Hướng dẫn sử dụng
 1. Mở giao diện Open WebUI trên trình duyệt (`http://<ip-server>:80` hoặc domain nội bộ).

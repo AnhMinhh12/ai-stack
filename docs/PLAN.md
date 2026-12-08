@@ -1,6 +1,6 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
-> **Cập nhật:** 04/12/2026
+> **Cập nhật:** 08/12/2026
 > **Căn cứ:** [`README.md`](file:///home/admin/ai-stack/README.md), [`RUNBOOK.md`](file:///home/admin/ai-stack/RUNBOOK.md), [`AGENTS.md`](file:///home/admin/ai-stack/AGENTS.md), [`docs/ERP_MES_COVERAGE.md`](file:///home/admin/ai-stack/docs/ERP_MES_COVERAGE.md)
 > **Trạng thái hiện tại:** Lab/pilot đang hoạt động (`htmp-erp-agent-staging` + `gpt-5.6-luna`); chưa mở rollout toàn công ty khi các P0 hạ tầng còn `blocked`.
 
@@ -77,9 +77,15 @@ Owner + baseline -> release pinning + secret/network hardening -> IAM + RAG ACL
 
 Đã bổ sung KK0 và DmViTri, đưa cấu hình lên 68 hợp đồng và xác nhận hai câu Open WebUI khớp SQL. Dry-run đạt 173/173. Đã xác nhận tổng số vị trí trống của một kho bằng 3SERP chính và SQL. [Ma trận và bằng chứng](ERP_MES_COVERAGE.md)
 
+### Kết quả ngày 07–08/12/2026
+
+- Bản 68 hợp đồng đạt **156/173 live**. Lượt chạy lại 17 ca có thêm 4 ca đạt, còn 13 ca chưa đạt ở cả hai lượt. Top 5 → Top 1 đã khớp bảng và Excel. QM4 được nghiệm thu lại qua Open WebUI, Excel khớp **133/133 dòng**. [Kết quả live](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
+- Bản 69 thêm vị trí kho trống. Ba ca Open WebUI đối soát được số đếm, 10 mã đầu và Excel **3.390/3.390 mã**. Đã upsert 69 điểm Qdrant, restart Open WebUI healthy, xác nhận grant tạm được thu hồi. Kiểm thử đạt **148/148 unit**, **174/174 dry-run** và **13/13 PostgreSQL cô lập**. Bản 69 chưa có lượt live toàn bộ. [Nghiệm thu và ma trận](ERP_MES_COVERAGE.md)
+- 3SERP chính đã rà 128 mục tra cứu. Tồn theo vị trí khớp **9.376/9.376** dòng trong kỳ 01–07/12. Tuổi lô khớp **6.709/6.709**, PO khớp **118/118** trong mẫu chỉ tiêu, tiến độ SO khớp **11.363/11.363** về khóa, số đặt và số đã giao. Phần đóng/còn lại SO lệch 235 dòng. [Biên bản kiểm kê](evidence/ERP-PRIMARY-MENU-AUDIT/README.md)
+
 ## 3. Việc còn mở tiếp theo
 
-1. Đối chiếu từng mã vị trí và thêm một kho mẫu cho báo cáo vị trí trống. Kiểm các chỉ tiêu lên lệnh, đã giao và còn lại theo lịch giao. Rà KK1 khi phiên 3SERP mở được màn. Chạy lại bộ live đầy đủ trên bản 68 hợp đồng.
-2. Dùng phiên CDP đã xác nhận trên 3SERP chính để đối chiếu UI cho các màn `pending_ui_validation` (đặc biệt MES OEE/sản lượng/dừng máy/NG, FCST snapshot và danh mục lỗi/máy).
-3. Khi quay lại nghiệm thu quyền theo tài khoản, cấu hình bảng ánh xạ `HTMP_AGENT_GRANTS` đã duyệt từ tài khoản Open WebUI → mã người dùng ERP → vai trò phòng ban (thay chế độ fallback dùng chung `is_super = 1` hiện báo `blocked / shared_fallback_active` trên 1.198 tài khoản), sau đó chạy `generate_erp_grants.py --check-runtime` và nghiệm thu RBAC/xuất Excel trên 7 vai trò qua Open WebUI.
-4. Đóng các gate hạ tầng P0 còn mở trong [`RUNBOOK.md`](file:///home/admin/ai-stack/RUNBOOK.md) (`OWN-01`, `EVD-01`, `SEC-02`, `REL-01`, `NET-01/02`, `IAM-01`, `GOV-01`, `OBS-01`, `DR-01`, `PERF-01`, `CAD-01/02`) trước khi rollout rộng.
+1. **Tồn theo vị trí qua chatbot.** Tối ưu nhánh phát sinh toàn kho và kiểm lại mốc 9.376 dòng. Hai thử nghiệm toàn kho hết thời gian, thử một vị trí có phát sinh trả 6 dòng trong khoảng 1,9 giây.
+2. **Độ phủ MES/GL.** Đối chiếu OEE, năng suất, NG và setup từ đầu mối metadata với màn vận hành thật. Bổ sung màn sổ và công nợ GL, rồi chốt định nghĩa chỉ tiêu và ca SQL. [Đầu mối MES](evidence/ERP-PRIMARY-MENU-AUDIT/README.md#đầu-mối-đối-chiếu-mes-vận-hành)
+3. **Nghiệp vụ còn lệch và ca mới.** Xác minh SL đóng/còn lại trong SO, tuổi lô dùng ngày nhập từ danh mục, và các biến thể PO có đóng hoặc trả hàng. Đánh giá thêm câu hỏi giữ kín do người dùng nghiệp vụ đặt và chạy lại live toàn bộ bản 69.
+4. **Điều kiện triển khai rộng.** Nghiệm thu quyền theo tài khoản ở đợt riêng. Các gate hạ tầng còn mở nằm trong [RUNBOOK.md](../RUNBOOK.md).

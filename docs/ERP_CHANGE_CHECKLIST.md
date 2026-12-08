@@ -1,6 +1,6 @@
 # Checklist thay đổi nghiệp vụ ERP
 
-Tag file này vào đầu chat mới khi yêu cầu sửa, bổ sung hoặc triển khai một nghiệp vụ ERP.
+> Cập nhật 08/12/2026.
 
 ## Chỉ dẫn thực hiện
 
@@ -28,9 +28,8 @@ Không kết luận hoàn tất nếu mới sửa file trên đĩa hoặc mới 
 
 ## 3. Cập nhật artifact đúng chỗ (không vá đặc thù theo dataset)
 
-- `config/erp-agent.json` (nguồn sự thật duy nhất của hợp đồng & báo cáo `htmp-erp-agent-staging`):
-  - Với `semantic_contracts`: khai báo `source_sql`, `dimensions`, `metrics`, `filters`, `cues`/`secondary_cues`, `field_labels`, `notes`; dùng các thuộc tính chung (`default_dimensions`, `default_metrics`, `bounded_date_fields`, `alternate_date_field`, `alternate_date_label`, `value_aliases`, `parent_prefix_fallback`) thay vì thêm `if/else` hay luật đặc thù trong `erp_ai/*.py`.
-  - Với `reports`: khai báo `tool_name`, `tool_description`, `cues`, `param_schema`, `max_date_span_days`, `status_message`, `field_labels`, `next_step_note` trực tiếp trong JSON để `ReportBackend` và `presentation.py` tự động sinh spec, validate tham số và render bảng không cần sửa Python.
+- Hợp đồng semantic và từ điển trường khai báo trong [erp-semantic-model.json](../config/erp-semantic-model.json). Dùng cấu hình Fact, Entity và các thuộc tính dùng chung cho cấp nhóm, chỉ tiêu, kỳ và bộ lọc. Sau đó đồng bộ sang `semantic_contracts` trong `erp-agent.json` bằng `sync_model_to_agent_config()`.
+- Báo cáo tra cứu khai báo trong `reports` của [erp-agent.json](../config/erp-agent.json). Dùng `param_schema`, `max_date_span_days`, `presentation` và metadata hiện có để `ReportBackend` tạo tool và kiểm tra tham số.
 - `sql/erp-reports/<report>.sql` & `config/erp-reports/<report>.json` (nếu thêm/sửa báo cáo tra cứu).
 - `erp_ai/presentation.py` / `erp_ai/rich_ui.py` (chỉ chỉnh khi đổi layout Rich UI hoặc từ điển chung `SEMANTIC_FIELD_META` / `LOOKUP_FIELD_META`).
 - `functions/htmp_erp_agent_pipe.py` & `config/htmp-erp-agent-profile.json` (khi thay đổi đường gọi Pipe hoặc cấu hình profile).
@@ -50,13 +49,15 @@ python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0
 bash scripts/test_erp_agent_postgres.sh
 ```
 
-Khi cập nhật danh mục dataset/contract, đồng bộ `config/erp-semantic-model.json` sang `config/erp-agent.json` và tái lập chỉ mục Qdrant `htmp_erp_semantic_catalog` (cũng copy script vào `/tmp/` vì `scripts/` không bind-mount):
+Khi cập nhật danh mục dataset/contract, đồng bộ `config/erp-semantic-model.json` sang `config/erp-agent.json` và upsert vào chỉ mục Qdrant `htmp_erp_semantic_catalog` (cũng copy script vào `/tmp/` vì `scripts/` không bind-mount):
 
 ```bash
 docker cp scripts/sync_semantic_qdrant.py open-webui:/tmp/sync_semantic_qdrant.py
-docker exec -e HTMP_AGENT_ROOT=/app/backend open-webui python3 -B /tmp/sync_semantic_qdrant.py --recreate
+docker exec -e HTMP_AGENT_ROOT=/app/backend open-webui python3 -B /tmp/sync_semantic_qdrant.py
 docker exec open-webui rm -f /tmp/sync_semantic_qdrant.py
 ```
+
+Thêm `--recreate` khi cần tạo lại collection hoặc loại điểm của hợp đồng đã bỏ.
 
 Khi được phép kiểm tra live trên vLLM + ERP DB chỉ đọc:
 
@@ -80,6 +81,8 @@ So sánh cùng điều kiện trên màn 3SERP:
 - cùng quyền người dùng.
 
 Với Golden Eval đối soát danh sách, kiểm tra đủ khóa dòng theo cấp dữ liệu yêu cầu và các số lượng cần đối chiếu. Ca danh sách đầy đủ phải phát hiện dòng sai, thiếu, thừa và kết quả bị cắt.
+
+Với yêu cầu Excel toàn bộ, kiểm tập mã và số dòng thực tế trong workbook. Bảng xem trước tối đa 50 dòng. Trần Excel mở rộng thông thường là 200 dòng. Hợp đồng vị trí trống cho phép tới 5.000 dòng với yêu cầu xuất đầy đủ và grant đích danh. Ghi rõ kỳ, danh tính, bộ lọc và kết quả khôi phục grant dùng thử.
 
 Với báo cáo nạp chậm, ghi thời điểm phản hồi dữ liệu và tổng số sau khi lưới nạp xong. Đối chiếu bằng cùng kho, ngày, mẫu báo cáo và cấp dữ liệu. Nếu chỉ khớp tổng số, ghi rõ các dòng chi tiết còn chờ kiểm.
 

@@ -10,9 +10,10 @@ from .semantic_retriever import has_word_cue, normalize_text
 
 _MONTH = re.compile(r'\b(?:tháng|thang)\s*(\d{1,2})\s*(?:/|[-.]|\s+(?:năm|nam)\s+|\s+)(\d{4})\b', re.I)
 _LIST_REQUEST = re.compile(r"\b(?:liet ke|danh sach|toan bo|tat ca)\b")
-_RANKED_LIST = re.compile(r"\b(?:top\s+\d+|(?:\d+|mot)\s+\w+(?:\s+\w+){0,4}\s+(?:cao|thap|nhieu|it|gan|moi)\s+nhat)\b")
+_RANKED_LIST = re.compile(r"\b(?:top\s+\d+|(?:\d{1,3}|mot)\s+\w+(?:\s+\w+){0,4}\s+(?:cao|thap|nhieu|it|gan|moi)\s+nhat)\b")
 _FIRST_RANK = re.compile(r"\b(?:dung dau do|xep hang nhat do|xep hang dau do)\b")
-_EXPLICIT_ROW_COUNT = re.compile(r"\b(?:top\s*\d+|\d+\s+(?:dong|nhom|muc|ban ghi|ket qua)\b|(?:cao|thap|nhieu|it|gan|moi)\s+nhat\b)")
+_SINGULAR_RANK = re.compile(r"\bnao(?:\s+\w+){0,5}\s+(cao|thap|nhieu|it|gan|moi)\s+nhat\b")
+_EXPLICIT_ROW_COUNT = re.compile(r"\b(?:top\s*\d+|(?:liet ke|danh sach)\s+\d+\b|\d+\s+(?:dong|nhom|muc|ban ghi|ket qua)\b|(?:cao|thap|nhieu|it|gan|moi)\s+nhat\b)")
 _LATEST_CUE = re.compile(r"\b(?:gan nhat|moi nhat|sau cung|lan cuoi|moi day|cuoi cung|latest)\b")
 _RELATIVE_PERIOD_CUE = re.compile(
     r"\b(?:hom nay|hom qua|ngay nay|tuan nay|tuan truoc|thang nay|thang truoc|nam nay|nam ngoai|quy\s*[1-4]|hien tai|hien hanh|gan day)\b"
@@ -22,8 +23,9 @@ _EXPLICIT_DATE_OR_YEAR = re.compile(
 )
 _GROUP_START = re.compile(r"\btheo (?:tung |moi )?")
 _GROUP_TAIL_CUT = re.compile(
-    r"\b(?:tinh|cho biet|kiem tra|xep top|sap xep|trong thang|trong nam|trong quy|trong khoang|tu ngay|den ngay|tu \d|den \d|ngay \d|thang \d|nam \d|cua khach|cua ma|cua nha|cua may|tai kho|o kho|voi dieu kien|hieu luc|so sanh)\b"
+    r"\b(?:tinh tong|tinh so|tinh trung binh|cho biet|kiem tra|xep top|sap xep|trong thang|trong nam|trong quy|trong khoang|tu ngay|den ngay|tu \d|den \d|ngay \d|thang \d|nam \d|cua khach|cua ma|cua nha|cua may|tai kho|o kho|voi dieu kien|hieu luc|so sanh)\b"
     r"|,\s*(?:tinh|cho|kiem|xep|sap|gom|bao gom|neu)\b"
+    r"|[.!?](?:\s|$)|\b(?:va\s+)?xuat\s+(?:toan bo\s+)?(?:ket qua\s+)?ra\s+excel\b"
 )
 _GROUP_SEPARATOR = re.compile(r"\s*,\s*|\s+va\s+")
 _ORIGINAL_CURRENCY_VND_RE = re.compile(
@@ -94,9 +96,13 @@ def _requested_groups(text, contracts, field_catalog):
 
     grouping_text = re.sub(r" (?:la )?bao nhieu$", "", text)
     for start in _GROUP_START.finditer(grouping_text):
-        if start[0] == "theo " and not re.search(
-            r"\b(?:tong|dem|thong ke|bao cao|nhom|phan|doanh thu|so luong|san luong|thoi gian|phat sinh)\b",
-            text[:start.start()],
+        prefix = text[:start.start()]
+        if start[0] == "theo " and not (
+            _LIST_REQUEST.search(prefix)
+            or re.search(
+                r"\b(?:tong|dem|thong ke|bao cao|nhom|phan|doanh thu|so luong|san luong|thoi gian|phat sinh)\b",
+                prefix,
+            )
         ):
             continue
         tail = grouping_text[start.end():].strip()
@@ -582,6 +588,12 @@ def is_intentional_ranked_request(question: str, returned_rows: int | None, plan
         requested = 1 if count == "mot" else int(count)
     elif _FIRST_RANK.search(text) and not _LIST_REQUEST.search(text):
         requested = 1
+    elif (singular := _SINGULAR_RANK.search(text)) and not _LIST_REQUEST.search(text):
+        order = plan["order_by"][0]
+        direction = "asc" if singular[1] in ("thap", "it") else "desc"
+        if order.get("field") not in (plan.get("metrics") or ()) or order.get("direction") != direction:
+            return False
+        requested = 1
     else:
         return False
     return requested == returned_rows == plan.get("limit")
@@ -589,7 +601,7 @@ def is_intentional_ranked_request(question: str, returned_rows: int | None, plan
 
 def requests_full_list(question: str) -> bool:
     text = normalize_text(question)
-    return bool(_LIST_REQUEST.search(text) and not _RANKED_LIST.search(text))
+    return bool(_LIST_REQUEST.search(text) and not _EXPLICIT_ROW_COUNT.search(text))
 
 
 def requests_full_grouping(question: str, contracts: list[dict], catalog: dict) -> bool:

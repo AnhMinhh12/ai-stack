@@ -600,7 +600,7 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_facts_in_semantic_model_and_multi_dim_guard_and_grant_profiles(self):
         model_raw = json.loads((ROOT / "config/erp-semantic-model.json").read_text())
-        self.assertEqual(len(model_raw["facts"]), 68)
+        self.assertEqual(len(model_raw["facts"]), 69)
         compiled_facts, _ = compile_semantic_model(model_raw)
         self.assertEqual(set(compiled_facts), {k for k, v in CONFIG["semantic_contracts"].items() if v.get("status") == "approved"})
 

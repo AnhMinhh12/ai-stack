@@ -68,4 +68,28 @@ Trên 3SERP chính, dùng kho `KHOTP00` và mẫu **Vị trí kho trống**. Yê
 
 Đọc định nghĩa hàm `inbcvitrikhotrong` trong PostgreSQL. Hàm lấy vị trí đang hoạt động từ `dmvitri`, cộng tồn đầu năm từ `cdbsp` theo năm do `sys_getstartdate(current_date)` xác định, cộng nhập trừ xuất đến ngày hiện tại từ `ct70bsp`, rồi giữ vị trí có tồn **< 1** ở mẫu vị trí trống. SQL độc lập chạy trong giao dịch chỉ đọc với đúng kho cho **3.451 vị trí trống / 5.634 vị trí đang hoạt động**. Đã khớp tổng số giữa UI và DB. Đối chiếu từng mã, kho thứ hai và câu trả lời chatbot còn mở.
 
+### Đối soát SQL ngày 08/12/2026
+
+Chạy SELECT tham số hóa trên một snapshot PostgreSQL `REPEATABLE READ READ ONLY`, ngày chốt 08/12/2026 và năm tồn đầu 2026. Mỗi dòng đại diện một cặp kho và mã vị trí đang hoạt động. Bảng dưới ghi dấu băm SHA-256 của mảng JSON gọn gồm các mã vị trí trống đã bỏ khoảng trắng cuối mã và sắp xếp tăng dần, mã hóa UTF-8.
+
+| Kho | Vị trí hoạt động | Vị trí trống | SHA-256 tập mã |
+| --- | ---: | ---: | --- |
+| KHOTP00 | 5.634 | 3.385 | `379114aaec0cb9bc57178a50a54707e02dbff75ddda015824a7c3ff71cdcc834` |
+| KHOTP01 | 1.904 | 1.878 | `1452f48087fe9da77f4d958facb9e24be977e7d6e8d58186ba1c61a16cfd9f90` |
+
+Tunnel CDP chưa kết nối được trong lượt này. Số 3.451 thuộc ngày đối soát trước. Cần lấy đủ mã từ lưới 3SERP cùng kỳ và cùng phạm vi kho để so tập mã với SQL.
+
+Trong lượt tiếp theo ngày 08/12, tunnel kết nối lại. Hai yêu cầu từ màn **Báo cáo vị trí kho chưa có hàng**, mẫu **Vị trí kho trống**, đều trả HTTP 200. Đối chiếu toàn bộ mã vị trí trên lưới với một snapshot SQL chỉ đọc mới cho kết quả sau.
+
+| Kho | Mã trên 3SERP | Mã trong SQL | Thiếu | Thừa | Trùng |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| KHOTP00 | 3.385 | 3.385 | 0 | 0 | 0 |
+| KHOTP01 | 1.878 | 1.878 | 0 | 0 | 0 |
+
+Tập mã KHOTP00 ở snapshot mới có SHA-256 `3eeb5feaa257b10de6881ef9fe1d26a9523ee5458657a5d71a756fc9fa887cab`. Tổng số giữ nguyên so với lần SQL trước trong ngày, nhưng tập mã đã đổi. Tập KHOTP01 giữ nguyên dấu băm. Mỗi kho được so theo số lần xuất hiện của từng mã, sau khi bỏ khoảng trắng cuối mã.
+
+Định nghĩa hiện hành của `inbcvitrikhotrong` gán điều kiện quyền vào `_where_dvcs` và `_where_kho` nhưng không dùng hai biến này trong SQL dựng kết quả. Chưa xác minh quyền tại lớp API hoặc giao diện. Cần kiểm tra tài khoản đã được cấp quyền một kho và bị giới hạn ở kho còn lại trước khi duyệt hợp đồng cho chatbot.
+
+Kiểm tra phiên 3SERP đang mở xác nhận tài khoản `IT.ERP`. Truy vấn cấu hình chỉ đọc khớp đúng một tài khoản với `is_super = 0`, một đơn vị trong `ds_branchs` và `ds_stocks` rỗng. Cả KHOTP00 và KHOTP01 thuộc đơn vị đó, và phiên này chạy được báo cáo trên cả hai kho. Rà các kho có vị trí hoạt động theo `ma_dvcs` và `ds_ma_dvcs` chưa tìm thấy kho đối chứng ngoài đơn vị cho phiên này. Hai lượt đối soát xác nhận trường hợp truy cập được. Ca từ chối kho cần một phiên đã được cấp giới hạn theo kho; trạng thái chưa xác minh.
+
 Menu của phiên 3SERP này chưa có KK1 và Báo cáo chênh lệch kiểm kê. Kết quả báo cáo vị trí trống được dùng làm mốc đối soát khi mở rộng chatbot. Hợp đồng `warehouse_location_master` hiện phục vụ danh mục đã khai báo.

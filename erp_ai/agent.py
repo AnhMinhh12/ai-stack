@@ -17,7 +17,7 @@ from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan,
 from .semantic_query import PlanError
 from .semantic_request import (
     RequestPlanError, is_intentional_ranked_request, missing_turn_metrics,
-    requests_full_grouping, requests_full_list, require_semantic_request,
+    requests_full_grouping, require_semantic_request,
 )
 
 LOG = logging.getLogger("erp_ai.agent")
@@ -190,6 +190,36 @@ async def _notify(callback, msg):
         pass
 
 
+def _superseded_ranked_results(question, verified):
+    """A verified Top N supersedes a wider preview of the same ordered query."""
+    candidates = []
+    for idx, item in enumerate(verified):
+        if item["tool"] != "query_semantic_plan":
+            continue
+        result = item["result"]
+        rows = result.get("rows") or []
+        if not rows or result.get("hint") or result.get("status") not in ("complete", "partial"):
+            continue
+        plan = parse_plan_arguments(item["arguments"])
+        if not plan.get("order_by"):
+            continue
+        scope = {
+            **plan,
+            "filters": result.get("applied_filters", plan.get("filters", [])),
+        }
+        scope.pop("limit", None)
+        candidates.append((idx, scope, result, rows, is_intentional_ranked_request(question, len(rows), plan)))
+
+    return {
+        idx
+        for idx, scope, result, rows, ranked in candidates if not ranked
+        for _, top_scope, top_result, top_rows, top_ranked in candidates
+        if top_ranked and scope == top_scope
+        and result.get("contract_version") == top_result.get("contract_version")
+        and len(rows) > len(top_rows) and rows[:len(top_rows)] == top_rows
+    }
+
+
 async def run_agent(question, *, user, model, backend, limits=None, history=(), on_status=None, prior_state=None):
     """History must come from the authenticated chat, never model tool arguments.
 
@@ -205,11 +235,10 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
     backend_config = getattr(backend, "config", None)
     completeness_nudged = False
     empty_retry_nudged = False
-    full_grouping = False
     has_cross_module_guard = False
 
-    def _build_session_state() -> dict | None:
-        sem_items = [v for v in verified if v.get("tool") in ("query_semantic_plan", "query_semantic_join") and (v.get("result") or {}).get("rows")]
+    def _build_session_state(items) -> dict | None:
+        sem_items = [v for v in items if v.get("tool") in ("query_semantic_plan", "query_semantic_join") and (v.get("result") or {}).get("rows")]
         if not sem_items:
             return None
         last = sem_items[-1]
@@ -234,13 +263,19 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         }
 
     def finish(status, answer="Chưa đủ dữ liệu để trả lời.", cited=(), *, note: str = ""):
+        superseded = _superseded_ranked_results(question, verified) if isinstance(question, str) else set()
+        result_items = [item for idx, item in enumerate(verified) if idx not in superseded]
+        omitted_sources = {
+            source["id"] for idx in superseded for source in verified[idx]["result"].get("sources", [])
+        }
+
         def _item_plan(item):
             try:
                 return parse_plan_arguments(item.get("arguments") or {})
             except (PlanError, ValueError, TypeError):
                 return {}
 
-        if status == "answered" and (full_grouping or requests_full_list(question)) and any(
+        if status == "answered" and any(
             item["tool"] in ("query_semantic_plan", "query_semantic_join")
             and item["result"].get("has_more")
             and not is_intentional_ranked_request(
@@ -248,14 +283,14 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                 returned_rows=item["result"].get("returned_rows"),
                 plan=_item_plan(item),
             )
-            for item in verified
+            for item in result_items
         ):
             status = "partial"
-        blocks = receipt_blocks(question if isinstance(question, str) else "", verified, status, config=backend_config)
+        blocks = receipt_blocks(question if isinstance(question, str) else "", result_items, status, config=backend_config)
         if note:
             blocks.append({"type": "warning", "text": note, "source_ids": []})
         block_ids = [source_id for block in blocks for source_id in block.get("source_ids", [])]
-        cited = list(dict.fromkeys([*cited, *block_ids]))
+        cited = list(dict.fromkeys([*(source_id for source_id in cited if source_id not in omitted_sources), *block_ids]))
         display = render_markdown(blocks) if blocks else answer
         if blocks:
             summaries = [block["text"] for block in blocks if block["type"] == "summary"]
@@ -266,9 +301,9 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                  elapsed_ms=round((time.monotonic() - started) * 1000), **counts)))
         out = dict(request_id=request_id, status=status, answer=answer,
                    blocks=blocks, display_markdown=display, sources=source_list,
-                   verified_results=verified, metrics=dict(counts,
+                   verified_results=result_items, metrics=dict(counts,
                    latency_ms=round((time.monotonic() - started) * 1000)))
-        session_state = _build_session_state()
+        session_state = _build_session_state(result_items)
         if session_state:
             out["session_state"] = session_state
         return out
@@ -543,7 +578,6 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                         if semantic_plan.get("metrics") and requests_full_grouping(
                             question, [contracts.get(semantic_plan.get("dataset"), {})], backend.config.get("field_catalog") or {},
                         ):
-                            full_grouping = True
                             semantic_plan["limit"] = limits.rows
                         args = {"plan_json": json.dumps(semantic_plan, ensure_ascii=False)}
                     elif name == "query_semantic_join":
@@ -556,6 +590,20 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                         )
                     fingerprint = encode([name, sorted(args.items())])
                     if fingerprint in seen:
+                        if len(calls) == len(verified) == 1 and name == "query_semantic_plan":
+                            previous = verified[0]
+                            evidence = previous["result"]
+                            if (
+                                previous["tool"] == name and previous["arguments"] == args
+                                and evidence.get("status") == "partial"
+                                and evidence.get("has_more") and evidence.get("rows") and not evidence.get("hint")
+                                and not has_cross_module_guard and not any(_missing_evidence())
+                                and requests_full_grouping(
+                                    question, [contracts[semantic_plan["dataset"]]],
+                                    backend.config.get("field_catalog") or {},
+                                )
+                            ):
+                                return finish("partial", cited=[s["id"] for s in evidence.get("sources", [])])
                         return finish("no_progress", cited=sources)
                     seen.add(fingerprint)
                     if name.startswith("query_"):
@@ -670,6 +718,19 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     and verified[0]["tool"] in ("query_semantic_plan", "query_semantic_join")):
                 semantic_result = verified[0]["result"]
                 status = semantic_result.get("status")
+                if (
+                    verified[0]["tool"] == "query_semantic_plan"
+                    and status == "complete"
+                    and not semantic_result.get("hint")
+                    and not multi_part_question
+                    and is_intentional_ranked_request(
+                        question,
+                        returned_rows=semantic_result.get("returned_rows"),
+                        plan=parse_plan_arguments(verified[0]["arguments"]),
+                    )
+                    and not any(_missing_evidence())
+                ):
+                    return finish("answered", cited=[s["id"] for s in semantic_result.get("sources", [])])
                 contract_id = semantic_result.get("contract_id") or ""
                 contract_notes = ((backend.config.get("semantic_contracts") or {}).get(contract_id) or {}).get("notes") or ""
                 empty_msg = "Không tìm thấy dòng phù hợp với điều kiện và quyền truy cập hiện tại."
