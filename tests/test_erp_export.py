@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from erp_ai.agent import Limits
+from erp_ai.agent_backend import ReportBackend
 from erp_ai.agent_runtime import _attach_complete_excel
 from erp_ai.export_files import blocks_from_rows, build_downloads, requested_formats
 from erp_ai.rich_ui import render_erp_embed
@@ -28,6 +29,35 @@ BLOCKS = [{
 
 
 class ExportTests(unittest.TestCase):
+    def test_report_excel_requires_named_grant_and_preserves_preview(self):
+        root = Path(__file__).resolve().parents[1]
+        config = load_erp_config(root)
+        report_id = "warehouse_stock_by_location"
+        tool = "query_warehouse_stock_by_location"
+        grant = {"erp_user_id": 11, "reports": [report_id]}
+        user = {"id": "named-user"}
+        args = {"warehouse": "KHOTP00", "date_from": "2026-12-01", "date_to": "2026-12-07"}
+        rows = [
+            {"ma_vt": f"VT{i:05d}", "ma_vi_tri": "VT01", "dvt": "PCS", "ton_dau": 1,
+             "sl_nhap": 2, "sl_xuat": 0, "ton_cuoi": 3, "total_lines": 9376}
+            for i in range(9376)
+        ]
+        db = AsyncMock(side_effect=lambda sql, params, limits: rows[:limits.rows + 1])
+        shared = ReportBackend(root, config, {"*": grant}, db)
+        self.assertIsNone(shared.report_for_tool(tool, user))
+        backend = ReportBackend(root, config, {"named-user": grant}, db)
+        limits = Limits(**config["limits"])
+        preview = asyncio.run(backend.execute(tool, args, user, limits))
+        table = dict(BLOCKS[0], rows=preview["rows"], total_rows=9376,
+                     source_ids=[source["id"] for source in preview["sources"]])
+        result = {"status": "answered", "blocks": [table],
+                  "verified_results": [{"tool": tool, "arguments": args, "result": preview}]}
+        asyncio.run(_attach_complete_excel(result, "Xuất toàn bộ danh sách ra Excel", user, backend, limits))
+        self.assertEqual(len(table["rows"]), 50)
+        self.assertEqual(len(table["excel_rows"]), 9376)
+        self.assertEqual(table["excel_rows"][:50], preview["rows"])
+        self.assertEqual(db.await_args.args[1], ("KHOTP00", "2026-12-01", "2026-12-07", 11, "KHOTP00", "KHOTP00", 9377))
+
     @unittest.skipUnless(importlib.util.find_spec("openpyxl"), "Excel library unavailable")
     def test_full_excel_uses_explicit_grant_and_keeps_chat_preview(self):
         from openpyxl import load_workbook

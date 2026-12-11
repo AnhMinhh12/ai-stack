@@ -31,6 +31,69 @@ CONFIG = json.loads((ROOT / "config/erp-agent.json").read_text())
 
 
 class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
+    def test_warehouse_report_requires_its_grain_cue(self):
+        from erp_ai.semantic_request import (
+            require_grouped_metric_source,
+            require_semantic_request,
+            requested_turn_metrics,
+            requests_full_grouping,
+        )
+
+        config = load_erp_config(ROOT)
+        user = {"id": "u"}
+        report = "warehouse_stock_by_location"
+        tool = "query_warehouse_stock_by_location"
+        contracts = config["semantic_contracts"]
+        backend = ReportBackend(
+            ROOT, config,
+            {"u": {"erp_user_id": 11, "reports": [report], "semantic_datasets": list(contracts)}},
+            db=None,
+        )
+        previous = "Báo cáo tồn theo vị trí kho KHOTP00 từ 01/12/2026 đến 07/12/2026."
+        history = [{"role": "user", "content": previous}]
+        for question, turns, exposed in (
+            (previous, (), True),
+            ("Tổng số lượng tồn kho hiện hành tại kho KHOTP02 theo đơn vị tính là bao nhiêu?", (), False),
+            ("Số dư tồn hiện tại của kho KHOTP02 theo ĐVT?", history, False),
+            ("Tổng SL nhập trên sổ chi tiết kho KHOTP02 trong tháng 10/2026?", (), False),
+        ):
+            with self.subTest(question=question):
+                tools = {spec["function"]["name"] for spec in backend.model_specs(question, turns, user)}
+                self.assertEqual(tool in tools, exposed)
+                self.assertIn("query_semantic_plan", tools)
+
+        datasets = backend.semantic_datasets_for(user, include_cues=True)
+        for question in (
+            "Thống kê tồn kho hiện hành theo từng kho và đơn vị tính trong hệ thống lô/vị trí kho.",
+            "Tổng số lượng tồn kho hiện hành tại kho KHOTP02 theo đơn vị tính là bao nhiêu?",
+        ):
+            with self.subTest(question=question):
+                ranked = rank_datasets(
+                    question, (), datasets, contracts=contracts, field_catalog=config["field_catalog"],
+                )
+                self.assertEqual(ranked[0][1]["id"], "inventory_stock_lots")
+
+        question = "Thống kê tồn kho hiện hành theo từng kho và đơn vị tính trong hệ thống lô/vị trí kho."
+        dataset = "inventory_stock_lots"
+        self.assertTrue(requests_full_grouping(question, [contracts[dataset]], config["field_catalog"]))
+        plan = {"dataset": dataset, "dimensions": ["warehouse", "unit"], "metrics": ["stock_qty"]}
+        require_semantic_request(question, [plan], config)
+        with self.assertRaisesRegex(PlanError, "requested_projection_not_preserved"):
+            require_semantic_request(question, [{**plan, "metrics": []}], config)
+        projections = backend.retrieve(question, user)["context_hints"]["requested_projection_by_dataset"]
+        with self.assertRaisesRegex(PlanError, "requested_metric_source_not_preserved"):
+            require_grouped_metric_source(question, {"dataset": "warehouse_stock_detail_ledger"}, projections, contracts)
+        require_grouped_metric_source(question, plan, projections, contracts)
+        warehouse_total = "Tổng số lượng tồn kho hiện hành tại kho KHOTP02 theo đơn vị tính là bao nhiêu?"
+        self.assertEqual(
+            requested_turn_metrics(
+                warehouse_total,
+                [(name, contracts[name]) for name in (dataset, "warehouse_requests")],
+                config["field_catalog"],
+            ),
+            {"stock_qty": {dataset}},
+        )
+
     def test_all_contracts_pass_invariant_validator_and_full_column_compile(self):
         contracts = CONFIG["semantic_contracts"]
         self.assertEqual(validate_semantic_contracts(contracts), [])
@@ -1159,7 +1222,7 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
             [],
         )
 
-    def test_inner_join_omits_right_leg_limit_and_guards_material_roles(self):
+    def test_inner_join_limits_only_the_final_population_and_guards_material_roles(self):
         contracts = CONFIG["semantic_contracts"]
         raw_3way_inner = {
             "left": {
@@ -1209,9 +1272,10 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         leg0_cte = cq.sql.split("WITH _leg0 AS (", 1)[1].split("), _leg1 AS (", 1)[0]
         leg1_cte = cq.sql.split("), _leg1 AS (", 1)[1].split("), _leg2 AS (", 1)[0]
         leg2_cte = cq.sql.split("), _leg2 AS (", 1)[1].split(") SELECT ", 1)[0]
-        self.assertIn("LIMIT %s", leg0_cte)
+        self.assertNotIn("LIMIT %s", leg0_cte)
         self.assertNotIn("LIMIT %s", leg1_cte)
         self.assertNotIn("LIMIT %s", leg2_cte)
+        self.assertEqual(cq.sql.count("LIMIT %s"), 1)
 
         # Product vs component material_role prevents cross-grain direct material joins.
         self.assertEqual(
@@ -1234,6 +1298,43 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("cross_module_guard", hints)
         self.assertIn("bom_materials", hints["cross_module_guard"])
+
+    def test_ranked_enrichment_preserves_anchor_limit_and_grain_across_domains(self):
+        from erp_ai.semantic_request import preserve_ranked_enrichment, require_ranked_anchor
+
+        for question, key, anchor, rank_metric, extra, extra_metric, extra_dim in (
+            ("Top 5 máy dừng lâu nhất tháng 10/2026 kèm OEE",
+             "machine", "mes_downtime_lines", "stop_minutes", "mes_oee_daily", "oee_pct", "line_group"),
+            ("Top 3 khách hàng theo doanh thu (VND) tháng 09/2026 kèm số đơn bán",
+             "customer", "sales_delivery_lines", "revenue_vnd", "sales_order_lines", "order_count", "warehouse"),
+        ):
+            with self.subTest(question=question):
+                count = 5 if key == "machine" else 3
+                left = {"dataset": anchor, "dimensions": [key], "metrics": [rank_metric]}
+                right = {"dataset": extra, "dimensions": [key], "metrics": [extra_metric]}
+                plan = {"left": left, "right": right, "join_type": "left", "join_on": key, "limit": count,
+                        "order_by": [{"field": rank_metric, "direction": "desc"}]}
+                preserve_ranked_enrichment(question, plan, CONFIG)
+                anchor_plan = dict(left, order_by=plan["order_by"], limit=count)
+                require_ranked_anchor(question, anchor_plan, CONFIG, [])
+                with self.assertRaisesRegex(PlanError, "ranked_anchor_required"):
+                    require_ranked_anchor(question, right, CONFIG, [])
+                reversed_plan = dict(plan, left=right, right=left, join_type="inner", limit=count + 1)
+                preserve_ranked_enrichment(question, reversed_plan, CONFIG)
+                self.assertEqual(reversed_plan, plan)
+                bad = dict(plan, right=dict(right, dimensions=[key, extra_dim]))
+                with self.assertRaisesRegex(PlanError, "ranked_enrichment_not_preserved"):
+                    preserve_ranked_enrichment(question, bad, CONFIG)
+
+        multiple_units = {
+            "left": {"dataset": "mes_downtime_lines", "dimensions": ["machine"], "metrics": ["stop_minutes"]},
+            "right": {"dataset": "mes_production_output", "dimensions": ["machine", "unit"], "metrics": ["complete_qty"]},
+            "join_on": "machine",
+            "join_type": "left",
+            "limit": 5,
+        }
+        with self.assertRaisesRegex(PlanError, "ranked_enrichment_unit_required"):
+            preserve_ranked_enrichment("Top 5 máy dừng lâu nhất kèm sản lượng", multiple_units, CONFIG)
 
     async def test_entity_dataset_completeness_nudge_and_partial_guard(self):
         loaded = load_erp_config(ROOT)
@@ -1668,6 +1769,189 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(nudge_res["status"], "answered")
         self.assertEqual(nudge_calls, 4)
+
+    async def test_single_query_direct_render_preserves_multipart_and_local_title_task(self):
+        from functions.htmp_erp_agent_pipe import Pipe
+
+        loaded = load_erp_config(ROOT)
+        grant = {
+            "erp_user_id": 11,
+            "reports": [r["id"] for r in loaded["reports"]],
+            "semantic_datasets": list(loaded["semantic_contracts"]),
+        }
+
+        async def mock_price_db(*_):
+            return [{
+                "ma_kh": "KH01", "ten_kh": "Khách A", "ma_vt": "425-00107-2", "ten_vt": "Vật tư A",
+                "sl_min": 100, "dvt": "PCS", "gia0": 1000, "gia": 1000, "ma_nt": "VND",
+                "ngay_bd": "2026-01-01", "ngay_kt": "2026-12-31", "status": "1",
+            }]
+
+        backend = ReportBackend(ROOT, loaded, {"u": grant}, mock_price_db)
+        self.assertTrue(backend.is_direct_render("query_price_list"))
+        self.assertTrue(backend.is_direct_render("query_packaging_spec"))
+        self.assertFalse(backend.is_direct_render("query_employee_info"))
+        self.assertFalse(backend.is_direct_render("query_customer_info"))
+
+        # 1. Single-source report with "và" ("MOQ và giá bán") must finish in 1 model round.
+        moq_rounds = 0
+
+        async def moq_model(messages, specs):
+            nonlocal moq_rounds
+            moq_rounds += 1
+            return {
+                "tool_calls": [{
+                    "id": "p1",
+                    "type": "function",
+                    "function": {
+                        "name": "query_price_list",
+                        "arguments": json.dumps({"material": "425-00107-2", "date_as_of": "2026-12-11"}),
+                    },
+                }]
+            }
+
+        moq_res = await run_agent(
+            "Tra MOQ và giá bán theo từng mức của mã vật tư 425-00107-2 ngày 11/12/2026",
+            user={"id": "u"},
+            model=moq_model,
+            backend=backend,
+        )
+        self.assertEqual(moq_res["status"], "answered")
+        self.assertEqual(moq_rounds, 1)
+        self.assertEqual(moq_res["metrics"]["rounds"], 1)
+        self.assertEqual([v["tool"] for v in moq_res["verified_results"]], ["query_price_list"])
+
+        # 2. Single-source complete semantic plan with "và" (both metrics in same contract) finishes in 1 round.
+        async def sem_db(*_):
+            return [{"customer": "KH01", "unit": "PCS", "revenue_vnd": 500000, "quantity": 100, "__total_rows": 1}]
+
+        sem_backend = ReportBackend(ROOT, loaded, {"u": grant}, sem_db)
+        sem_rounds = 0
+
+        async def sem_model(messages, specs):
+            nonlocal sem_rounds
+            sem_rounds += 1
+            return {
+                "tool_calls": [{
+                    "id": "s1",
+                    "type": "function",
+                    "function": {
+                        "name": "query_semantic_plan",
+                        "arguments": json.dumps({
+                            "dataset": "sales_delivery_lines",
+                            "dimensions": ["customer", "unit"],
+                            "metrics": ["revenue_vnd", "quantity"],
+                            "filters": [
+                                {"field": "day", "op": "gte", "value": "2026-10-01"},
+                                {"field": "day", "op": "lte", "value": "2026-10-31"},
+                            ],
+                        }),
+                    },
+                }]
+            }
+
+        sem_res = await run_agent(
+            "Tổng doanh thu và số lượng tháng 10/2026 theo khách hàng",
+            user={"id": "u"},
+            model=sem_model,
+            backend=sem_backend,
+        )
+        self.assertEqual(sem_res["status"], "answered")
+        self.assertEqual(sem_rounds, 1)
+        self.assertEqual(sem_res["metrics"]["rounds"], 1)
+
+        # 3. True multi-part question with "và" across two distinct sources MUST NOT short-circuit.
+        mp_rounds = 0
+
+        async def mp_model(messages, specs):
+            nonlocal mp_rounds
+            mp_rounds += 1
+            if mp_rounds == 1:
+                return {
+                    "tool_calls": [{
+                        "id": "m1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_inventory_by_warehouse",
+                            "arguments": json.dumps({"material": "QC6-3108-000", "date_as_of": "2026-12-11"}),
+                        },
+                    }]
+                }
+            if mp_rounds == 2:
+                return {
+                    "tool_calls": [{
+                        "id": "m2",
+                        "type": "function",
+                        "function": {
+                            "name": "query_packaging_spec",
+                            "arguments": json.dumps({"material": "QC6-3108-000"}),
+                        },
+                    }]
+                }
+            sid = json.loads(messages[-1]["content"])["sources"][0]["id"]
+            return {"content": json.dumps({"answer": "Đã tra đủ tồn kho và quy cách đóng thùng.", "source_ids": [sid]})}
+
+        async def mp_db(*_):
+            return [{"ma_vt": "QC6-3108-000", "ma_kho": "KHOTP01", "ten_kho": "Kho TP01", "so_luong_ton": 100, "dvt": "PCS", "packs": 50}]
+
+        mp_backend = ReportBackend(ROOT, loaded, {"u": grant}, mp_db)
+        mp_res = await run_agent(
+            "Tồn kho hiện tại theo từng kho của mã QC6-3108-000 là bao nhiêu và quy cách đóng thùng thế nào?",
+            user={"id": "u"},
+            model=mp_model,
+            backend=mp_backend,
+        )
+        self.assertEqual(mp_res["status"], "answered")
+        self.assertEqual([v["tool"] for v in mp_res["verified_results"]], ["query_inventory_by_warehouse", "query_packaging_spec"])
+
+        # 4. Empty generic lookup report (no custom presentation) must NOT short-circuit with blank answer.
+        empty_rounds = 0
+
+        async def empty_price_db(*_):
+            return []
+
+        empty_backend = ReportBackend(ROOT, loaded, {"u": grant}, empty_price_db)
+
+        async def empty_price_model(messages, specs):
+            nonlocal empty_rounds
+            empty_rounds += 1
+            if empty_rounds == 1:
+                return {
+                    "tool_calls": [{
+                        "id": "ep1",
+                        "type": "function",
+                        "function": {
+                            "name": "query_price_list",
+                            "arguments": json.dumps({"material": "425-00107-2", "date_as_of": "2026-12-11"}),
+                        },
+                    }]
+                }
+            sid = json.loads(messages[-1]["content"])["sources"][0]["id"]
+            return {"content": json.dumps({"answer": "Không tìm thấy bảng giá hiệu lực cho mã này.", "source_ids": [sid]})}
+
+        empty_res = await run_agent(
+            "Tra MOQ và giá bán của mã vật tư 425-00107-2 ngày 11/12/2026",
+            user={"id": "u"},
+            model=empty_price_model,
+            backend=empty_backend,
+        )
+        self.assertEqual(empty_res["status"], "answered")
+        self.assertEqual(empty_rounds, 2)
+
+        # 5. Pipe title_generation task returns local JSON without hitting vLLM.
+        pipe = Pipe()
+        title_json = await pipe.pipe(
+            {"messages": [{"role": "user", "content": "Generate a title..."}]},
+            __task__="title_generation",
+            __metadata__={
+                "task_body": {
+                    "messages": [{"role": "user", "content": "Tra MOQ và giá bán theo từng mức của mã vật tư 425-00107-2"}]
+                }
+            },
+        )
+        parsed_title = json.loads(title_json)
+        self.assertIn("MOQ", parsed_title["title"])
+        self.assertLessEqual(len(parsed_title["title"]), 75)
 
 
 if __name__ == "__main__":

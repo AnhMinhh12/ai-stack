@@ -1,0 +1,63 @@
+{
+  "id": "bao-cao-ton-theo-vi-tri",
+  "title": "Tồn theo vị trí kho",
+  "match_phrases": [
+    "tồn theo vị trí",
+    "nhập xuất tồn theo vị trí"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-STOCK-BY-LOCATION-20261210/README.md"
+  },
+  "inputs": {
+    "required": [
+      "warehouse",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "userinfo.ds_branchs and userinfo.ds_stocks"
+  },
+  "sources": [
+    "cdbsp",
+    "ct70bsp",
+    "ct70",
+    "dmvitri",
+    "dmkho",
+    "dmvt",
+    "userinfo"
+  ],
+  "query_file": "agent-warehouse-stock-by-location.sql",
+  "columns": [
+    {
+      "field": "ma_vt",
+      "label": "Mã vật tư"
+    },
+    {
+      "field": "ma_vi_tri",
+      "label": "Mã vị trí"
+    },
+    {
+      "field": "dvt",
+      "label": "ĐVT"
+    },
+    {
+      "field": "ton_dau",
+      "label": "Tồn đầu"
+    },
+    {
+      "field": "sl_nhap",
+      "label": "Nhập"
+    },
+    {
+      "field": "sl_xuat",
+      "label": "Xuất"
+    },
+    {
+      "field": "ton_cuoi",
+      "label": "Tồn cuối"
+    }
+  ]
+}

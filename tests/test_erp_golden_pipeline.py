@@ -252,7 +252,7 @@ class GoldenReconciliationTests(unittest.TestCase):
         self.assertEqual(inventory["roles"]["total"], 7)
         self.assertEqual(len(inventory["roles"]["fully_covered"]), 7)
         self.assertEqual(len(inventory["datasets"]["with_scoped_sql_reference"]), 69)
-        self.assertEqual(len(inventory["reports"]["with_scoped_sql_reference"]), 20)
+        self.assertEqual(len(inventory["reports"]["with_scoped_sql_reference"]), 21)
         self.assertIn("qc_iqc_lines", inventory["datasets"]["with_scoped_sql_reference"])
         self.assertIn("sales_delivery_lines", inventory["datasets"]["with_scoped_sql_reference"])
 
@@ -677,11 +677,11 @@ class ContextHintsAndToolPruningTests(unittest.IsolatedAsyncioTestCase):
     async def test_multimetric_turn_nudges_and_blocks_false_answered_when_oee_omitted(self):
         async def mes_db(sql, params, limits):
             if "WITH _left AS (" in sql:
-                return [{"machine": "DUC-0065", "stop_minutes": 120.0, "unit": "PCS", "complete_qty": 500}]
+                return [{"machine": "DUC-0065", "stop_minutes": 120.0, "complete_qty": 500}]
             return [{"machine": "DUC-0065", "oee_pct": 81.2}]
 
         self.backend.db = mes_db
-        q_3way = "Top 5 máy dừng lâu nhất tháng 10/2026 kèm sản lượng hoàn thành thực tế và OEE từng máy"
+        q_3way = "Top 5 máy dừng lâu nhất tháng 10/2026 kèm sản lượng hoàn thành thực tế tính bằng PCS và OEE từng máy"
         days = [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]
 
         # Case A: model omits mes_oee_daily first, gets nudged, fetches mes_oee_daily, then succeeds as 'answered'.
@@ -693,7 +693,7 @@ class ContextHintsAndToolPruningTests(unittest.IsolatedAsyncioTestCase):
             if step == 1:
                 return {"tool_calls": [{"id": "j1", "type": "function", "function": {"name": "query_semantic_join", "arguments": json.dumps({
                     "left": {"dataset": "mes_downtime_lines", "dimensions": ["machine"], "metrics": ["stop_minutes"], "filters": days, "limit": 5},
-                    "right": {"dataset": "mes_production_output", "dimensions": ["machine", "unit"], "metrics": ["complete_qty"], "filters": days},
+                    "right": {"dataset": "mes_production_output", "dimensions": ["machine"], "metrics": ["complete_qty"], "filters": [*days, {"field": "unit", "op": "eq", "value": "PCS"}]},
                     "join_on": "machine",
                 })}}]}
             if step == 2:
@@ -720,7 +720,7 @@ class ContextHintsAndToolPruningTests(unittest.IsolatedAsyncioTestCase):
                 return {"content": json.dumps({"answer": "Không tra được thêm.", "source_ids": []})}
             return {"tool_calls": [{"id": "j1", "type": "function", "function": {"name": "query_semantic_join", "arguments": json.dumps({
                 "left": {"dataset": "mes_downtime_lines", "dimensions": ["machine"], "metrics": ["stop_minutes"], "filters": days, "limit": 5},
-                "right": {"dataset": "mes_production_output", "dimensions": ["machine", "unit"], "metrics": ["complete_qty"], "filters": days},
+                "right": {"dataset": "mes_production_output", "dimensions": ["machine"], "metrics": ["complete_qty"], "filters": [*days, {"field": "unit", "op": "eq", "value": "PCS"}]},
                 "join_on": "machine",
             })}}]}
 

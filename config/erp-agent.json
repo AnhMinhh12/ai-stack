@@ -11,6 +11,111 @@
   },
   "reports": [
     {
+      "id": "warehouse_stock_by_location",
+      "title": "Tồn theo vị trí kho",
+      "tables": [
+        "public.cdbsp",
+        "public.ct70bsp",
+        "public.ct70",
+        "public.dmvitri",
+        "public.dmkho",
+        "public.dmvt"
+      ],
+      "join": "cdbsp/ct70bsp -> dmvitri, dmkho, dmvt",
+      "fields": [
+        "ma_vt",
+        "ma_vi_tri",
+        "dvt",
+        "ton_dau",
+        "sl_nhap",
+        "sl_xuat",
+        "ton_cuoi"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/bao-cao-ton-theo-vi-tri.json",
+      "query_file": "sql/erp-reports/agent-warehouse-stock-by-location.sql",
+      "parameters": [
+        "warehouse",
+        "date_from",
+        "date_to",
+        "user_id",
+        "warehouse",
+        "warehouse",
+        "row_limit"
+      ],
+      "tool_name": "query_warehouse_stock_by_location",
+      "tool_description": "Tra cứu báo cáo nhập xuất tồn theo từng vị trí (ô/kệ) trong một kho cụ thể theo khoảng ngày cùng năm.",
+      "cues": [
+        "ton theo vi tri",
+        "theo vi tri",
+        "nhap xuat ton theo vi tri",
+        "vi tri kho"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "max_excel_rows": 10000,
+      "max_date_span_days": 366,
+      "direct_render": true,
+      "param_schema": {
+        "warehouse": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "status_message": "Đang tra cứu tồn theo vị trí kho...",
+      "presentation": {
+        "title": "Tồn theo vị trí kho",
+        "scope_template": "Tồn theo vị trí kho {warehouse} ({date_from} đến {date_to})",
+        "summary_noun": "dòng vị trí",
+        "empty_text": "Không tìm thấy dữ liệu tồn theo vị trí cho kho {warehouse} trong kỳ {date_from} đến {date_to}.",
+        "columns": [
+          {
+            "key": "ma_vt",
+            "label": "Mã vật tư",
+            "type": "text"
+          },
+          {
+            "key": "ma_vi_tri",
+            "label": "Mã vị trí",
+            "type": "text"
+          },
+          {
+            "key": "dvt",
+            "label": "ĐVT",
+            "type": "text"
+          },
+          {
+            "key": "ton_dau",
+            "label": "Tồn đầu",
+            "type": "number"
+          },
+          {
+            "key": "sl_nhap",
+            "label": "Nhập",
+            "type": "number"
+          },
+          {
+            "key": "sl_xuat",
+            "label": "Xuất",
+            "type": "number"
+          },
+          {
+            "key": "ton_cuoi",
+            "label": "Tồn cuối",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
       "id": "sales_lines",
       "title": "Dòng phiếu xuất kho bán hàng",
       "tables": [
@@ -207,7 +312,8 @@
           "required": true
         }
       },
-      "status_message": "Đang tra cứu bảng giá & MOQ..."
+      "status_message": "Đang tra cứu bảng giá & MOQ...",
+      "direct_render": true
     },
     {
       "id": "product_structure",
@@ -262,7 +368,8 @@
         }
       },
       "status_message": "Đang tra cứu định mức BOM & nhựa...",
-      "next_step_note": "Đã lấy xong bảng cấu trúc BOM và mã nguyên liệu/nhựa từ BOM hiệu lực. Nếu kết quả đã đủ trả lời câu hỏi, hãy xuất JSON ngay từ dữ liệu này và KHÔNG gọi lại query_bom_structure với cùng tham số."
+      "next_step_note": "Đã lấy xong bảng cấu trúc BOM và mã nguyên liệu/nhựa từ BOM hiệu lực. Nếu kết quả đã đủ trả lời câu hỏi, hãy xuất JSON ngay từ dữ liệu này và KHÔNG gọi lại query_bom_structure với cùng tham số.",
+      "direct_render": true
     },
     {
       "id": "customer_master",
@@ -773,7 +880,8 @@
         }
       },
       "status_message": "Đang tra cứu quy cách đóng gói...",
-      "next_step_note": "Đã lấy xong quy cách đóng gói (thùng, khay, pallet, packs0) từ danh mục vật tư. Nếu không có vế hỏi về phân hệ khác (như tồn kho từng kho), hãy xuất JSON trả lời ngay từ dữ liệu này và KHÔNG gọi lại query_packaging_spec."
+      "next_step_note": "Đã lấy xong quy cách đóng gói (thùng, khay, pallet, packs0) từ danh mục vật tư. Nếu không có vế hỏi về phân hệ khác (như tồn kho từng kho), hãy xuất JSON trả lời ngay từ dữ liệu này và KHÔNG gọi lại query_packaging_spec.",
+      "direct_render": true
     },
     {
       "id": "mold_profile",
@@ -871,7 +979,8 @@
           "required": false
         }
       },
-      "status_message": "Đang tra cứu tồn kho tem theo khuôn..."
+      "status_message": "Đang tra cứu tồn kho tem theo khuôn...",
+      "direct_render": true
     },
     {
       "id": "sales_orders",
@@ -1062,7 +1171,8 @@
         }
       },
       "max_date_span_days": 62,
-      "status_message": "Đang kiểm tra đơn hàng thiếu liên kết giá chuẩn..."
+      "status_message": "Đang kiểm tra đơn hàng thiếu liên kết giá chuẩn...",
+      "direct_render": true
     },
     {
       "id": "delivery_order",
@@ -1150,7 +1260,8 @@
           "required": false
         }
       },
-      "status_message": "Đang kiểm tra trạng thái chất lượng QC..."
+      "status_message": "Đang kiểm tra trạng thái chất lượng QC...",
+      "direct_render": true
     },
     {
       "id": "replacement_orders",
@@ -1325,7 +1436,8 @@
           }
         ]
       },
-      "status_message": "Đang truy xuất lịch sử tem QR / Serial..."
+      "status_message": "Đang truy xuất lịch sử tem QR / Serial...",
+      "direct_render": true
     },
     {
       "id": "lot_and_master_trace",
@@ -1446,7 +1558,8 @@
           }
         ]
       },
-      "status_message": "Đang truy xuất lô hàng và quy cách quy đổi..."
+      "status_message": "Đang truy xuất lô hàng và quy cách quy đổi...",
+      "direct_render": true
     }
   ],
   "knowledge": [
@@ -4713,7 +4826,7 @@
       "scope": "curated_scoped_subquery",
       "version": "2026-11-26-v1",
       "title": "Tồn kho hiện hành theo kho, vị trí, số lô & hạn sử dụng",
-      "notes": "Ảnh chụp số dư tồn hiện tại trong cdvt13 (loại bỏ dòng tồn bằng 0) ghép ngày sản xuất/hạn sử dụng từ dmlo. Không bắt buộc lọc ngày.",
+      "notes": "Ảnh chụp số dư tồn hiện tại trong cdvt13 (loại bỏ dòng tồn bằng 0) ghép ngày sản xuất/hạn sử dụng từ dmlo. Dùng stock_qty cho tổng tồn hiện hành theo kho và ĐVT. Không bắt buộc lọc ngày.",
       "date_field": "expiry_date",
       "require_bounded_date": false,
       "cues": [
@@ -4729,6 +4842,10 @@
         "ton kho",
         "cdvt13",
         "vi tri"
+      ],
+      "grain_cues": [
+        "ton kho hien hanh",
+        "so du ton hien tai"
       ],
       "user_param_count": 1,
       "source_sql": "SELECT c.ma_kho AS warehouse, coalesce(w.ten_kho, '') AS warehouse_name, coalesce(c.ma_vi_tri, '') AS location, c.ma_vt AS material, coalesce(v.ten_vt, '') AS material_name, coalesce(c.ma_lo, '') AS lot_no, coalesce(v.dvt, '') AS unit, l.ngay_sx AS mfg_date, l.ngay_hhsd AS expiry_date, c.ton13 AS stock_qty, (c.ma_kho || '|' || c.ma_vt || '|' || coalesce(c.ma_lo, '') || '|' || coalesce(c.ma_vi_tri, '') || '|' || coalesce(c.so_seri_vt, '')) AS row_key FROM public.cdvt13 c LEFT JOIN public.dmkho w ON w.ma_kho = c.ma_kho LEFT JOIN public.dmvt v ON v.ma_vt = c.ma_vt LEFT JOIN public.dmlo l ON l.ma_vt = c.ma_vt AND l.ma_lo = c.ma_lo JOIN public.userinfo u ON u.user_id = %s WHERE coalesce(c.ton13, 0) <> 0 AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))",
@@ -10675,6 +10792,11 @@
     },
     "stock_qty": {
       "label": "SL tồn kho",
+      "request_aliases": [
+        "tồn kho hiện hành",
+        "số lượng tồn kho hiện hành",
+        "số dư tồn hiện tại"
+      ],
       "type": "number"
     },
     "return_qty": {

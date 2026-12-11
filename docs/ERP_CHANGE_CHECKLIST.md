@@ -8,6 +8,17 @@ Khi xử lý thay đổi ERP, không chỉ sửa để câu hỏi hiện tại t
 
 Không kết luận hoàn tất nếu mới sửa file trên đĩa hoặc mới qua test mock mà chưa nạp lại vào runtime `open-webui`.
 
+### Ghi mốc thay đổi
+
+Trước khi báo hoàn tất, ghi ngày thực hiện và trạng thái vào [nhật ký dự án](PLAN.md) theo [AGENTS.md](../AGENTS.md). Dẫn từ tài liệu hiện hành tới bằng chứng chi tiết. Với thay đổi đã nạp staging, ghi runtime đã kiểm và phạm vi nghiệm thu. Ghi kết quả fixture, backend live, Open WebUI và 3SERP theo đúng lớp đã kiểm.
+
+### Chống chắp vá
+
+1. Tìm điểm sai đầu tiên từ hiểu yêu cầu, chọn nguồn, lập plan, truy vấn đến hiển thị hoặc xuất file. Ghi quy tắc nghiệp vụ bị vi phạm và những yêu cầu khác đi qua cùng cơ chế.
+2. Rà hợp đồng và các luồng đang dùng cơ chế đó. Đặt công thức, bộ lọc, cấp dữ liệu và quyền trong hợp đồng hoặc SQL báo cáo đã đối chiếu 3SERP. Đặt lỗi lập plan, JOIN, giữ phạm vi và tính đầy đủ ở cơ chế dùng chung tương ứng. Tránh nhánh theo câu chữ, mã mẫu, kỳ mẫu hoặc tên dataset trong tầng dùng chung.
+3. Chọn hồi quy theo nguyên nhân gồm ca gốc, một biến thể thay điều kiện nghiệp vụ và một luồng khác dùng cùng cơ chế nếu có. Ví dụ, lỗi Top N khi ghép chỉ tiêu cần kiểm tập khóa và thứ tự trước và sau JOIN, với số lượng Top N hoặc kỳ khác. Đối chiếu từng chỉ tiêu đã xác nhận công thức.
+4. Khi báo kết quả, nêu nguyên nhân, tầng đã sửa, các luồng bị ảnh hưởng và bằng chứng cho từng phạm vi. Nếu chỉ đủ căn cứ cho một nghiệp vụ cụ thể, ghi rõ phạm vi đó và phần còn thiếu bằng chứng.
+
 ## 1. Xác nhận yêu cầu nghiệp vụ & đối chiếu màn 3SERP thật
 
 - Ghi lại câu hỏi thực tế của người dùng và các cách diễn đạt tương đương.
@@ -29,7 +40,7 @@ Không kết luận hoàn tất nếu mới sửa file trên đĩa hoặc mới 
 ## 3. Cập nhật artifact đúng chỗ (không vá đặc thù theo dataset)
 
 - Hợp đồng semantic và từ điển trường khai báo trong [erp-semantic-model.json](../config/erp-semantic-model.json). Dùng cấu hình Fact, Entity và các thuộc tính dùng chung cho cấp nhóm, chỉ tiêu, kỳ và bộ lọc. Sau đó đồng bộ sang `semantic_contracts` trong `erp-agent.json` bằng `sync_model_to_agent_config()`.
-- Báo cáo tra cứu khai báo trong `reports` của [erp-agent.json](../config/erp-agent.json). Dùng `param_schema`, `max_date_span_days`, `presentation` và metadata hiện có để `ReportBackend` tạo tool và kiểm tra tham số.
+- Báo cáo tra cứu khai báo trong `reports` của [erp-agent.json](../config/erp-agent.json). Dùng `param_schema`, `max_date_span_days`, `presentation` và metadata hiện có để `ReportBackend` tạo tool và kiểm tra tham số. Dùng `require_cue_match` khi cần cụm nhận diện nghiệp vụ rõ ràng để đề xuất báo cáo.
 - `sql/erp-reports/<report>.sql` & `config/erp-reports/<report>.json` (nếu thêm/sửa báo cáo tra cứu).
 - `erp_ai/presentation.py` / `erp_ai/rich_ui.py` (chỉ chỉnh khi đổi layout Rich UI hoặc từ điển chung `SEMANTIC_FIELD_META` / `LOOKUP_FIELD_META`).
 - `functions/htmp_erp_agent_pipe.py` & `config/htmp-erp-agent-profile.json` (khi thay đổi đường gọi Pipe hoặc cấu hình profile).

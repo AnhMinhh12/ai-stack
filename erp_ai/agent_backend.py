@@ -144,7 +144,9 @@ STRUCTURED_SEMANTIC_JOIN_SPEC = {
         "description": (
             "Ghép nối an toàn 2 hoặc 3 tập dữ liệu semantic có chung khóa thực thể trong `available_joins` "
             "(tổng hợp từng vế trước rồi nối theo `join_on`, tránh nhân bản dòng). "
-            "Dùng khi câu hỏi đòi hỏi kết hợp chỉ tiêu từ 2-3 dataset (truyền vế thứ 3 vào `extra_legs` nếu cần)."
+            "Dùng khi câu hỏi đòi hỏi kết hợp chỉ tiêu từ 2-3 dataset (truyền vế thứ 3 vào `extra_legs` nếu cần). "
+            "Với Top N kèm chỉ tiêu bổ sung, dùng chỉ tiêu xếp hạng ở left, chọn LEFT JOIN, "
+            "nhóm mỗi vế chỉ theo join_on và đặt thứ tự cùng giới hạn ở ngoài."
         ),
         "parameters": {
             "type": "object",
@@ -280,7 +282,16 @@ class ReportBackend:
         return bool(self.grant(user).get("reports") or self.grant(user).get("semantic_datasets"))
 
     def allowed(self, user):
-        return {k: v for k, v in self.reports.items() if k in self.grant(user).get("reports", [])}
+        grant = self.grant(user)
+        shared = grant is self.grants.get("*")
+        return {
+            key: report for key, report in self.reports.items()
+            if key in grant.get("reports", [])
+            and not (shared and report.get("requires_explicit_grant"))
+        }
+
+    def report_for_tool(self, name, user):
+        return self.allowed(user).get(self._report_by_tool.get(name))
 
     def read(self, relative):
         path = (self.root / relative).resolve()
@@ -444,7 +455,11 @@ class ReportBackend:
                 has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
                 for cue in exclude_cues
             )
-            if not matched_cue and not excluded and (include_retired_fallback or not report.get("retired_when_semantic")) and q_uni:
+            allow_metadata_match = (
+                not report.get("require_cue_match")
+                and (include_retired_fallback or not report.get("retired_when_semantic"))
+            )
+            if not matched_cue and not excluded and allow_metadata_match and q_uni:
                 meta_text = f"{report.get('title', '')} {report.get('tool_description', '')}"
                 r_tokens_all = _tokenize(meta_text, include_bigrams=True, drop_stopwords=True)
                 r_uni = {t for t in r_tokens_all if "_" not in t}
@@ -578,9 +593,11 @@ class ReportBackend:
             hints["requested_projection_by_dataset"] = contract_projections
         return result
 
-    def _wants_cross_dataset_join(self, question: str, history=(), user=None) -> bool:
+    def _wants_cross_dataset_join(self, question: str, history=(), user=None, *, seed=None) -> bool:
         if not question or not _JOIN_INTENT_RE.search(question):
             return False
+        if isinstance(seed, dict) and isinstance(seed.get("context_hints"), dict):
+            return bool(seed["context_hints"].get("available_joins"))
         scoring = self.semantic_datasets_for(user, include_cues=True) if user is not None else []
         if len(scoring) < 2:
             return False
@@ -592,13 +609,13 @@ class ReportBackend:
         )
         return bool(hints.get("available_joins"))
 
-    def model_specs(self, question="", history=(), user=None, *, prior_state=None):
+    def model_specs(self, question="", history=(), user=None, *, prior_state=None, seed=None):
         """Return a pruned, typed tool subset tailored to grants and config cues."""
         grant = self.grant(user) if user is not None else {}
         has_semantic = bool(grant.get("semantic_datasets"))
         has_reports = bool(grant.get("reports"))
         allow_semantic = has_semantic if user is not None else True
-        include_join = has_semantic and self._wants_cross_dataset_join(question, history=history, user=user)
+        include_join = has_semantic and self._wants_cross_dataset_join(question, history=history, user=user, seed=seed)
         if has_semantic and not has_reports:
             base = [s for s in self.specs if s["function"]["name"] == "search_semantic_datasets"] + [STRUCTURED_SEMANTIC_SPEC]
             if include_join:
@@ -690,6 +707,8 @@ class ReportBackend:
             start, end = date.fromisoformat(args["date_from"]), date.fromisoformat(args["date_to"])
             max_span = int(report.get("max_date_span_days", 62))
             if not 0 <= (end - start).days <= max_span:
+                raise ValueError("filters")
+            if report.get("require_same_calendar_year") and (start.year != end.year or end > date.today()):
                 raise ValueError("filters")
 
     async def _probe_distinct_filter_values(self, contract: dict, plan: dict, erp_user_id: int, limits, *, question: str = "") -> str:
@@ -1333,6 +1352,20 @@ class ReportBackend:
         source = self.report_source(report)
         if name == "describe_table":
             return {"schema": self.schema(report), "sources": [source]}
+        return await self._run_report(report, args, user, limits)
+
+    async def export_report(self, name, args, user, limits):
+        report = self.report_for_tool(name, user)
+        cap = (report or {}).get("max_excel_rows")
+        if (not isinstance(cap, int) or not 1 <= limits.rows <= min(cap, 10000)
+                or self.grant(user) is self.grants.get("*")):
+            return None
+        self.validate(name, args)
+        return await self._run_report(report, args, user, limits, for_excel=True)
+
+    async def _run_report(self, report, args, user, limits, *, for_excel=False):
+        report_id = report["id"]
+        source = self.report_source(report)
         # SQL/identifiers never come from the model. Each report declares its binding order.
         bindings = dict(args, user_id=self.grant(user)["erp_user_id"], row_limit=limits.rows + 1)
         sql = self.read(report["query_file"])
@@ -1379,7 +1412,7 @@ class ReportBackend:
         }
         if report.get("next_step_note"):
             result["next_step_note"] = report["next_step_note"]
-        while rows and len(json.dumps(result, default=str, ensure_ascii=False)) > limits.result_chars:
+        while not for_excel and rows and len(json.dumps(result, default=str, ensure_ascii=False)) > limits.result_chars:
             rows.pop()
             result.update(returned_rows=len(rows), has_more=True)
         return result

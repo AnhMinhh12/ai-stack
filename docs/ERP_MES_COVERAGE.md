@@ -1,9 +1,27 @@
 # Ma trận độ phủ và Bản đồ dữ liệu trợ lý ERP/MES
 
+## Hồi quy định tuyến tồn kho ngày 11/12/2026
+
+Bản staging 69 hợp đồng và 21 báo cáo đạt **162/175 ca live backend**, gồm **93/104 ca khớp SQL tham chiếu**. KHOTP02 khớp 2/2 nhóm, sổ phát sinh khớp 23/23 nhóm và báo cáo tồn theo vị trí khớp 50 dòng xem trước. Ca tổng tồn theo kho và ĐVT chọn đúng nguồn nhưng trượt đối soát toàn tập với 50/92 nhóm xem trước. Nghiệm thu tải Excel trên Open WebUI còn mở. [Bằng chứng](evidence/ERP-STOCK-ROUTING-20261211/README.md)
+
+## Hồi quy Top N khi JOIN ngày 10/12/2026
+
+Compiler áp giới hạn sau JOIN. Khi yêu cầu Top N kèm chỉ tiêu, backend giữ tập xếp hạng và cấp dữ liệu theo khóa. Trên Open WebUI, Top 3 MES khớp thứ tự SQL trong một bảng. Lượt Top 5 ba vế khớp Excel về phút dừng và sản lượng theo ĐVT, với các bảng bổ sung còn có thứ tự riêng. Ca ngoài MES khớp tập Top 3 khách và thứ tự SQL. Bản sửa đạt **150/150 unit**, **175/175 dry-run** và kiểm cấu hình **7 role**. Công thức OEE và khả dụng trên màn MES vẫn mở. [Bằng chứng JOIN](evidence/ERP-RANKED-JOIN-20261210/README.md)
+
+Lượt live toàn bộ bản 21 báo cáo đạt **162/175**. Ca Top 5 hai vế đạt, ca ba vế còn thiếu sản lượng. [Kết quả live](evidence/ERP-STAGING-69-21-LIVE-20261210/README.md)
+
+## Nghiệm thu tồn theo vị trí ngày 10/12/2026
+
+Staging có **69 hợp đồng và 21 báo cáo**. Ca KHOTP00 kỳ 01–07/12 khớp **9.376/9.376 dòng** 3SERP–SQL–XLSX, gồm khóa vật tư–vị trí–ĐVT, tồn đầu, nhập, xuất và tồn cuối. Open WebUI xem trước 50 dòng. Grant đích danh được thu hồi sau kiểm thử. [Kết quả và phạm vi](evidence/ERP-STOCK-BY-LOCATION-20261210/README.md)
+
+## Kết quả live backend ngày 10/12/2026
+
+Bản 69 đạt **162/174 (93,1%)** qua vLLM và ERP DB chỉ đọc. Có **84/92** ca SQL theo quyền và **8/10** ca SQL legacy khớp. Holdout đạt **68/78**. Trong 13 ca từng trượt hai lượt ở bản 68, 7 ca đạt ở lượt này. [Bằng chứng và phân tích 12 ca chưa đạt](evidence/ERP-STAGING-69-LIVE/README.md)
+
 ## Trạng thái ngày 08/12/2026
 
 - **Runtime staging:** 69 hợp đồng, 20 báo cáo, 69 điểm Qdrant. Open WebUI, vLLM và Qdrant healthy. [Kiến trúc ERP](erp.md)
-- **Kiểm thử bản 69:** 148/148 unit test, 174/174 Golden dry-run, 13/13 PostgreSQL cô lập. Bộ 174 ca có 92 ca SQL theo phạm vi quyền, 10 ca SQL legacy và 72 ca không có SQL tham chiếu. Lần live toàn bộ gần nhất đạt 156/173 trên bản 68 hợp đồng. [Kết quả live bản 68](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
+- **Kiểm thử bản 69:** 148/148 unit test, 174/174 Golden dry-run, 13/13 PostgreSQL cô lập. Bộ 174 ca có 92 ca SQL theo phạm vi quyền, 10 ca SQL legacy và 72 ca không có SQL tham chiếu. Đến ngày 08/12, lượt live toàn bộ gần nhất đạt 156/173 trên bản 68 hợp đồng. [Kết quả live bản 68](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
 - **Qua giao diện:** vị trí trống khớp số đếm, 10 mã đầu và Excel 3.390/3.390. QM4 khớp Excel 133/133. Hai đợt dùng grant tạm được thu hồi sau kiểm thử. [Nghiệm thu vị trí trống](#mốc-chốt-độ-phủ-trên-3serp-chính-ngày-08122026)
 - **Nguồn theo catalog:** 143 bảng được tham chiếu trực tiếp trong 69 hợp đồng và 20 báo cáo, tăng thêm `cdbsp` so với mốc 142. Số 475 bảng có dữ liệu thuộc kiểm kê ngày 05/12. [Đối chiếu menu và nguồn](evidence/ERP-PRIMARY-MENU-AUDIT/README.md)
 - **Ưu tiên nghiệp vụ:** tối ưu tồn theo vị trí để chạy trong giới hạn staging, đối chiếu nguồn ngày nhập tuổi lô và công thức đóng đơn SO, rồi xác nhận màn MES và GL thực tế. Ca quyền theo tài khoản để ở đợt riêng. [Kế hoạch](PLAN.md#3-việc-còn-mở-tiếp-theo)
@@ -141,7 +159,7 @@ Các lỗ hổng kỹ thuật đã khóa ở backend và kiểm thử đơn vị
 | Lớp bằng chứng | Phạm vi đã kiểm kê hoặc kiểm tra |
 | --- | --- |
 | Menu 3SERP chính | 128 mục trong phạm vi đối chiếu nguồn của phiên khảo sát. Trong đó 16 mục có dấu vết trong nguồn trực tiếp, 65 có cả dấu vết trong và ngoài, 17 chỉ ngoài, 30 chưa có đầu mối theo phương pháp hiện tại. |
-| Tài sản chatbot | 69 hợp đồng và 20 báo cáo đều có ca đích và SQL tham chiếu được khai báo trong Golden Eval. Kết quả live toàn bộ gần nhất của bản 68 hợp đồng là 156/173 ở phiên bản đã ghi nhận. |
+| Tài sản chatbot | 69 hợp đồng và 20 báo cáo đều có ca đích và SQL tham chiếu được khai báo trong Golden Eval. Kết quả live toàn bộ tại mốc 08/12 là 156/173 trên bản 68 hợp đồng. |
 | Nghiệp vụ có bằng chứng mới | Vị trí kho trống đã khớp toàn bộ mã 3SERP–SQL tại KHOTP00 và KHOTP01. Tồn theo vị trí KHOTP00 kỳ 01–07/12 khớp 9.376/9.376 dòng 3SERP–SQL. QM4 đã khớp Excel 133/133 qua Open WebUI theo câu hỏi và kỳ kiểm thử. |
 
 | Thứ tự kiểm chứng | Điều kiện để chốt nghiệp vụ |
@@ -276,3 +294,4 @@ Sau khi chuẩn hóa tách thực thể `entities.py` (`ma_kh` / `ma_vt`), bổ 
 ## Kiến trúc và kiểm thử
 
 Xem [kiến trúc ERP](erp.md) để tra pipeline, ngữ cảnh, trạng thái và xuất file. Các lệnh đồng bộ, kiểm thử và triển khai nằm trong [checklist thay đổi ERP](ERP_CHANGE_CHECKLIST.md#4-kiểm-thử-trước-triển-khai).
+/

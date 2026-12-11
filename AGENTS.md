@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc với repo chatbot HTMP
 
-> Rà soát ngày 08/12/2026.
+> Rà soát ngày 11/12/2026.
 
 Đọc [README.md](README.md) để nắm kiến trúc và [RUNBOOK.md](RUNBOOK.md) khi công việc liên quan vận hành. Với thay đổi ERP/MES, xem [quy trình kiểm tra](docs/ERP_CHANGE_CHECKLIST.md). Khi sửa, giới hạn phạm vi theo model, profile và đường xử lý đã xác định.
 
@@ -19,15 +19,15 @@ Thực hiện từ gốc repo.
 
 | Lệnh | Trạng thái xác minh |
 | --- | --- |
-| `python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture` | Đã chạy, 148/148 test đạt trên bản 69 hợp đồng ngày 08/12. |
-| `python3 scripts/generate_erp_grants.py --check` | Đã chạy, xác nhận 7 role phòng ban hợp lệ với 69 dataset và 20 báo cáo. |
-| `python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0` | Đã chạy, 174/174 ca đạt với fixture tổng hợp ngày 08/12. |
+| `python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture` | Đã chạy, 152/152 test đạt trên bản 69 hợp đồng + 21 báo cáo ngày 11/12. |
+| `python3 scripts/generate_erp_grants.py --check` | Đã chạy, xác nhận 7 role phòng ban hợp lệ với 69 dataset và 21 báo cáo. |
+| `python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0` | Đã chạy, 175/175 ca đạt với fixture tổng hợp ngày 11/12. |
 | `docker cp scripts/sync_semantic_qdrant.py open-webui:/tmp/sync_semantic_qdrant.py && docker exec -e HTMP_AGENT_ROOT=/app/backend open-webui python3 -B /tmp/sync_semantic_qdrant.py && docker exec open-webui rm -f /tmp/sync_semantic_qdrant.py` | Đã upsert 69 điểm (`dim=1024`, `BAAI/bge-m3`) ngày 08/12. Dùng `--recreate` khi có yêu cầu phải tạo lại collection. |
 | `docker cp scripts/eval_erp_golden.py open-webui:/tmp/eval_erp_golden.py && docker cp scripts/generate_erp_grants.py open-webui:/tmp/generate_erp_grants.py && docker exec open-webui env HTMP_AGENT_ROOT=/app/backend python3 -B /tmp/eval_erp_golden.py --suite all --live --model-url http://vllm:8000/v1/ && docker exec open-webui rm -f /tmp/eval_erp_golden.py /tmp/generate_erp_grants.py` | Đã chạy ngày 2026-12-04 sau Qdrant sync + restart `open-webui`: **166/171 (`0.971`)** (`17/17` golden, `14/14` role RBAC, `63/65` random, `72/75` holdout; `scoped_sql_reference` **86/89** phủ đủ 66/66 dataset & 20/20 báo cáo, `legacy_sql_reference` **10/10**). |
 | `bash scripts/test_erp_agent_postgres.sh` | Đã chạy, 13/13 kiểm thử SQL trên container PostgreSQL 15 cô lập với dữ liệu tổng hợp đạt (kèm `66/66` `PG EXPLAIN PASS` live). |
 | `docker compose version`, `docker compose ps` | Đã xác minh trên Ubuntu. Chỉ vận hành/restart container theo phạm vi được phép. |
 
-Mốc live toàn bộ gần nhất là 156/173 của bản 68 hợp đồng. Mốc 166/171 của bản 66 hợp đồng được giữ để đối chiếu lịch sử. Bản 69 đã xác nhận ba ca vị trí trống qua Open WebUI, gồm Excel 3.390/3.390 mã. Chưa chạy live toàn bộ bản 69. [Bằng chứng](docs/ERP_MES_COVERAGE.md)
+Mốc live backend toàn bộ gần nhất là 162/175 của bản 69 hợp đồng và 21 báo cáo ngày 11/12 (SQL tham chiếu 93/104). Ngày 11/12 đã tối ưu độ trễ tra cứu đơn (xử lý `title_generation` cục bộ không gọi GPU, chạy `retrieve()` qua `asyncio.to_thread`, sửa đếm đa thực thể bỏ `ngay_*` và mở `direct_render`/trả thẳng sau Round 1 cho câu đơn hoàn tất): đo live backend ca MOQ giảm từ **16,52 s → 5,06 s** (1 luồng warm) và **16,56–23,44 s → 4,96–5,94 s** (3 luồng đồng thời), cắt từ 3 xuống 1 lượt Qwen. Các mốc 162/174 (10/12), 156/173 (bản 68) và 166/171 (bản 66) được giữ để đối chiếu lịch sử. [Nhật ký](docs/PLAN.md) · [Bằng chứng](docs/ERP_MES_COVERAGE.md)
 
 ## Quy tắc làm việc
 
@@ -35,4 +35,6 @@ Mốc live toàn bộ gần nhất là 156/173 của bản 68 hợp đồng. M�
 - Mặc định bắt đầu bằng đọc code và test cục bộ. Xác định quyền trước khi truy cập ERP/DB thật, gọi endpoint nội bộ, đổi cấu hình, restart hoặc triển khai. Giữ nguyên thay đổi đang có của người dùng. Commit và push theo yêu cầu.
 - Backend quyết định quyền, phạm vi dữ liệu và hợp đồng truy vấn; mọi quy ước chuẩn hóa và mở rộng (`cues`, `secondary_cues`, `param_schema`, `presentation`, `direct_render`, `person_lookup`, `alternate_filter_fields`, `field_labels`, `value_aliases`, `default_dimensions`, `default_metrics`, `bounded_date_fields`, `alternate_date_field`, `alternate_date_label`, `parent_prefix_fallback`, `next_step_note`, `notes`) khai báo trong [erp-agent.json](config/erp-agent.json), không thêm `if/else` đặc thù theo tên dataset/report trong code Python. Giữ riêng trạng thái rỗng, số 0, lỗi, thiếu quyền và dữ liệu bị cắt; không để LLM tự tính ước lượng khi chưa có công thức backend.
 - Trước khi thêm/sửa hợp đồng hoặc báo cáo mới, phải đối chiếu màn hình 3SERP thật (kể cả các cột ngày trên lưới chi tiết như `ct91.ngay_yc` *Ngày nhận hàng* khác `ph91.ngay_ct` *Ngày lập*), thêm ca vào [eval_erp_golden.py](scripts/eval_erp_golden.py), và **bắt buộc `docker compose restart open-webui`** sau khi sửa `erp_ai/` hoặc `config/` (tiến trình `uvicorn` không tự nạp lại module Python đã import khi chạy qua bind mount). Không nhồi thêm luật đặc thù vào `SYSTEM` prompt để bù cho giới hạn suy luận đa bước của `qwen2.5-14b`.
+- **Ghi lại mọi thay đổi.** Trước khi báo hoàn tất, thêm hoặc cập nhật mục có ngày `DD/MM/YYYY` trong [nhật ký dự án](docs/PLAN.md). Ghi lý do, thay đổi và phạm vi ảnh hưởng, kết quả kiểm tra, phần còn mở và link bằng chứng khi có. Nếu thay đổi chưa được triển khai hoặc chưa kiểm live, ghi đúng trạng thái. Cập nhật tài liệu đang mô tả phần bị ảnh hưởng như README, RUNBOOK, ma trận ERP/MES hoặc skill tương ứng. Thay đổi nhỏ ghi một dòng ở mốc ngày hiện có.
+- **Chống chắp vá ERP/MES.** Dùng ca lỗi để tái hiện, tìm điểm sai đầu tiên và mô tả nhóm yêu cầu cùng nguyên nhân. Rà cơ chế hiện có và nơi dùng chung trước khi sửa. Đặt quy tắc tại tầng sở hữu nghiệp vụ theo [checklist](docs/ERP_CHANGE_CHECKLIST.md#chống-chắp-vá). Hồi quy một biến thể và một luồng dùng chung ngoài ca gốc khi có, rồi nêu phạm vi đã xác minh.
 - Dùng `$chatbot-debug` để truy vết lỗi, `$chatbot-eval` để đánh giá trước/sau, và `$sql-review` để rà truy vấn và quyền dữ liệu. Skill nằm trong `.agents/skills/`.

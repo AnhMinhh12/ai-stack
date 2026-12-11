@@ -5,7 +5,7 @@ import calendar
 import re
 
 from .semantic_catalog import extract_source_tables
-from .semantic_query import MAX_OR_BRANCHES, PlanError
+from .semantic_query import MAX_OR_BRANCHES, PlanError, build_join_output_layout
 from .semantic_retriever import has_word_cue, normalize_text
 
 _MONTH = re.compile(r'\b(?:tháng|thang)\s*(\d{1,2})\s*(?:/|[-.]|\s+(?:năm|nam)\s+|\s+)(\d{4})\b', re.I)
@@ -23,7 +23,7 @@ _EXPLICIT_DATE_OR_YEAR = re.compile(
 )
 _GROUP_START = re.compile(r"\btheo (?:tung |moi )?")
 _GROUP_TAIL_CUT = re.compile(
-    r"\b(?:tinh tong|tinh so|tinh trung binh|cho biet|kiem tra|xep top|sap xep|trong thang|trong nam|trong quy|trong khoang|tu ngay|den ngay|tu \d|den \d|ngay \d|thang \d|nam \d|cua khach|cua ma|cua nha|cua may|tai kho|o kho|voi dieu kien|hieu luc|so sanh)\b"
+    r"\b(?:tinh tong|tinh so|tinh trung binh|cho biet|kiem tra|xep top|sap xep|trong thang|trong nam|trong quy|trong khoang|trong he thong|tu ngay|den ngay|tu \d|den \d|ngay \d|thang \d|nam \d|cua khach|cua ma|cua nha|cua may|tai kho|o kho|voi dieu kien|hieu luc|so sanh)\b"
     r"|,\s*(?:tinh|cho|kiem|xep|sap|gom|bao gom|neu)\b"
     r"|[.!?](?:\s|$)|\b(?:va\s+)?xuat\s+(?:toan bo\s+)?(?:ket qua\s+)?ra\s+excel\b"
 )
@@ -336,21 +336,23 @@ def requested_turn_metrics(question: str, candidate_contracts: list[tuple[str, d
     contracts_only = [c for _, c in candidate_contracts]
     verb_metrics = _requested_metrics(text, contracts_only, field_catalog)
 
-    alias_phrases: dict[str, set[str]] = {}
     metric_to_datasets: dict[str, set[str]] = {}
     for ds_id, contract in candidate_contracts:
         for field, metric in (contract.get("metrics") or {}).items():
-            if not isinstance(metric, dict):
-                continue
-            metric_to_datasets.setdefault(field, set()).add(ds_id)
-            meta = field_catalog.get(field) or {}
-            for alias in meta.get("request_aliases") or ():
-                if isinstance(alias, str) and alias.strip():
-                    norm_alias = normalize_text(alias)
-                    if norm_alias:
-                        alias_phrases.setdefault(norm_alias, set()).add(field)
+            if isinstance(metric, dict):
+                metric_to_datasets.setdefault(field, set()).add(ds_id)
+    matched_metrics = verb_metrics | _requested_metric_aliases(text, metric_to_datasets, field_catalog)
+    return {m: metric_to_datasets[m] for m in matched_metrics if m in metric_to_datasets}
 
-    matched_metrics = set(verb_metrics)
+
+def _requested_metric_aliases(text, fields, field_catalog):
+    alias_phrases: dict[str, set[str]] = {}
+    for field in fields:
+        for alias in (field_catalog.get(field) or {}).get("request_aliases") or ():
+            if isinstance(alias, str) and (phrase := normalize_text(alias)):
+                alias_phrases.setdefault(phrase, set()).add(field)
+
+    matched_metrics = set()
     if alias_phrases:
         pattern = "|".join(re.escape(p) for p in sorted(alias_phrases, key=len, reverse=True))
         for match in re.finditer(rf"\b(?:{pattern})\b", text):
@@ -359,7 +361,7 @@ def requested_turn_metrics(question: str, candidate_contracts: list[tuple[str, d
             fields = alias_phrases[match[0]]
             if len(fields) == 1:
                 matched_metrics.add(next(iter(fields)))
-    return {m: metric_to_datasets[m] for m in matched_metrics if m in metric_to_datasets}
+    return matched_metrics
 
 
 def missing_turn_metrics(
@@ -430,7 +432,32 @@ def missing_turn_metrics(
 
 def requested_projection(question: str, contracts: list[dict], catalog: dict) -> tuple[set[str], set[str]]:
     text = normalize_text(question).rstrip("?.!").rstrip()
-    return _requested_groups(text, contracts, catalog), _requested_metrics(text, contracts, catalog)
+    groups = _requested_groups(text, contracts, catalog)
+    metrics = _requested_metrics(text, contracts, catalog)
+    if groups:
+        fields = {field for contract in contracts for field in contract.get("metrics") or {}}
+        metrics.update(_requested_metric_aliases(text, fields, catalog))
+    return groups, metrics
+
+
+def require_grouped_metric_source(question: str, plan: dict, projections: dict, contracts: dict) -> None:
+    """Reject a first grouped lookup that conflicts with an explicit grain and metric."""
+    text = normalize_text(question)
+    sources: dict[str, list[str]] = {}
+    for dataset, projection in projections.items():
+        grain_cues = contracts[dataset].get("grain_cues") or ()
+        if projection["dimensions"] and any(has_word_cue(text, cue) for cue in grain_cues):
+            for metric in projection["metrics"]:
+                sources.setdefault(metric, []).append(dataset)
+    if len(sources) != 1:
+        return
+    metric, datasets = next(iter(sources.items()))
+    if metric not in (contracts.get(plan["dataset"], {}).get("metrics") or {}):
+        raise RequestPlanError(
+            "requested_metric_source_not_preserved",
+            f"Nguồn đã chọn không có chỉ tiêu {metric}. "
+            f"Chọn một dataset có chỉ tiêu và chiều nhóm đã nhận diện ({', '.join(datasets)}), rồi gọi lại.",
+        )
 
 
 def _require_grounded_currency_filter(question: str, plan: dict, contract: dict) -> None:
@@ -575,6 +602,131 @@ def require_semantic_request(
     for plan, contract in zip(plans, contracts):
         _require_grounded_currency_filter(question, plan, contract)
         _require_grounded_codes(question, plan, contract, catalog, inherited_codes)
+
+
+def _ranked_enrichment_request(question: str):
+    text = normalize_text(question)
+    ranking, separator, _ = text.partition(" kem ")
+    match = re.search(r"\btop\s+(\d{1,3})\b", ranking)
+    if separator and match and not re.search(r"\b(?:chi(?! tieu\b)|phai co|du dieu kien)\b", text):
+        return ranking, int(match[1])
+    return None
+
+
+def require_ranked_anchor(question: str, plan: dict, config: dict, verified: list[dict]) -> None:
+    """Establish the requested ranking before standalone enrichment calls."""
+    request = _ranked_enrichment_request(question)
+    if not request:
+        return
+    ranking, cap = request
+    catalog = config.get("field_catalog") or {}
+    metrics = {name for contract in (config.get("semantic_contracts") or {}).values()
+               for name in (contract.get("metrics") or {})}
+    fields = {
+        name for name in metrics if (definition := catalog.get(name))
+        if any(has_word_cue(ranking, normalize_text(cue))
+               for cue in [definition.get("label", ""), *definition.get("request_aliases", ())] if cue)
+    }
+    if len(fields) != 1:
+        return
+    field = next(iter(fields))
+
+    def ranks(candidate):
+        if not isinstance(candidate, dict):
+            return False
+        ordering = candidate.get("order_by") or []
+        return (candidate.get("limit") == cap and field in (candidate.get("metrics") or ())
+                and isinstance(ordering, list) and bool(ordering)
+                and isinstance(ordering[0], dict) and ordering[0].get("field") == field)
+
+    if ranks(plan):
+        return
+    for item in verified:
+        result = item.get("result") or {}
+        rows = result.get("rows") or []
+        if not rows or len(rows) > cap or (len(rows) < cap and result.get("has_more")):
+            continue
+        arguments = item.get("arguments") or {}
+        if item.get("tool") == "query_semantic_join" and field in rows[0]:
+            return
+        if item.get("tool") == "query_semantic_plan":
+            candidate = arguments.get("plan_json", arguments)
+            if isinstance(candidate, str):
+                import json
+                candidate = json.loads(candidate)
+            if ranks(candidate):
+                return
+    raise RequestPlanError(
+        "ranked_anchor_required",
+        f"Trước hết lấy Top {cap} theo {field} ở tập dữ liệu có chỉ tiêu đó, "
+        "rồi tra chỉ tiêu bổ sung theo đúng các mã đã xác minh. Có thể dùng LEFT JOIN với tập xếp hạng ở left.",
+    )
+
+
+def preserve_ranked_enrichment(question: str, plan: dict, config: dict) -> None:
+    """Preserve entity rank for explicit Top N requests with attached metrics."""
+    request = _ranked_enrichment_request(question)
+    if not request:
+        return
+    ranking, cap = request
+    legs = [plan["left"], plan["right"], *plan.get("extra_legs", [])]
+    key = plan["join_on"]
+    layout = build_join_output_layout(legs, key)
+    ordering = plan.get("order_by")
+    left_metrics = layout["leg_metric_outputs"][0]
+    if isinstance(ordering, list) and ordering and isinstance(ordering[0], dict):
+        sort_field = ordering[0].get("field")
+    else:
+        sort_field = left_metrics[0] if ordering is None and left_metrics else None
+    catalog = config.get("field_catalog") or {}
+    contracts = config.get("semantic_contracts") or {}
+    unscoped_units = {
+        unit
+        for leg in legs
+        for metric in leg.get("metrics", ())
+        if (unit := contracts.get(leg.get("dataset"), {}).get("metrics", {}).get(metric, {}).get("unit_dimension"))
+        and unit != key
+        and not any(f.get("field") == unit and f.get("op") == "eq" for f in leg.get("filters", ()))
+    }
+    if unscoped_units:
+        raise RequestPlanError(
+            "ranked_enrichment_unit_required",
+            f"Chỉ tiêu bổ sung cần tách theo {', '.join(sorted(unscoped_units))}. "
+            "Dùng đơn vị tường minh nếu yêu cầu đã nêu. Nếu chỉ tiêu xếp hạng đã cùng đơn vị, lấy Top N trước, "
+            "sau đó tra chỉ tiêu bổ sung theo từng đơn vị trên đúng tập mã Top N bằng query_semantic_plan. "
+            "Nếu chỉ tiêu xếp hạng có nhiều đơn vị, hỏi rõ đơn vị áp dụng.",
+        )
+    ranking_fields = {
+        name for index, field, name in layout["metric_sources"]
+        if any(has_word_cue(ranking, label) for label in _field_names(
+            field, contracts.get(legs[index].get("dataset"), {}), catalog
+        ))
+    }
+    # A unique metric named in the ranking clause determines the anchor,
+    # independently of how the model arranged the enrichment legs.
+    if (len(ranking_fields) == 1 and all(leg.get("dimensions") == [key] for leg in legs)
+            and len(ordering or []) <= 1 and 1 <= cap <= config.get("limits", {}).get("rows", 50)):
+        metric = next(iter(ranking_fields))
+        index, field, _ = next(source for source in layout["metric_sources"] if source[2] == metric)
+        direction = "asc" if re.search(r"\b(?:(?:thap|it|nho|ngan) nhat|tang dan)\b", ranking) else "desc"
+        anchored = [legs[index], *(leg for offset, leg in enumerate(legs) if offset != index)]
+        plan.update(left=anchored[0], right=anchored[1], join_type="left", limit=cap)
+        if len(anchored) == 3:
+            plan["extra_legs"] = anchored[2:]
+        anchored_metrics = build_join_output_layout(anchored, key)["metric_sources"]
+        output = next(output for leg_index, name, output in anchored_metrics if leg_index == 0 and name == field)
+        plan["order_by"] = [{"field": output, "direction": direction}]
+        return
+    if (plan.get("join_type") != "left" or any(leg.get("dimensions") != [key] for leg in legs)
+            or sort_field not in left_metrics or (ranking_fields and sort_field not in ranking_fields)
+            or plan.get("limit") != cap):
+        target = f" ({', '.join(sorted(ranking_fields))})" if ranking_fields else ""
+        raise RequestPlanError(
+            "ranked_enrichment_not_preserved",
+            f"Đặt tập gốc chứa chỉ tiêu xếp hạng{target} ở left, dùng LEFT JOIN, "
+            f"dimensions=[{key}] ở mọi vế và order_by/limit={cap} ở ngoài. "
+            "Đưa các chỉ tiêu bổ sung vào right và extra_legs để mỗi mã có một dòng.",
+        )
 
 
 def is_intentional_ranked_request(question: str, returned_rows: int | None, plan: dict) -> bool:

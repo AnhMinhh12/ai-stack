@@ -50,6 +50,9 @@ class GoldenCase:
     reconcile_sql: str = ""
     reconcile_check: Callable[[dict[str, Any], list[dict[str, Any]]], tuple[bool, str]] | None = None
     reconcile_scoped: bool = False
+    reconcile_complete_excel: bool = False
+    reconcile_timeout_ms: int = 10000
+    dry_report_args: tuple[tuple[str, str], ...] = ()
     dry_dimensions: tuple[str, ...] = ()
     dry_metrics: tuple[str, ...] = ()
     dry_equalities: tuple[tuple[str, str], ...] = ()
@@ -351,7 +354,9 @@ def _check_ba_thanh_month(result: dict[str, Any], db_rows: list[dict[str, Any]])
     return expected_prs.issubset(pr_nos), f"agent prs={len(pr_nos)} vs sql prs={len(expected_prs)}"
 
 
-def _exact_semantic_rows(dataset: str, *fields: str, fixed_fields: dict[str, str] | None = None):
+def _exact_semantic_rows(
+    dataset: str, *fields: str, fixed_fields: dict[str, str] | None = None, allow_complete_excel: bool = False,
+):
     def projection(rows):
         def normalize(value):
             if isinstance(value, str):
@@ -370,8 +375,12 @@ def _exact_semantic_rows(dataset: str, *fields: str, fixed_fields: dict[str, str
             return False, "missing semantic result"
         rows = evidence.get("rows") or []
         if evidence.get("status") == "partial" or evidence.get("has_more"):
-            return False, f"truncated semantic result: returned={len(rows)}, reference={len(db_rows)}"
-        if evidence.get("status") not in ("complete", "empty"):
+            tables = [block for block in result.get("blocks", []) if block.get("type") == "table"]
+            full = tables[0].get("excel_rows") if allow_complete_excel and len(tables) == 1 else None
+            if not full:
+                return False, f"truncated semantic result: returned={len(rows)}, reference={len(db_rows)}"
+            rows = full
+        elif evidence.get("status") not in ("complete", "empty"):
             return False, "incomplete semantic result"
         if evidence.get("total_rows") not in (None, len(rows)):
             return False, "semantic total differs from returned row count"
@@ -749,6 +758,23 @@ def build_random_cases() -> list[GoldenCase]:
             expected_statuses=("answered", "partial"),
             expected_tools=("query_semantic_plan",),
             expected_dataset="inventory_stock_lots",
+            dry_dimensions=("warehouse", "unit"),
+            dry_metrics=("stock_qty",),
+            reconcile_sql=(
+                "SELECT c.ma_kho AS warehouse, coalesce(v.dvt, '') AS unit, sum(c.ton13) AS stock_qty "
+                "FROM public.cdvt13 c LEFT JOIN public.dmvt v ON v.ma_vt = c.ma_vt "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE coalesce(c.ton13, 0) <> 0 "
+                "AND (coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_stocks, '') = '' OR c.ma_kho = ANY(string_to_array(u.ds_stocks, ','))) "
+                "GROUP BY 1, 2"
+            ),
+            reconcile_check=_exact_semantic_rows(
+                "inventory_stock_lots", "warehouse", "unit", "stock_qty", allow_complete_excel=True,
+            ),
+            reconcile_scoped=True,
+            reconcile_complete_excel=True,
+            forbidden_datasets=("warehouse_stock_detail_ledger",),
+            forbidden_tools=("query_warehouse_stock_by_location",),
         ),
         GoldenCase(
             case_id="rand_warehouse_transfer_oct2026",
@@ -2055,6 +2081,67 @@ def build_holdout_cases() -> list[GoldenCase]:
             ),
             reconcile_check=_exact_semantic_rows("warehouse_location_master", "warehouse", "location_count"),
             reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_warehouse_stock_by_location",
+            question="Báo cáo tồn theo vị trí toàn kho KHOTP00 từ 2026-12-01 đến 2026-12-07.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_warehouse_stock_by_location",),
+            expected_report="warehouse_stock_by_location",
+            dry_report_args=(("warehouse", "KHOTP00"), ("date_from", "2026-12-01"), ("date_to", "2026-12-07")),
+            reconcile_sql="""
+                WITH params AS (
+                     SELECT k.ma_kho AS warehouse, DATE '2026-12-01' AS date_from,
+                            DATE '2026-12-07' AS date_to, k.ma_dvcs AS branch
+                     FROM public.dmkho k
+                     JOIN public.userinfo u ON u.user_id = %(erp_user_id)s
+                     WHERE k.ma_kho = 'KHOTP00'
+                       AND (coalesce(u.is_super, 0) = 1 OR (
+                           string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, ''), ',')
+                              && string_to_array(coalesce(u.ds_branchs, ''), ',')
+                           AND (coalesce(u.ds_stocks, '') = '' OR k.ma_kho = ANY(string_to_array(u.ds_stocks, ',')))))
+                 ), period AS (
+                     SELECT *,public.sys_getstartdate(date_from) AS fiscal_start FROM params
+                 ), components AS (
+                     SELECT o.ma_vt, o.ma_vi_tri, sum(o.ton00) AS ton_dau, 0 AS sl_nhap,
+                            0 AS sl_xuat, sum(o.ton00) AS ton_cuoi
+                     FROM public.cdbsp o JOIN period p ON p.warehouse=o.ma_kho
+                     WHERE o.nam=extract(year FROM p.fiscal_start)
+                       AND EXISTS(SELECT 1 FROM public.dmvitri v WHERE v.ma_vi_tri=o.ma_vi_tri)
+                       AND (EXISTS(SELECT 1 FROM public.dmvt i WHERE i.ma_vt=o.ma_vt AND i.lo_yn<>0)
+                         OR EXISTS(SELECT 1 FROM public.dmkho k WHERE k.ma_kho=o.ma_kho AND k.ql_vi_tri_yn))
+                     GROUP BY o.ma_vt,o.ma_vi_tri
+                     UNION ALL
+                     SELECT m.ma_vt, m.ma_vi_tri,
+                            coalesce(sum(m.sl_nhap-m.sl_xuat) FILTER (WHERE m.ngay_ct<p.date_from AND (k.ql_vi_tri_yn OR i.lo_yn<>0)),0),
+                            coalesce(sum(m.sl_nhap) FILTER (WHERE m.ngay_ct>=p.date_from AND k.ql_vi_tri_yn),0),
+                            coalesce(sum(m.sl_xuat) FILTER (WHERE m.ngay_ct>=p.date_from AND k.ql_vi_tri_yn),0),
+                            coalesce(sum(m.sl_nhap-m.sl_xuat) FILTER (WHERE k.ql_vi_tri_yn),0)
+                     FROM public.ct70bsp m JOIN period p ON p.warehouse=m.ma_kho
+                     JOIN public.dmkho k ON k.ma_kho=m.ma_kho
+                     LEFT JOIN public.dmvt i ON i.ma_vt=m.ma_vt
+                     WHERE m.ngay_ct BETWEEN p.fiscal_start AND p.date_to
+                       AND EXISTS(SELECT 1 FROM public.dmvitri v WHERE v.ma_vi_tri=m.ma_vi_tri)
+                       AND EXISTS(SELECT 1 FROM public.ct70 l WHERE l.stt_rec=m.stt_rec AND l.ma_dvcs2=p.branch)
+                     GROUP BY m.ma_vt,m.ma_vi_tri
+                 )
+                 SELECT trim(x.ma_vt) AS ma_vt,trim(x.ma_vi_tri) AS ma_vi_tri, trim(i.dvt) AS dvt,
+                        sum(x.ton_dau) AS ton_dau,sum(x.sl_nhap) AS sl_nhap,sum(x.sl_xuat) AS sl_xuat,
+                        sum(x.ton_cuoi) AS ton_cuoi, count(*) OVER () AS total_lines
+                 FROM components x LEFT JOIN public.dmvt i ON i.ma_vt=x.ma_vt
+                 WHERE abs(x.ton_dau)+abs(x.sl_nhap)+abs(x.sl_xuat)+abs(x.ton_cuoi)<>0
+                 GROUP BY x.ma_vt,x.ma_vi_tri,i.dvt
+                 HAVING abs(sum(x.ton_dau))+abs(sum(x.sl_nhap))+abs(sum(x.sl_xuat))+abs(sum(x.ton_cuoi))<>0
+                 ORDER BY x.ma_vt,x.ma_vi_tri
+            """,
+            reconcile_check=_check_report_rows(
+                "query_warehouse_stock_by_location", ("ma_vt", "ma_vi_tri", "dvt"),
+                ("ton_dau", "sl_nhap", "sl_xuat", "ton_cuoi"), capped=True, tol=0.000001,
+            ),
+            reconcile_scoped=True,
+            reconcile_timeout_ms=45000,
         ),
         GoldenCase(
             case_id="holdout_scoped_warehouse_empty_locations",
@@ -3475,7 +3562,7 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
             if case.case_id == "holdout_join_downtime_and_oee_oct2026":
                 return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_join", "arguments": json.dumps({"left": {"dataset": "mes_downtime_lines", "dimensions": ["machine"], "metrics": ["stop_minutes"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}], "limit": 5}, "right": {"dataset": "mes_oee_daily", "dimensions": ["machine"], "metrics": ["oee_pct", "availability_pct"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]}, "join_on": "machine", "join_type": "left"})}}]}
             if case.case_id == "holdout_3way_join_machine_stop_output_oee_oct2026":
-                return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_join", "arguments": json.dumps({"left": {"dataset": "mes_downtime_lines", "dimensions": ["machine"], "metrics": ["stop_minutes"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}], "limit": 5}, "right": {"dataset": "mes_production_output", "dimensions": ["machine", "unit"], "metrics": ["complete_qty"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]}, "extra_legs": [{"dataset": "mes_oee_daily", "dimensions": ["machine"], "metrics": ["oee_pct"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]}], "join_on": "machine", "join_type": "left"})}}]}
+                return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_join", "arguments": json.dumps({"left": {"dataset": "mes_downtime_lines", "dimensions": ["machine"], "metrics": ["stop_minutes"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}], "limit": 5}, "right": {"dataset": "mes_production_output", "dimensions": ["machine"], "metrics": ["complete_qty"], "filters": [{"field": "unit", "op": "eq", "value": "PCS"}, {"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]}, "extra_legs": [{"dataset": "mes_oee_daily", "dimensions": ["machine"], "metrics": ["oee_pct"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]}], "join_on": "machine", "join_type": "left"})}}]}
             if case.expected_dataset:
                 from erp_ai.context_hints import extract_context_hints
                 ds = case.expected_dataset
@@ -3514,7 +3601,9 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
                 return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps({"dataset": case.forbidden_datasets[0], "dimensions": ["day"], "metrics": ["quantity"], "filters": [{"field": "day", "op": "gte", "value": "2026-10-01"}, {"field": "day", "op": "lte", "value": "2026-10-31"}]})}}]}
             tool = case.expected_tools[0] if case.expected_tools else "query_inventory_by_warehouse"
             args = {"material": "QC7-5146-000", "date_as_of": "2026-10-20"}
-            if tool == "query_allowed_records":
+            if case.dry_report_args:
+                args = dict(case.dry_report_args)
+            elif tool == "query_allowed_records":
                 args = {"report_id": case.expected_report or "sales_lines", "material": "QC7-5146-000", "date_from": "2026-10-01", "date_to": "2026-10-20"}
             elif tool == "query_label_serial_trace":
                 args = {"serial_code": "20220403000007445110"}
@@ -3546,7 +3635,7 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
     import httpx
     import psycopg
     from psycopg.rows import dict_row
-    from erp_ai.agent_runtime import _resolve_dsn, query as erp_query
+    from erp_ai.agent_runtime import _attach_complete_excel, _resolve_dsn, query as erp_query
 
     _load_env_defaults()
     dsn = _resolve_dsn()
@@ -3563,15 +3652,18 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
         transport = QwenClient(client, model_name)
         for case in cases:
             t0 = time.monotonic()
+            limits = Limits(**cfg["limits"])
             res = await run_agent(
                 case.question,
                 user=case.user,
                 model=transport,
                 backend=backend,
-                limits=Limits(**cfg["limits"]),
+                limits=limits,
                 history=list(case.history),
             )
             elapsed = round((time.monotonic() - t0) * 1000)
+            if case.reconcile_complete_excel:
+                await _attach_complete_excel(res, case.question, case.user, backend, limits)
             reasons = []
             reference_kind = _reference_kind(case)
             reconciliation = "unavailable" if reference_kind == "no_sql_reference" else "skipped"
@@ -3613,7 +3705,7 @@ async def _run_live_eval(cases: list[GoldenCase], model_name: str, model_url: st
                     async with await psycopg.AsyncConnection.connect(dsn, connect_timeout=10, row_factory=dict_row) as conn:
                         async with conn.cursor() as cur:
                             await cur.execute("SET TRANSACTION READ ONLY")
-                            await cur.execute("SELECT set_config('statement_timeout', '10000', true)")
+                            await cur.execute("SELECT set_config('statement_timeout', %s, true)", (str(case.reconcile_timeout_ms),))
                             params = {"erp_user_id": backend.grant(case.user)["erp_user_id"]} if case.reconcile_scoped else None
                             await cur.execute(case.reconcile_sql, params)
                             db_rows = await cur.fetchall()

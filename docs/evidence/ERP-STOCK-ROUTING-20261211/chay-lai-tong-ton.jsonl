@@ -1,0 +1,5 @@
+{"verified": 1, "tables": 1, "tool": "query_semantic_plan", "preview_status": "partial", "preview_rows": 50, "table_meta": [{"total_rows": 89, "has_more": true, "ranked_top": false}]}
+{"workbook_plan": {"dataset": "inventory_stock_lots", "dimensions": ["unit", "warehouse"], "metrics": ["stock_qty"], "order_by": [{"field": "stock_qty", "direction": "desc"}], "limit": 89}, "filter_fields": []}
+{"workbook_status": "complete", "workbook_rows": 89, "workbook_total": 89, "prefix_matches": true, "filters_match": true, "version_matches": true}
+{"case": "rand_stock_lots_top_warehouses", "status": "partial", "tools": ["query_semantic_plan"], "tool_errors": 1, "passed": true, "reference_kind": "scoped_sql_reference", "reconciliation": "passed", "reference_rows": 89, "semantic_results": [{"contract_id": "inventory_stock_lots", "status": "partial", "returned_rows": 50, "total_rows": 89}], "reasons": [], "latency_ms": 24854}
+{"summary": {"mode": "live", "model": "qwen2.5-14b", "total": 1, "passed": 1, "pass_rate": 1.0, "p50_ms": 24854, "p95_ms": 24854, "reconciliation": {"scoped_sql_reference": {"passed": 1}}}}

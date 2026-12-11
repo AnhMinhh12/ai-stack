@@ -173,7 +173,7 @@ async def query(sql, parameters, limits):
 
 async def _attach_complete_excel(result, question, user, backend, limits):
     """Expand one verified table with the same explicit grant and normalized plan."""
-    if result.get("status") != "partial" or not user:
+    if result.get("status") not in ("answered", "partial") or not user:
         return
     if "*" in backend.grants or not any(
         principal in backend.grants for principal in (str(user.get("id", "")), str(user.get("email", "")).lower())
@@ -181,15 +181,33 @@ async def _attach_complete_excel(result, question, user, backend, limits):
         return
     tables = [block for block in result.get("blocks", []) if block.get("type") == "table"]
     items = result.get("verified_results") or []
-    if len(tables) != 1 or len(items) != 1 or items[0].get("tool") != "query_semantic_plan":
+    if len(tables) != 1 or len(items) != 1:
         return
     item, table = items[0], tables[0]
     preview = item["result"]
-    total = preview.get("total_rows")
+    total = table.get("total_rows")
     if (not table.get("has_more") or table.get("ranked_top")
             or type(total) is not int or total <= len(preview["rows"])):
         return
     if table.get("source_ids") != [source["id"] for source in preview.get("sources", [])]:
+        return
+
+    if item.get("tool") != "query_semantic_plan":
+        if not requests_complete_excel(question) or total != preview.get("summary", {}).get("total_records"):
+            return
+        try:
+            full = await backend.export_report(
+                item["tool"], item["arguments"], user, _ExcelQueryLimits(total, min(limits.seconds, 20)),
+            )
+        except Exception:
+            return
+        if (full and not full["has_more"] and full["summary"].get("total_records") == total
+                and full["sources"] == preview["sources"] and len(full["rows"]) == total
+                and full["rows"][:len(preview["rows"])] == preview["rows"]):
+            table["excel_rows"] = full["rows"]
+        return
+
+    if result["status"] != "partial" or total != preview.get("total_rows"):
         return
 
     grant = backend.grant(user)

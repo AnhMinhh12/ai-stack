@@ -1,6 +1,6 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
-> **Cập nhật:** 08/12/2026
+> **Cập nhật:** 11/12/2026
 > **Căn cứ:** [`README.md`](file:///home/admin/ai-stack/README.md), [`RUNBOOK.md`](file:///home/admin/ai-stack/RUNBOOK.md), [`AGENTS.md`](file:///home/admin/ai-stack/AGENTS.md), [`docs/ERP_MES_COVERAGE.md`](file:///home/admin/ai-stack/docs/ERP_MES_COVERAGE.md)
 > **Trạng thái hiện tại:** Lab/pilot đang hoạt động (`htmp-erp-agent-staging` + `gpt-5.6-luna`); chưa mở rollout toàn công ty khi các P0 hạ tầng còn `blocked`.
 
@@ -80,12 +80,35 @@ Owner + baseline -> release pinning + secret/network hardening -> IAM + RAG ACL
 ### Kết quả ngày 07–08/12/2026
 
 - Bản 68 hợp đồng đạt **156/173 live**. Lượt chạy lại 17 ca có thêm 4 ca đạt, còn 13 ca chưa đạt ở cả hai lượt. Top 5 → Top 1 đã khớp bảng và Excel. QM4 được nghiệm thu lại qua Open WebUI, Excel khớp **133/133 dòng**. [Kết quả live](evidence/ERP-STAGING-68-LIVE/ket-qua.csv)
-- Bản 69 thêm vị trí kho trống. Ba ca Open WebUI đối soát được số đếm, 10 mã đầu và Excel **3.390/3.390 mã**. Đã upsert 69 điểm Qdrant, restart Open WebUI healthy, xác nhận grant tạm được thu hồi. Kiểm thử đạt **148/148 unit**, **174/174 dry-run** và **13/13 PostgreSQL cô lập**. Bản 69 chưa có lượt live toàn bộ. [Nghiệm thu và ma trận](ERP_MES_COVERAGE.md)
+- Bản 69 thêm vị trí kho trống. Ba ca Open WebUI đối soát được số đếm, 10 mã đầu và Excel **3.390/3.390 mã**. Đã upsert 69 điểm Qdrant, restart Open WebUI healthy, xác nhận grant tạm được thu hồi. Kiểm thử đạt **148/148 unit**, **174/174 dry-run** và **13/13 PostgreSQL cô lập**. Tại mốc 08/12, bản 69 chưa có lượt live toàn bộ. [Nghiệm thu và ma trận](ERP_MES_COVERAGE.md)
 - 3SERP chính đã rà 128 mục tra cứu. Tồn theo vị trí khớp **9.376/9.376** dòng trong kỳ 01–07/12. Tuổi lô khớp **6.709/6.709**, PO khớp **118/118** trong mẫu chỉ tiêu, tiến độ SO khớp **11.363/11.363** về khóa, số đặt và số đã giao. Phần đóng/còn lại SO lệch 235 dòng. [Biên bản kiểm kê](evidence/ERP-PRIMARY-MENU-AUDIT/README.md)
+
+### Kết quả ngày 10/12/2026
+
+Bản 69 đạt **162/174 live backend**. Trong 12 ca chưa đạt có hai ca xếp hạng MES sai tập máy, hai ca kết quả bị cắt và một ca SQL tham chiếu vị trí kho trống bị hủy. [Kết quả và phân tích](evidence/ERP-STAGING-69-LIVE/README.md)
+
+Đã chạy đủ **175 ca live** trên staging 69 hợp đồng và 21 báo cáo, đạt **162/175**. Trên 174 ca chung có 3 ca chuyển sang đạt và 4 ca chuyển sang trượt. Ca mới Tồn theo vị trí kho đạt đối soát 50 dòng xem trước. Ưu tiên truy vết thiếu sản lượng trong Top 5 ba vế và chọn sai nguồn ở hai ca tồn lô. Công thức OEE trên MES và quyền tài khoản phòng ban vẫn mở. [Kết quả live](evidence/ERP-STAGING-69-21-LIVE-20261210/README.md)
+
+Đã sửa cơ chế JOIN xếp hạng dùng chung và đối chiếu có kiểm soát trên MES và bán hàng. Open WebUI đã giữ đúng thứ tự ở Top 3 MES trên bản cuối. Ca Top 5 ba vế ở lượt chạy lại khớp Excel về phút dừng và sản lượng theo ĐVT. Nghiệm thu công thức OEE và khả dụng trên màn MES vẫn mở. [Kết quả đối soát JOIN](evidence/ERP-RANKED-JOIN-20261210/README.md)
+
+- **Quy trình lưu dấu thay đổi:** bổ sung quy tắc ghi mốc ngày, phạm vi, kết quả và phần còn mở ở [AGENTS.md](../AGENTS.md) và [checklist ERP](ERP_CHANGE_CHECKLIST.md). README và ma trận ERP/MES đã dẫn tới bằng chứng JOIN. Kiểm tra liên kết và diff tài liệu trong lượt này.
+
+### Kết quả ngày 11/12/2026
+
+Đã tái hiện hai ca chọn sai nguồn tồn hiện hành trên live baseline (**0/2**). Cơ chế khớp metadata đã đưa báo cáo Tồn theo vị trí vào danh sách tool khi câu hỏi chỉ nêu mã kho và số dư hiện hành. Ca tổng hợp theo kho/ĐVT chọn sổ phát sinh dù truy hồi từ khóa xếp nguồn tồn hiện hành đầu tiên. Báo cáo Tồn theo vị trí nay yêu cầu cụm nhận diện đã khai báo. Hợp đồng tồn hiện hành khai báo thêm tín hiệu cấp dữ liệu và tên gọi cho `stock_qty`. Bộ nhận diện chiều nhóm giữ được danh sách chiều trước cụm mô tả nguồn, đồng thời kiểm chỉ tiêu được gọi bằng tên khai báo. Đã đồng bộ 69 điểm Qdrant, restart Open WebUI và xác nhận profile staging trỏ tới Pipe ERP đang hoạt động. Kiểm thử đạt **151/151 unit**, **175/175 dry-run** và kiểm cấu hình **7 role**. Ca tổng tồn theo kho và ĐVT khớp SQL **89/89 nhóm** qua dữ liệu chuẩn bị cho Excel, với 50 nhóm xem trước. [Quy ước tồn kho](knowledge/erp-inventory.md)
+
+Hồi quy bản sửa định tuyến ban đầu đạt 3/4 ở lượt đầu, gồm KHOTP02 **2/2 nhóm**, sổ phát sinh **23/23 nhóm** và 50 dòng xem trước Tồn theo vị trí. Ca tổng tồn đạt khi chạy lại, sau một lượt chỉ có dữ liệu xem trước. Lượt live toàn bộ dừng sau **74 ca, 70 đạt** để nạp bản sửa tiếp theo. Trace tái hiện model lấy sổ phát sinh và tự thêm kỳ cho số dư hiện hành. Đã thêm kiểm tra trước SQL khi câu hỏi nêu rõ chiều nhóm, chỉ tiêu và cụm nhận diện cấp dữ liệu của nguồn được cấp quyền. Hồi quy trình duyệt chờ phiên Open WebUI đã đăng nhập qua tunnel CDP. [Bằng chứng](evidence/ERP-STOCK-ROUTING-20261211/README.md)
+
+Bản cuối đã chạy đủ **175 ca live, đạt 162/175**, bằng tổng điểm ngày 10/12. Bốn ca đạt thêm và bốn ca chuyển sang trượt. SQL tham chiếu đạt **93/104**. KHOTP02 khớp đủ **2/2 nhóm** và trả `answered`. Ca tổng tồn theo kho/ĐVT chọn đúng nguồn nhưng chỉ có 50/92 nhóm xem trước, nên trượt tiêu chí toàn tập. Hồi quy Open WebUI và tải Excel thật vẫn chờ tunnel CDP. [Kết quả từng ca](evidence/ERP-STOCK-ROUTING-20261211/live175.jsonl)
+
+- **Tối ưu độ trễ luồng tra cứu đơn ERP (cắt 3 → 1 lượt Qwen cho câu tra cứu đơn hoàn tất):**
+  - *Nguyên nhân:* truy vết ca MOQ 19,4 s (1 tab) và 25,3–28,0 s (3 tab) cho thấy 3 lượt gọi Qwen gồm: (1) `TASKS.TITLE_GENERATION` gọi `qwen2.5-14b` ngay đầu phiên, (2) `erp_agent` Round 1 chọn tool (~4,0 s), (3) `erp_agent` Round 2 sinh JSON tóm tắt (~10,7 s) rồi bị `receipt_blocks()` ghi đè; cộng thêm `backend.retrieve()` (`BAAI/bge-m3`) chạy đồng bộ chặn event loop và `_is_multi_part_question()` đếm nhầm cả `ngay_ct` trong `detected_entities` + `len(recommended_datasets) >= 2`.
+  - *Thay đổi dùng chung:* xử lý `title_generation` cục bộ không gọi GPU trong [`functions/htmp_erp_agent_pipe.py`](file:///home/admin/ai-stack/functions/htmp_erp_agent_pipe.py); chạy `backend.retrieve()` qua `asyncio.to_thread()` và tái sử dụng `seed` trong `model_specs()` ([`erp_ai/agent.py`](file:///home/admin/ai-stack/erp_ai/agent.py), [`erp_ai/agent_backend.py`](file:///home/admin/ai-stack/erp_ai/agent_backend.py)); loại `ngay_*` khỏi đếm đa thực thể và kiểm tra phủ mệnh đề theo nguồn thực sự trong `_is_multi_part_question()`; mở trả thẳng sau Round 1 cho `query_semantic_plan`/`query_semantic_join` khi `status == "complete"` đủ bằng chứng và bật `direct_render: true` cho 8 báo cáo tra cứu đơn còn lại trong [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json) (giữ `direct_render: false` cho `employee_master` và `customer_master`, đồng thời không cắt ngang khi báo cáo chưa có `presentation` trả 0 dòng).
+  - *Kiểm tra & triển khai:* **152/152** unit test, **7/7** role grant check (`69` dataset + `21` báo cáo), **175/175** `eval_erp_golden.py --dry-run`; đã `bootstrap apply/check: PASS` và `docker compose restart open-webui` (`healthy`). Đo live backend (`erp_ai.agent_runtime.answer` qua `vLLM` + ERP DB chỉ đọc): ca MOQ có dữ liệu (`QC7-5146-000`, ngày 20/10/2026) giảm từ **16,52 s (`rounds=2`) → 5,06 s (`rounds=1`)** ở 1 luồng warm, và **16,56–23,44 s → 4,96 / 5,79 / 5,94 s (`rounds=1`)** ở 3 luồng đồng thời; ca 2 vế tồn kho + đóng thùng vẫn giữ đủ 2 tool (`rounds=3`, `rows=[2, 1]`). *Phần còn mở:* đo lại trên trình duyệt Open WebUI qua tunnel và kiểm tra đồng thời khi chuyển nhóm camera sang GPU.
 
 ## 3. Việc còn mở tiếp theo
 
-1. **Tồn theo vị trí qua chatbot.** Tối ưu nhánh phát sinh toàn kho và kiểm lại mốc 9.376 dòng. Hai thử nghiệm toàn kho hết thời gian, thử một vị trí có phát sinh trả 6 dòng trong khoảng 1,9 giây.
+1. **Tồn theo vị trí qua chatbot.** Đã tích hợp báo cáo dùng grant đích danh. Ca KHOTP00 kỳ 01–07/12 khớp 3SERP và SQL ở 9.376 dòng, xem trước 50 dòng và xuất đủ 9.376 dòng qua Open WebUI. Cần xác nhận thêm kho, kỳ, tải đồng thời và quyền tài khoản phòng ban trước khi mở rộng. [Kết quả tối ưu](evidence/ERP-STOCK-BY-LOCATION-20261210/README.md)
 2. **Độ phủ MES/GL.** Đối chiếu OEE, năng suất, NG và setup từ đầu mối metadata với màn vận hành thật. Bổ sung màn sổ và công nợ GL, rồi chốt định nghĩa chỉ tiêu và ca SQL. [Đầu mối MES](evidence/ERP-PRIMARY-MENU-AUDIT/README.md#đầu-mối-đối-chiếu-mes-vận-hành)
-3. **Nghiệp vụ còn lệch và ca mới.** Xác minh SL đóng/còn lại trong SO, tuổi lô dùng ngày nhập từ danh mục, và các biến thể PO có đóng hoặc trả hàng. Đánh giá thêm câu hỏi giữ kín do người dùng nghiệp vụ đặt và chạy lại live toàn bộ bản 69.
+3. **Nghiệp vụ còn lệch và ca mới.** Xác minh SL đóng/còn lại trong SO, tuổi lô dùng ngày nhập từ danh mục, và các biến thể PO có đóng hoặc trả hàng. Xử lý các nhóm lỗi từ lượt live bản 69, chạy hồi quy theo nhóm và đánh giá thêm câu hỏi giữ kín do người dùng nghiệp vụ đặt.
 4. **Điều kiện triển khai rộng.** Nghiệm thu quyền theo tài khoản ở đợt riêng. Các gate hạ tầng còn mở nằm trong [RUNBOOK.md](../RUNBOOK.md).

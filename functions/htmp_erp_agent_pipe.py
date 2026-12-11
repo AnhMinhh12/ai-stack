@@ -6,6 +6,7 @@ required_open_webui_version: 0.6.0
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from typing import Any
@@ -75,9 +76,30 @@ def format_pipe_reply(result: dict[str, Any], *, has_embed: bool) -> str:
     return text or "Chưa đủ dữ liệu để trả lời."
 
 
+def _build_local_title_json(body: dict[str, Any], metadata: dict[str, Any] | None = None) -> str:
+    """Build a deterministic chat title JSON locally without calling vLLM on GPU."""
+    task_body = (metadata or {}).get("task_body") if isinstance(metadata, dict) else None
+    msgs = (task_body.get("messages") if isinstance(task_body, dict) else None) or body.get("messages")
+    question, _ = extract_question_and_history(msgs)
+    cleaned = re.sub(r"\s+", " ", sanitize_reply_text(question)).strip(" \"'`")
+    if len(cleaned) > 72:
+        cut = cleaned[:72].rsplit(" ", 1)[0].strip()
+        cleaned = (cut or cleaned[:72]).rstrip(".,;:") + "..."
+    title = cleaned or "Tra cứu ERP"
+    return json.dumps({"title": title}, ensure_ascii=False)
+
+
 class Pipe:
-    async def _run_background_task(self, body: dict[str, Any]) -> str:
-        """Handle Open WebUI title/tag/follow-up tasks via vLLM without ERP tools."""
+    async def _run_background_task(
+        self,
+        body: dict[str, Any],
+        task: Any = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> str:
+        """Handle Open WebUI title/tag/follow-up tasks without wasting GPU on chat titles."""
+        if str(task or "").strip().lower() == "title_generation":
+            return _build_local_title_json(body, metadata)
+
         import httpx
 
         base = os.getenv("HTMP_AGENT_MODEL_URL", "http://vllm:8000/v1/").rstrip("/") + "/"
@@ -114,7 +136,7 @@ class Pipe:
         __metadata__: dict[str, Any] | None = None,
     ) -> str:
         if __task__:
-            return await self._run_background_task(body)
+            return await self._run_background_task(body, task=__task__, metadata=__metadata__)
 
         async def on_status(msg: str, done: bool = False):
             if __event_emitter__:

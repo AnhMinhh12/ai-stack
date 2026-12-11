@@ -7,6 +7,7 @@ import logging
 import math
 import re
 import time
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import date
@@ -17,7 +18,8 @@ from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan,
 from .semantic_query import PlanError
 from .semantic_request import (
     RequestPlanError, is_intentional_ranked_request, missing_turn_metrics,
-    requests_full_grouping, require_semantic_request,
+    preserve_ranked_enrichment, requests_full_grouping, require_grouped_metric_source, require_ranked_anchor,
+    require_semantic_request,
 )
 
 LOG = logging.getLogger("erp_ai.agent")
@@ -103,10 +105,103 @@ _FALLBACK_DIRECT_RENDER_TOOLS = frozenset({
     "query_inventory_by_warehouse",
 })
 
-_MULTI_PART_RE = re.compile(
-    r"(?:\b(?:va|và|kem|kèm|cung|cùng|so\s*sanh|so\s*sánh|so\s*voi|so\s*với|dua\s*theo|dựa\s*theo|nguyen\s*nhan|nguyên\s*nhân)\b|[;,])",
+_MULTI_PART_STRONG_RE = re.compile(
+    r"\b(?:kem|kèm|cung|cùng|so\s*sanh|so\s*sánh|so\s*voi|so\s*với|dua\s*theo|dựa\s*theo|nguyen\s*nhan|nguyên\s*nhân)\b",
     re.I,
 )
+_MULTI_PART_CONJ_RE = re.compile(r"(?:\b(?:va|và)\b|[;,])", re.I)
+
+
+def _fold_text(text: str) -> str:
+    raw = str(text or "").replace("đ", "d").replace("Đ", "D")
+    norm = unicodedata.normalize("NFKD", raw)
+    return re.sub(r"\s+", " ", "".join(ch for ch in norm if not unicodedata.combining(ch))).strip().lower()
+
+
+def _cue_in_text(cue: str, folded_text: str) -> bool:
+    fc = _fold_text(cue)
+    if len(fc) < 2 or fc not in folded_text:
+        return False
+    return bool(re.search(rf"(?<![a-z0-9]){re.escape(fc)}(?![a-z0-9])", folded_text))
+
+
+def _verified_source_cues(item: dict, config: dict) -> tuple[str, set[str]]:
+    """Collect the normalized cue/label vocabulary of the single verified tool or contract."""
+    tool_name = str(item.get("tool") or "")
+    cues: set[str] = set()
+    source_id = tool_name
+    if tool_name in ("query_semantic_plan", "query_semantic_join"):
+        cid = str((item.get("result") or {}).get("contract_id") or "")
+        source_id = cid or tool_name
+        contracts = (config or {}).get("semantic_contracts") or {}
+        catalog = (config or {}).get("field_catalog") or {}
+        for part in cid.split("+"):
+            contract = contracts.get(part) or {}
+            for key in ("cues", "grain_cues"):
+                for c in contract.get(key) or ():
+                    if isinstance(c, str) and c.strip():
+                        cues.add(c)
+            for label in (contract.get("field_labels") or {}).values():
+                if isinstance(label, str) and label.strip():
+                    cues.add(label)
+            for field_group in ("dimensions", "metrics", "filters"):
+                for fname in (contract.get(field_group) or {}):
+                    meta = catalog.get(fname) or {}
+                    for alias in meta.get("request_aliases") or ():
+                        if isinstance(alias, str) and alias.strip():
+                            cues.add(alias)
+                    if isinstance(meta.get("label"), str) and meta["label"].strip():
+                        cues.add(meta["label"])
+    else:
+        for report in (config or {}).get("reports") or ():
+            if report.get("tool_name") == tool_name:
+                source_id = str(report.get("id") or tool_name)
+                for key in ("cues", "secondary_cues"):
+                    for c in report.get(key) or ():
+                        if isinstance(c, str) and c.strip():
+                            cues.add(c)
+                for label in (report.get("field_labels") or {}).values():
+                    if isinstance(label, str) and label.strip():
+                        cues.add(label)
+                break
+    return source_id, cues
+
+
+def _has_uncovered_secondary_source(question: str, seed: dict, verified: list[dict], config: dict) -> bool:
+    """Return True when a conjoined clause targets another report/dataset not covered by verified[0]."""
+    clauses = [_fold_text(part) for part in _MULTI_PART_CONJ_RE.split(question or "")]
+    clauses = [c for c in clauses if len(c.split()) >= 2]
+    if len(clauses) < 2:
+        return False
+    source_id, covered_cues = _verified_source_cues(verified[0], config)
+    uncovered = [c for c in clauses if not any(_cue_in_text(cue, c) for cue in covered_cues)]
+    if not uncovered:
+        return False
+    # Check whether any uncovered clause explicitly matches another active report or recommended dataset.
+    for report in (config or {}).get("reports") or ():
+        if report.get("id") == source_id or report.get("tool_name") == source_id:
+            continue
+        if report.get("person_lookup") or report.get("id") == "customer_master":
+            continue
+        rep_cues = [c for c in (*(report.get("cues") or ()), *(report.get("secondary_cues") or ())) if isinstance(c, str)]
+        excl_cues = [c for c in (report.get("exclude_cues") or ()) if isinstance(c, str)]
+        for clause in uncovered:
+            if any(_cue_in_text(ex, clause) for ex in excl_cues):
+                continue
+            if any(_cue_in_text(rc, clause) and not _cue_in_text(rc, " ".join(covered_cues)) for rc in rep_cues):
+                return True
+    contracts = (config or {}).get("semantic_contracts") or {}
+    covered_parts = set(source_id.split("+"))
+    for rec in ((seed or {}).get("context_hints") or {}).get("recommended_datasets") or ():
+        ds_id = rec.get("id") if isinstance(rec, dict) else None
+        if not ds_id or ds_id in covered_parts:
+            continue
+        contract = contracts.get(ds_id) or {}
+        ds_cues = [c for c in (*(contract.get("cues") or ()), *(contract.get("grain_cues") or ())) if isinstance(c, str)]
+        for clause in uncovered:
+            if any(_cue_in_text(dc, clause) for dc in ds_cues):
+                return True
+    return False
 
 
 _CROSS_MODULE_EVIDENCE_LEGS = (
@@ -168,7 +263,7 @@ def _missing_cross_module_evidence(verified: list[dict]) -> list[str]:
     return [label for label, ids in _CROSS_MODULE_EVIDENCE_LEGS if not (covered_ids & ids)]
 
 
-def _is_multi_part_question(question: str, seed: dict) -> bool:
+def _is_multi_part_question(question: str, seed: dict, verified=None, config=None) -> bool:
     hints = (seed or {}).get("context_hints") or {}
     if hints.get("cross_module_guard"):
         return True
@@ -176,7 +271,20 @@ def _is_multi_part_question(question: str, seed: dict) -> bool:
     joins = hints.get("available_joins") or []
     if len(recs) < 2 and not joins:
         return False
-    return bool(_MULTI_PART_RE.search(question or "")) or len(hints.get("detected_entities") or {}) >= 2
+    non_date_entities = {
+        k: v for k, v in (hints.get("detected_entities") or {}).items()
+        if not str(k).startswith("ngay_")
+    }
+    if len(non_date_entities) >= 2:
+        return True
+    q = question or ""
+    if _MULTI_PART_STRONG_RE.search(q):
+        return True
+    if not _MULTI_PART_CONJ_RE.search(q):
+        return False
+    if verified and isinstance(config, dict):
+        return _has_uncovered_secondary_source(q, seed, verified, config)
+    return True
 
 
 async def _notify(callback, msg):
@@ -210,7 +318,7 @@ def _superseded_ranked_results(question, verified):
         scope.pop("limit", None)
         candidates.append((idx, scope, result, rows, is_intentional_ranked_request(question, len(rows), plan)))
 
-    return {
+    superseded = {
         idx
         for idx, scope, result, rows, ranked in candidates if not ranked
         for _, top_scope, top_result, top_rows, top_ranked in candidates
@@ -218,6 +326,29 @@ def _superseded_ranked_results(question, verified):
         and result.get("contract_version") == top_result.get("contract_version")
         and len(rows) > len(top_rows) and rows[:len(top_rows)] == top_rows
     }
+    for item in verified:
+        if item["tool"] != "query_semantic_join":
+            continue
+        plan, result = item["arguments"], item["result"]
+        key = plan.get("join_on")
+        legs = [plan["left"], plan["right"], *plan.get("extra_legs", ())]
+        rows = result.get("rows") or []
+        if (not plan.get("order_by") or plan.get("join_type") != "left"
+                or any(leg.get("dimensions") != [key] for leg in legs)
+                or not is_intentional_ranked_request(question, len(rows), plan)
+                or len({row.get(key) for row in rows}) != len(rows)
+                or any(value is None for row in rows for value in row.values())):
+            continue
+        for idx, earlier in enumerate(verified):
+            if earlier["tool"] != "query_semantic_plan":
+                continue
+            prior = parse_plan_arguments(earlier["arguments"])
+            if any(prior.get("dataset") == leg["dataset"]
+                   and prior.get("dimensions") == leg.get("dimensions")
+                   and prior.get("filters") == leg.get("filters")
+                   and set(prior.get("metrics", ())).issubset(leg.get("metrics", ())) for leg in legs):
+                superseded.add(idx)
+    return superseded
 
 
 async def run_agent(question, *, user, model, backend, limits=None, history=(), on_status=None, prior_state=None):
@@ -270,6 +401,8 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         }
 
         def _item_plan(item):
+            if item["tool"] == "query_semantic_join":
+                return item["arguments"]
             try:
                 return parse_plan_arguments(item.get("arguments") or {})
             except (PlanError, ValueError, TypeError):
@@ -312,14 +445,18 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         return finish("forbidden")
     if not isinstance(question, str) or not question.strip() or len(question) > 6000:
         return finish("invalid_question")
-    # Retrieve ACL-filtered metadata before deciding whether the turn needs history.
-    try:
-        seed = backend.retrieve(question, user, history=history, prior_state=prior_state)
-    except TypeError:
+    # Retrieve ACL-filtered metadata off the event loop so CPU-bound embedding
+    # never stalls concurrent requests.
+    def _call_retrieve():
         try:
-            seed = backend.retrieve(question, user, history=history)
+            return backend.retrieve(question, user, history=history, prior_state=prior_state)
         except TypeError:
-            seed = backend.retrieve(question, user)
+            try:
+                return backend.retrieve(question, user, history=history)
+            except TypeError:
+                return backend.retrieve(question, user)
+
+    seed = await asyncio.to_thread(_call_retrieve)
     has_cross_module_guard = bool((seed.get("context_hints") or {}).get("cross_module_guard"))
     if (seed.get("context_hints") or {}).get("requested_filters_by_dataset"):
         history = ()
@@ -343,9 +480,12 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         specs = []
     elif callable(model_specs_fn):
         try:
-            specs = model_specs_fn(question, history=history, user=user, prior_state=prior_state)
+            specs = model_specs_fn(question, history=history, user=user, prior_state=prior_state, seed=seed)
         except TypeError:
-            specs = model_specs_fn(question, history=history, user=user)
+            try:
+                specs = model_specs_fn(question, history=history, user=user, prior_state=prior_state)
+            except TypeError:
+                specs = model_specs_fn(question, history=history, user=user)
     else:
         specs = backend.specs
         grant_fn = getattr(backend, "grant", None)
@@ -569,6 +709,14 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             max_rows=limits.rows,
                             question=question,
                         )
+                        if not has_cross_module_guard and not any(v["tool"].startswith("query_") for v in verified):
+                            require_grouped_metric_source(
+                                question,
+                                semantic_plan,
+                                (seed.get("context_hints") or {}).get("requested_projection_by_dataset") or {},
+                                contracts,
+                            )
+                        require_ranked_anchor(question, semantic_plan, backend.config, verified)
                         require_semantic_request(
                             question, [semantic_plan], backend.config,
                             inherited_codes=context_codes,
@@ -583,6 +731,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     elif name == "query_semantic_join":
                         contracts = backend.config.get("semantic_contracts", {})
                         args = normalize_joined_plan(args, contracts, max_rows=limits.rows, question=question)
+                        preserve_ranked_enrichment(question, args, backend.config)
                         require_semantic_request(
                             question, [args["left"], args["right"], *args.get("extra_legs", [])],
                             backend.config, joined=True, inherited_codes=context_codes,
@@ -713,21 +862,22 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             last_msg["content"] = encode(payload)
             # Never let a language model present a partial or NULL aggregate as
             # a complete result. Preserve evidence, but state the actual limit.
-            multi_part_question = _is_multi_part_question(question if isinstance(question, str) else "", seed)
+            multi_part_question = _is_multi_part_question(
+                question if isinstance(question, str) else "",
+                seed,
+                verified=verified,
+                config=backend_config,
+            )
             if (len(calls) == 1 and len(verified) == 1
                     and verified[0]["tool"] in ("query_semantic_plan", "query_semantic_join")):
                 semantic_result = verified[0]["result"]
                 status = semantic_result.get("status")
                 if (
-                    verified[0]["tool"] == "query_semantic_plan"
-                    and status == "complete"
+                    status == "complete"
+                    and counts["tool_errors"] == 0
                     and not semantic_result.get("hint")
                     and not multi_part_question
-                    and is_intentional_ranked_request(
-                        question,
-                        returned_rows=semantic_result.get("returned_rows"),
-                        plan=parse_plan_arguments(verified[0]["arguments"]),
-                    )
+                    and not has_cross_module_guard
                     and not any(_missing_evidence())
                 ):
                     return finish("answered", cited=[s["id"] for s in semantic_result.get("sources", [])])
@@ -745,7 +895,8 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     if status == "partial" and is_intentional_ranked_request(
                         question if isinstance(question, str) else "",
                         returned_rows=semantic_result.get("returned_rows"),
-                        plan=parse_plan_arguments(verified[0]["arguments"]) if verified[0]["tool"] == "query_semantic_plan" else {},
+                        plan=(parse_plan_arguments(verified[0]["arguments"])
+                              if verified[0]["tool"] == "query_semantic_plan" else verified[0]["arguments"]),
                     ):
                         return finish("answered", cited=[s["id"] for s in semantic_result.get("sources", [])])
                     return finish(status, messages_for_status[status],
@@ -754,12 +905,26 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
             # model pass could change a confirmed value or turn missing data into zero.
             if len(calls) == 1 and len(verified) == 1 and counts["tool_errors"] == 0:
                 direct_fn = getattr(backend, "is_direct_render", None)
+                tool_name = verified[0]["tool"]
+                tool_res = verified[0]["result"]
                 is_direct = (
-                    direct_fn(verified[0]["tool"]) if callable(direct_fn)
-                    else (verified[0]["tool"] in _FALLBACK_DIRECT_RENDER_TOOLS)
+                    direct_fn(tool_name) if callable(direct_fn)
+                    else (tool_name in _FALLBACK_DIRECT_RENDER_TOOLS)
                 )
-                if is_direct and not multi_part_question:
-                    return finish("answered", cited=[s["id"] for s in verified[0]["result"].get("sources", [])])
+                has_presentation = tool_name in _FALLBACK_DIRECT_RENDER_TOOLS or any(
+                    r.get("tool_name") == tool_name and isinstance(r.get("presentation"), dict)
+                    for r in ((backend_config or {}).get("reports") or ())
+                )
+                can_render_direct = bool(tool_res.get("rows")) or has_presentation
+                if (
+                    is_direct
+                    and can_render_direct
+                    and not tool_res.get("hint")
+                    and not multi_part_question
+                    and not has_cross_module_guard
+                    and not any(_missing_evidence())
+                ):
+                    return finish("answered", cited=[s["id"] for s in tool_res.get("sources", [])])
         return finish("round_limit", cited=sources)
     except (TimeoutError, asyncio.TimeoutError):
         return finish("timeout", cited=sources)

@@ -764,6 +764,11 @@
     },
     "stock_qty": {
       "label": "SL tồn kho",
+      "request_aliases": [
+        "tồn kho hiện hành",
+        "số lượng tồn kho hiện hành",
+        "số dư tồn hiện tại"
+      ],
       "type": "number"
     },
     "return_qty": {
@@ -5699,7 +5704,7 @@
     "inventory_stock_lots": {
       "version": "2026-11-26-v1",
       "title": "Tồn kho hiện hành theo kho, vị trí, số lô & hạn sử dụng",
-      "notes": "Ảnh chụp số dư tồn hiện tại trong cdvt13 (loại bỏ dòng tồn bằng 0) ghép ngày sản xuất/hạn sử dụng từ dmlo. Không bắt buộc lọc ngày.",
+      "notes": "Ảnh chụp số dư tồn hiện tại trong cdvt13 (loại bỏ dòng tồn bằng 0) ghép ngày sản xuất/hạn sử dụng từ dmlo. Dùng stock_qty cho tổng tồn hiện hành theo kho và ĐVT. Không bắt buộc lọc ngày.",
       "date_field": "expiry_date",
       "require_bounded_date": false,
       "cues": [
@@ -5710,6 +5715,10 @@
         "ton kho hien tai",
         "ton hien hanh",
         "sap het han"
+      ],
+      "grain_cues": [
+        "ton kho hien hanh",
+        "so du ton hien tai"
       ],
       "secondary_cues": [
         "ton kho",

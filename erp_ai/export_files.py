@@ -331,12 +331,13 @@ def _xlsx(blocks):
         sheet.append([str(column.get("label") or column["key"]) for column in columns])
         for cell in sheet[1]:
             cell.font = Font(bold=True)
-        for row in block.get("rows") or []:
-            sheet.append([_as_cell(row.get(column["key"])) for column in columns])
+        for row_number, row in enumerate(block.get("rows") or [], start=2):
+            values = [_as_cell(row.get(column["key"])) for column in columns]
+            sheet.append(values)
             # ERP text is data, even when it starts with an Excel formula marker.
-            for cell in sheet[sheet.max_row]:
-                if isinstance(cell.value, str):
-                    cell.data_type = "s"
+            for column_number, value in enumerate(values, start=1):
+                if isinstance(value, str):
+                    sheet.cell(row_number, column_number).data_type = "s"
         sheet.freeze_panes = "A2"
         sheet.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{max(sheet.max_row, 1)}"
         for column_index, column in enumerate(columns, start=1):

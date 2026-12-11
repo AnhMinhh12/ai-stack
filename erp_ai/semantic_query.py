@@ -416,22 +416,16 @@ def compile_joined_query(join_plan, contracts, allowed_contracts, erp_user_id, m
     if type(max_rows) is not int or not 1 <= max_rows <= 200:
         raise PlanError('invalid_limit')
 
+    # The outer ordering and join eligibility define the ranked population.
+    # An independent limit on any leg can discard rows before either is known.
     compiled_legs = [
         _compile_subplan(
-            left, contracts, allowed_contracts, erp_user_id,
-            max_rows=max_rows, include_total_rows=False, enforce_limit_clause=True, extra_truncation_row=False,
+            leg, contracts, allowed_contracts, erp_user_id,
+            max_rows=max_rows if index == 0 else 200, include_total_rows=False,
+            enforce_limit_clause=False, extra_truncation_row=False,
         )
+        for index, leg in enumerate(legs)
     ]
-    # Never pre-truncate secondary join legs before joining onto the left leg.
-    for leg in legs[1:]:
-        compiled_legs.append(
-            _compile_subplan(
-                leg, contracts, allowed_contracts, erp_user_id,
-                max_rows=200, include_total_rows=False,
-                enforce_limit_clause=False,
-                extra_truncation_row=False,
-            )
-        )
 
     layout = build_join_output_layout(legs, join_on)
     select_parts = [*layout['select_parts'], 'COUNT(*) OVER () AS "__total_rows"']
@@ -453,7 +447,7 @@ def compile_joined_query(join_plan, contracts, allowed_contracts, erp_user_id, m
             raise PlanError('invalid_order')
         seen_order.add(fld)
         order_parts.append(f'{identifier(fld)} {direction.upper()} NULLS LAST')
-    if order_parts:
+    if order_parts and join_on not in seen_order:
         order_parts.append(f'{identifier(join_on)} ASC NULLS LAST')
 
     limit = join_plan.get('limit', left.get('limit', 50))
