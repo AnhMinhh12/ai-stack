@@ -415,7 +415,27 @@ class ReportBackend:
             datasets.append(item)
         return datasets
 
-    def _selected_lookup_tools(
+    @staticmethod
+    def _cue_match_score(text: str, text_tokens: set[str], cue: str) -> tuple[int, int]:
+        """Score a report cue against normalized text: (tier, specificity_tokens).
+
+        Tier 2 = exact word/substring match; tier 1 = all >=2 content tokens of a
+        multi-word cue appear in text_tokens (order- and filler-tolerant); 0 = no match.
+        """
+        if not cue:
+            return (0, 0)
+        exact = has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
+        cue_tokens = {
+            tok for tok in _tokenize(cue, include_bigrams=False, drop_stopwords=True)
+            if tok != "bang"
+        }
+        if exact:
+            return (2, max(len(cue_tokens), 1))
+        if " " in cue and len(cue_tokens) >= 3 and cue_tokens <= text_tokens:
+            return (1, len(cue_tokens))
+        return (0, 0)
+
+    def _scored_lookup_tools(
         self,
         question: str,
         history,
@@ -423,12 +443,13 @@ class ReportBackend:
         *,
         include_retired_fallback: bool = False,
         prior_state: dict | None = None,
-    ) -> tuple[set[str], set[str], set[str]]:
+    ) -> tuple[set[str], set[str], dict[str, tuple[int, int]]]:
         core_names: set[str] = set()
         retired_when_semantic: set[str] = set()
-        selected_lookups: set[str] = set()
+        selected_scores: dict[str, tuple[int, int]] = {}
         turn_ctx = resolve_turn_context(question, history, prior_state=prior_state)
         text = _norm_hint_text(" ".join([*turn_ctx["topic_history"], question]))
+        text_tokens = set(_tokenize(text, include_bigrams=False, drop_stopwords=True))
         detected_keys = set(turn_ctx["detected_entities"])
         q_tokens_all = _tokenize(question or "", include_bigrams=True, drop_stopwords=True)
         q_uni = {t for t in q_tokens_all if "_" not in t}
@@ -447,9 +468,9 @@ class ReportBackend:
                 continue
             cues = report.get("cues") or ()
             exclude_cues = report.get("exclude_cues") or ()
-            matched_cue = any(
-                has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
-                for cue in cues
+            best_score = max(
+                (self._cue_match_score(text, text_tokens, cue) for cue in cues),
+                default=(0, 0),
             )
             excluded = any(
                 has_word_cue(text, cue) if len(cue) <= 4 else (has_word_cue(text, cue) or (" " in cue and cue in text))
@@ -459,7 +480,7 @@ class ReportBackend:
                 not report.get("require_cue_match")
                 and (include_retired_fallback or not report.get("retired_when_semantic"))
             )
-            if not matched_cue and not excluded and allow_metadata_match and q_uni:
+            if best_score[0] == 0 and not excluded and allow_metadata_match and q_uni:
                 meta_text = f"{report.get('title', '')} {report.get('tool_description', '')}"
                 r_tokens_all = _tokenize(meta_text, include_bigrams=True, drop_stopwords=True)
                 r_uni = {t for t in r_tokens_all if "_" not in t}
@@ -467,10 +488,30 @@ class ReportBackend:
                 shared_uni = q_uni & r_uni
                 shared_bi = q_bi & r_bi
                 if len(shared_uni) >= 2 and (len(shared_bi) >= 1 or len(shared_uni) >= 3):
-                    matched_cue = True
-            if matched_cue and not excluded:
-                selected_lookups.add(tool_name)
-        return core_names, retired_when_semantic, selected_lookups
+                    best_score = (1, len(shared_uni))
+            if best_score[0] > 0 and not excluded:
+                prev = selected_scores.get(tool_name)
+                if prev is None or best_score > prev:
+                    selected_scores[tool_name] = best_score
+        return core_names, retired_when_semantic, selected_scores
+
+    def _selected_lookup_tools(
+        self,
+        question: str,
+        history,
+        reports_iter,
+        *,
+        include_retired_fallback: bool = False,
+        prior_state: dict | None = None,
+    ) -> tuple[set[str], set[str], set[str]]:
+        core_names, retired_when_semantic, selected_scores = self._scored_lookup_tools(
+            question,
+            history,
+            reports_iter,
+            include_retired_fallback=include_retired_fallback,
+            prior_state=prior_state,
+        )
+        return core_names, retired_when_semantic, set(selected_scores)
 
     def _is_out_of_scope_semantic_query(
         self,
@@ -1021,16 +1062,25 @@ class ReportBackend:
         ]
         if not candidates:
             return None
-        _, _, selected = self._selected_lookup_tools(question, (), candidates)
-        for report in candidates:
+        _, _, scored = self._scored_lookup_tools(question, (), candidates)
+        detected = set(resolve_turn_context(question, ()).get("detected_entities") or ())
+        eligible = [
+            r for r in candidates
+            if r.get("tool_name") in scored and (
+                scored[r["tool_name"]][0] >= 2
+                or not r.get("entity_parameters")
+                or all(ent in detected for ent in r["entity_parameters"])
+            )
+        ]
+        ranked = sorted(eligible, key=lambda r: scored[r["tool_name"]], reverse=True)
+        for report in ranked:
             tool = report.get("tool_name")
-            if tool in selected:
-                if report["id"] not in self.allowed(user):
-                    return {"error": "forbidden", "hint": "Cần quyền đích danh cho báo cáo được yêu cầu."}
-                return {
-                    "error": "report_required",
-                    "hint": f"Dùng {tool} cho định nghĩa chỉ tiêu của báo cáo được yêu cầu.",
-                }
+            if report["id"] not in self.allowed(user):
+                return {"error": "forbidden", "hint": "Cần quyền đích danh cho báo cáo được yêu cầu."}
+            return {
+                "error": "report_required",
+                "hint": f"Dùng {tool} cho định nghĩa chỉ tiêu của báo cáo được yêu cầu.",
+            }
         return None
 
     async def execute(self, name, args, user, limits, *, question: str = ""):

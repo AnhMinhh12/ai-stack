@@ -1985,6 +1985,53 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("MOQ", parsed_title["title"])
         self.assertLessEqual(len(parsed_title["title"]), 75)
 
+    def test_token_aware_report_cue_matching_handles_paraphrases_without_false_positives(self):
+        loaded = load_erp_config(ROOT)
+        all_reports = [r["id"] for r in loaded["reports"]]
+
+        async def _noop_db(*_args, **_kwargs):
+            return []
+
+        backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 78, "reports": all_reports, "semantic_datasets": ["mes_carton_packing", "mes_oee_daily", "mes_ng_defects", "inventory_stock_lots"]}},
+            _noop_db,
+        )
+        reports_iter = list(backend.reports.values())
+
+        # Natural paraphrases (extra filler words or reordered phrases) match require_cue_match reports.
+        positive_cases = [
+            ("OEE theo kỳ trên MES của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-14.", "query_mes_oee_period"),
+            ("Đóng thùng của nhân viên đứng máy DUC-0233 ngày 2026-12-14.", "query_mes_packing_by_operator_period"),
+            ("Lịch sử gộp và tách thùng đơn vị 001 mã QC7-6447-000 từ 2026-12-10 đến 2026-12-14.", "query_mes_carton_merge_split_period"),
+            ("Đóng thùng theo từng serial sản phẩm của dây chuyền DC_SXLT_EERO_57 ngày 2026-12-03.", "query_mes_packing_serials_period"),
+        ]
+        for question, expected_tool in positive_cases:
+            with self.subTest(question=question):
+                _, _, selected = backend._selected_lookup_tools(question, (), reports_iter)
+                self.assertIn(expected_tool, selected)
+
+        # Precision invariants: general stock / daily OEE / general NG must NOT trigger specialized reports.
+        negative_cases = [
+            ("Tồn kho hiện hành tại KHOTP02", "query_stock_by_location"),
+            ("OEE trung bình ngày của DUC-0002 tháng 10/2026", "query_mes_oee_period"),
+            ("Tổng hợp NG của máy DUC-0002 tháng 10/2026", "query_mes_ng_by_session_period"),
+        ]
+        for question, forbidden_tool in negative_cases:
+            with self.subTest(negative_question=question):
+                _, _, selected = backend._selected_lookup_tools(question, (), reports_iter)
+                self.assertNotIn(forbidden_tool, selected)
+
+        # Specificity ranking: when multiple reports supersede mes_carton_packing, pick the more specific one.
+        guard = backend._required_report_for_datasets(
+            "Đóng thùng của nhân viên đứng máy DUC-0233 ngày 2026-12-14.",
+            {"mes_carton_packing"},
+            {"id": "u"},
+        )
+        self.assertIsNotNone(guard)
+        self.assertIn("query_mes_packing_by_operator_period", guard["hint"])
+
 
 if __name__ == "__main__":
     unittest.main()
