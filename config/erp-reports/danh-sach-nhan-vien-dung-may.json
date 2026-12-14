@@ -1,0 +1,54 @@
+{
+  "id": "danh-sach-nhan-vien-dung-may",
+  "title": "Danh sách mã nhân viên đứng máy theo kỳ",
+  "match_phrases": [
+    "danh sach nhan vien dung may",
+    "bang ke nhan vien dung may",
+    "danh sach ma nhan vien dung may"
+  ],
+  "reference_screen": "BKDSNVDM",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_nv_dung_may",
+    "mes_oi_confirm"
+  ],
+  "query_file": "agent-mes-station-operator-roster-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "day",
+      "label": "Ngày bắt đầu"
+    },
+    {
+      "field": "employee_code",
+      "label": "Mã nhân viên"
+    },
+    {
+      "field": "session_count",
+      "label": "Số phiên"
+    },
+    {
+      "field": "assignment_count",
+      "label": "Số lượt đứng máy"
+    }
+  ]
+}

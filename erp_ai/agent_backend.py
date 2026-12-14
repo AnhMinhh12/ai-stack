@@ -1014,6 +1014,25 @@ class ReportBackend:
         )
         return suggestions, hint
 
+    def _required_report_for_datasets(self, question, datasets, user):
+        candidates = [
+            report for report in self.reports.values()
+            if datasets.intersection(report.get("supersedes_semantic_datasets", ()))
+        ]
+        if not candidates:
+            return None
+        _, _, selected = self._selected_lookup_tools(question, (), candidates)
+        for report in candidates:
+            tool = report.get("tool_name")
+            if tool in selected:
+                if report["id"] not in self.allowed(user):
+                    return {"error": "forbidden", "hint": "Cần quyền đích danh cho báo cáo được yêu cầu."}
+                return {
+                    "error": "report_required",
+                    "hint": f"Dùng {tool} cho định nghĩa chỉ tiêu của báo cáo được yêu cầu.",
+                }
+        return None
+
     async def execute(self, name, args, user, limits, *, question: str = ""):
         if not self.authorized(user):
             return {"error": "forbidden"}
@@ -1049,6 +1068,9 @@ class ReportBackend:
                 raw_plan = parse_plan_arguments(args)
                 contracts = self.config.get("semantic_contracts", {})
                 plan = normalize_semantic_plan(raw_plan, contracts, max_rows=limits.rows)
+                required_report = self._required_report_for_datasets(question, {plan["dataset"]}, user)
+                if required_report:
+                    return required_report
                 res = await execute_plan(
                     plan,
                     contracts=contracts,
@@ -1309,6 +1331,10 @@ class ReportBackend:
             try:
                 contracts = self.config.get("semantic_contracts", {})
                 join_plan = normalize_joined_plan(args, contracts, max_rows=limits.rows)
+                legs = [join_plan["left"], join_plan["right"], *join_plan.get("extra_legs", ())]
+                required_report = self._required_report_for_datasets(question, {leg["dataset"] for leg in legs}, user)
+                if required_report:
+                    return required_report
                 return await execute_joined_plan(
                     join_plan,
                     contracts=contracts,

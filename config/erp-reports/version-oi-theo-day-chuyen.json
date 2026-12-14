@@ -1,0 +1,46 @@
+{
+  "id": "version-oi-theo-day-chuyen",
+  "title": "Phiên bản OI theo dây chuyền",
+  "match_phrases": [
+    "version oi",
+    "phien ban oi"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mflist_line_station",
+    "mes_oi_version"
+  ],
+  "query_file": "agent-mes-oi-station-version.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "station",
+      "label": "Mã trạm"
+    },
+    {
+      "field": "version",
+      "label": "Phiên bản OI"
+    },
+    {
+      "field": "updated_day",
+      "label": "Ngày cập nhật"
+    }
+  ]
+}

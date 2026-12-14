@@ -11,6 +11,4256 @@
   },
   "reports": [
     {
+      "id": "mes_mold_profile_products",
+      "title": "Sản phẩm theo hồ sơ khuôn",
+      "tables": [
+        "public.userinfo",
+        "public.dmhosokhuon",
+        "public.dmhosokhuonsp"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "mold",
+        "product",
+        "cavity",
+        "cycle",
+        "profile_status"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/san-pham-theo-ho-so-khuon.json",
+      "query_file": "sql/erp-reports/agent-mes-mold-profile-products.sql",
+      "parameters": [
+        "user_id",
+        "branch",
+        "mold",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_mold_profile_products",
+      "tool_description": "Tra các sản phẩm trong một hồ sơ khuôn tại đơn vị cụ thể, kèm cavity và chu kỳ lưu trong danh mục.",
+      "cues": [
+        "san pham theo ho so khuon",
+        "bao cao thong tin san pham theo ho so khuon"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "mold": {
+          "type": "identifier",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Sản phẩm theo hồ sơ khuôn",
+        "scope_template": "Mã đơn vị {branch}, Mã khuôn {mold}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "mold",
+            "label": "Mã khuôn",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "cavity",
+            "label": "Cavity",
+            "type": "number"
+          },
+          {
+            "key": "cycle",
+            "label": "Chu kỳ ghi nhận",
+            "type": "number"
+          },
+          {
+            "key": "profile_status",
+            "label": "Mã trạng thái hồ sơ",
+            "type": "text"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_khuon": "mold"
+      }
+    },
+    {
+      "id": "mes_production_output_recap_period",
+      "title": "Tổng kết sản lượng ghi nhận chính phẩm và NG",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "machine",
+        "material",
+        "completed_quantity",
+        "ng_quantity",
+        "skipped_shots"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/tong-ket-san-luong-va-ng.json",
+      "query_file": "sql/erp-reports/agent-mes-production-output-recap-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_production_output_recap_period",
+      "tool_description": "Tổng kết sản lượng hoàn thành, NG và bỏ shot đã ghi theo sản phẩm, cho một dây chuyền và ngày bắt đầu phiên. Không gồm NG sau sản xuất hoặc các tỷ lệ KPI.",
+      "cues": [
+        "bao cao tong ket hang san xuat",
+        "tong ket san luong va ng"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng kết sản lượng ghi nhận chính phẩm và NG",
+        "scope_template": "Mã dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "completed_quantity",
+            "label": "Lượng hoàn thành",
+            "type": "number"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Lượng NG trong sản xuất",
+            "type": "number"
+          },
+          {
+            "key": "skipped_shots",
+            "label": "Lượng bỏ shot ghi nhận",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_production_output"
+      ]
+    },
+    {
+      "id": "mes_qc_sort_request_defects_period",
+      "title": "Lỗi phát sinh từ phiếu yêu cầu tuyển chọn",
+      "tables": [
+        "public.userinfo",
+        "public.phtchh",
+        "public.cttchhng"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "document",
+        "reason",
+        "ng_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/loi-phat-sinh-phieu-yeu-cau.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-sort-request-defects-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_sort_request_defects_period",
+      "tool_description": "Liệt kê lỗi tuyển chọn theo phiếu và mã lỗi, dùng ngày ghi nhận lỗi. Cần đơn vị và mã hàng.",
+      "cues": [
+        "bao cao loi phat sinh tu phieu yeu cau",
+        "loi phat sinh tu phieu yeu cau"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Lỗi phát sinh từ phiếu yêu cầu tuyển chọn",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "document",
+            "label": "Số phiếu yêu cầu",
+            "type": "text"
+          },
+          {
+            "key": "reason",
+            "label": "Mã lỗi",
+            "type": "text"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Lượng lỗi ghi nhận",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_qc_sort_pending_period",
+      "title": "Tồn tuyển chọn chưa xử lý theo phiếu",
+      "tables": [
+        "public.userinfo",
+        "public.phtchh",
+        "public.cttchh",
+        "public.cttchhok",
+        "public.cttchhng"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "document",
+        "requested_quantity",
+        "pending_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ton-tuyen-chon-chua-xu-ly.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-sort-pending-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_sort_pending_period",
+      "tool_description": "Lượng chưa xử lý của phiếu tuyển chọn bằng số lượng yêu cầu trừ số lượng xử lý OK và NG đã ghi. Lọc theo ngày chứng từ dòng yêu cầu, một đơn vị và mã hàng.",
+      "cues": [
+        "bao cao ton kho chua duoc xu ly",
+        "ton tuyen chon chua xu ly"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tồn tuyển chọn chưa xử lý theo phiếu",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "document",
+            "label": "Số phiếu",
+            "type": "text"
+          },
+          {
+            "key": "requested_quantity",
+            "label": "Lượng yêu cầu",
+            "type": "number"
+          },
+          {
+            "key": "pending_quantity",
+            "label": "Lượng chưa xử lý",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_qc_sort_disposition_period",
+      "title": "Kết quả tuyển chọn hàng hóa theo phiếu",
+      "tables": [
+        "public.userinfo",
+        "public.phtchh",
+        "public.cttchh",
+        "public.cttchhok",
+        "public.cttchhng"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "document",
+        "requested_quantity",
+        "ok_quantity",
+        "ng_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ket-qua-tuyen-chon-hang.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-sort-disposition-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_sort_disposition_period",
+      "tool_description": "Tổng yêu cầu, lượng tuyển chọn OK và lượng NG theo một mã hàng, đơn vị và ngày chứng từ của phiếu tuyển chọn.",
+      "cues": [
+        "bao cao tuyen chon hang hoa",
+        "ket qua tuyen chon hang hoa"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Kết quả tuyển chọn hàng hóa theo phiếu",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "document",
+            "label": "Số phiếu",
+            "type": "text"
+          },
+          {
+            "key": "requested_quantity",
+            "label": "Lượng yêu cầu",
+            "type": "number"
+          },
+          {
+            "key": "ok_quantity",
+            "label": "Lượng tuyển chọn OK",
+            "type": "number"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Lượng tuyển chọn NG",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_qc_iqc_criterion_rates_period",
+      "title": "Tỷ lệ dòng lỗi IQC theo chỉ tiêu",
+      "tables": [
+        "public.userinfo",
+        "public.phiqc",
+        "public.ctiqc"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "criterion",
+        "entries",
+        "failed_entries",
+        "failure_pct"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ty-le-loi-chi-tieu-iqc.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-iqc-criterion-rates-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_iqc_criterion_rates_period",
+      "tool_description": "Tỷ lệ dòng kết quả mã 3 trên tổng dòng chỉ tiêu IQC cùng mã hàng, đơn vị và kỳ chứng từ. Không phải tỷ lệ số lượng sản phẩm lỗi.",
+      "cues": [
+        "bao cao ty le loi nguyen vat lieu",
+        "ty le loi iqc theo chi tieu"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tỷ lệ dòng lỗi IQC theo chỉ tiêu",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "criterion",
+            "label": "Mã chỉ tiêu",
+            "type": "text"
+          },
+          {
+            "key": "entries",
+            "label": "Số dòng chỉ tiêu",
+            "type": "number"
+          },
+          {
+            "key": "failed_entries",
+            "label": "Số dòng lỗi",
+            "type": "number"
+          },
+          {
+            "key": "failure_pct",
+            "label": "Tỷ lệ dòng lỗi (%)",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31,
+      "supersedes_semantic_datasets": [
+        "qc_iqc_lines"
+      ]
+    },
+    {
+      "id": "mes_qc_sort_monthly_defects_period",
+      "title": "Lượng lỗi tuyển chọn theo tháng tạo phiếu",
+      "tables": [
+        "public.userinfo",
+        "public.phtchh",
+        "public.cttchhng"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "month",
+        "reason",
+        "ng_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/loi-tuyen-chon-theo-thang.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-sort-monthly-defects-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_sort_monthly_defects_period",
+      "tool_description": "Tổng lượng NG theo mã lỗi và tháng tạo phiếu tuyển chọn. Kỳ lọc dùng ngày lập phiếu, một đơn vị và mã hàng.",
+      "cues": [
+        "tong hop so luong ma loi san pham theo thang",
+        "loi tuyen chon theo thang"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Lượng lỗi tuyển chọn theo tháng tạo phiếu",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "month",
+            "label": "Tháng tạo phiếu",
+            "type": "text"
+          },
+          {
+            "key": "reason",
+            "label": "Mã lỗi",
+            "type": "text"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Lượng NG",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_qc_ipqc_criterion_rates_period",
+      "title": "Tỷ lệ dòng lỗi IPQC theo công đoạn và chỉ tiêu",
+      "tables": [
+        "public.userinfo",
+        "public.phpqc",
+        "public.ctpqc"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "operation",
+        "criterion",
+        "entries",
+        "failed_entries",
+        "failure_pct"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ty-le-loi-chi-tieu-ipqc.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-ipqc-criterion-rates-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_ipqc_criterion_rates_period",
+      "tool_description": "Tỷ lệ dòng kết quả mã 3 trên tổng dòng chỉ tiêu IPQC cùng công đoạn, sản phẩm, đơn vị và kỳ chứng từ.",
+      "cues": [
+        "bao cao ty le loi san pham san xuat",
+        "ty le loi ipqc theo chi tieu"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tỷ lệ dòng lỗi IPQC theo công đoạn và chỉ tiêu",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "operation",
+            "label": "Mã công đoạn",
+            "type": "text"
+          },
+          {
+            "key": "criterion",
+            "label": "Mã chỉ tiêu",
+            "type": "text"
+          },
+          {
+            "key": "entries",
+            "label": "Số dòng chỉ tiêu",
+            "type": "number"
+          },
+          {
+            "key": "failed_entries",
+            "label": "Số dòng lỗi",
+            "type": "number"
+          },
+          {
+            "key": "failure_pct",
+            "label": "Tỷ lệ dòng lỗi (%)",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31,
+      "supersedes_semantic_datasets": [
+        "qc_pqc_lines"
+      ]
+    },
+    {
+      "id": "mes_qc_inspection_headers_period",
+      "title": "Bảng kê đầu phiếu IQC và IPQC",
+      "tables": [
+        "public.userinfo",
+        "public.phiqc",
+        "public.phpqc"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "inspection",
+        "document",
+        "day",
+        "inspection_result",
+        "sample_quantity",
+        "ok_quantity",
+        "ng_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/phieu-iqc-ipqc-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-inspection-headers-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_inspection_headers_period",
+      "tool_description": "Tra đầu phiếu IQC và IPQC theo ngày chứng từ, mã hàng và đơn vị. Giữ mã kết quả và số lượng mẫu, OK, NG ghi trên đầu phiếu.",
+      "cues": [
+        "bang ke phieu iqc ipqc",
+        "bang ke phieu iqc va ipqc",
+        "dau phieu iqc ipqc"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê đầu phiếu IQC và IPQC",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "inspection",
+            "label": "Loại phiếu",
+            "type": "text"
+          },
+          {
+            "key": "document",
+            "label": "Số phiếu",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày chứng từ",
+            "type": "date"
+          },
+          {
+            "key": "inspection_result",
+            "label": "Mã kết quả",
+            "type": "text"
+          },
+          {
+            "key": "sample_quantity",
+            "label": "Lượng mẫu",
+            "type": "number"
+          },
+          {
+            "key": "ok_quantity",
+            "label": "Lượng OK",
+            "type": "number"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Lượng NG",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31,
+      "supersedes_semantic_datasets": [
+        "qc_iqc_lines",
+        "qc_pqc_lines"
+      ]
+    },
+    {
+      "id": "mes_qc_material_checklist",
+      "title": "Chỉ tiêu bài kiểm tra theo mã hàng",
+      "tables": [
+        "public.userinfo",
+        "public.qcdmvt",
+        "public.qcdmvtct",
+        "public.qcdmchitieu"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "operation",
+        "checklist",
+        "criterion",
+        "criterion_name",
+        "minimum",
+        "maximum"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/chi-tiet-bai-kiem-tra-theo-ma-hang.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-material-checklist.sql",
+      "parameters": [
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_material_checklist",
+      "tool_description": "Tra nội dung cấu hình chỉ tiêu của mã hàng, công đoạn và bài kiểm tra. Giới hạn các chỉ tiêu thuộc đơn vị đã chọn.",
+      "cues": [
+        "chi tiet bai kiem tra theo ma hang",
+        "bang ke chi tiet bai kiem tra"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Chỉ tiêu bài kiểm tra theo mã hàng",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "operation",
+            "label": "Mã công đoạn",
+            "type": "text"
+          },
+          {
+            "key": "checklist",
+            "label": "Mã bài kiểm tra",
+            "type": "text"
+          },
+          {
+            "key": "criterion",
+            "label": "Mã chỉ tiêu",
+            "type": "text"
+          },
+          {
+            "key": "criterion_name",
+            "label": "Tên chỉ tiêu",
+            "type": "text"
+          },
+          {
+            "key": "minimum",
+            "label": "Giới hạn dưới",
+            "type": "number"
+          },
+          {
+            "key": "maximum",
+            "label": "Giới hạn trên",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_packing_serials_period",
+      "title": "Đóng thùng, đóng gói theo serial sản phẩm",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.mes_oi_dong_thung",
+        "public.mes_oi_dong_thung_eero"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, nối mes_oi_confirm -> mes_oi_dong_thung -> mes_oi_dong_thung_eero có kiểm tra đơn vị",
+      "fields": [
+        "machine",
+        "product",
+        "packing_date",
+        "carton_count",
+        "product_serial_count",
+        "packed_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/dong-thung-theo-serial-san-pham.json",
+      "query_file": "sql/erp-reports/agent-mes-packing-serials-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_packing_serials_period",
+      "tool_description": "Tổng hợp số tem thùng, số serial sản phẩm và lượng đóng ghi nhận theo ngày đóng gói trên bảng kê đóng thùng theo serial sản phẩm cho một dây chuyền và kỳ tối đa 31 ngày.",
+      "cues": [
+        "bang ke dong thung theo serial san pham",
+        "dong thung theo serial san pham",
+        "dong goi theo serial san pham"
+      ],
+      "supersedes_semantic_datasets": [
+        "mes_carton_packing"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Đóng thùng, đóng gói theo serial sản phẩm",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "packing_date",
+            "label": "Ngày đóng gói",
+            "type": "date"
+          },
+          {
+            "key": "carton_count",
+            "label": "Số tem thùng",
+            "type": "number"
+          },
+          {
+            "key": "product_serial_count",
+            "label": "Số serial sản phẩm",
+            "type": "number"
+          },
+          {
+            "key": "packed_quantity",
+            "label": "Lượng đóng ghi nhận",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_carton_merge_split_period",
+      "title": "Bảng kê gộp, tách thùng theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.intem_carton_log",
+        "public.mes_oi_dong_thung",
+        "public.phlsx"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP qua phlsx",
+      "fields": [
+        "branch",
+        "material",
+        "event_date",
+        "link_count",
+        "source_carton_count",
+        "target_carton_count"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/gop-tach-thung-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-carton-merge-split-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_carton_merge_split_period",
+      "tool_description": "Tổng hợp số lượt gộp/tách thùng, số tem thùng cũ và số tem thùng mới theo ngày ghi nhận cho một đơn vị, mã sản phẩm và kỳ tối đa 31 ngày.",
+      "cues": [
+        "bang ke gop tach thung",
+        "gop tach thung",
+        "lich su gop tach thung"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê gộp, tách thùng theo kỳ",
+        "scope_template": "Mã đơn vị {branch}, Mã sản phẩm {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "event_date",
+            "label": "Ngày ghi nhận",
+            "type": "date"
+          },
+          {
+            "key": "link_count",
+            "label": "Số lượt gộp/tách",
+            "type": "number"
+          },
+          {
+            "key": "source_carton_count",
+            "label": "Số tem thùng cũ",
+            "type": "number"
+          },
+          {
+            "key": "target_carton_count",
+            "label": "Số tem thùng mới",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_packing_by_operator_period",
+      "title": "Bảng kê đóng thùng theo nhân viên đứng máy",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.mes_oi_dong_thung",
+        "public.mes_oi_nv_dung_may"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, gán thùng cho nhân viên theo khoảng thời gian đứng máy trong cùng phiên OI",
+      "fields": [
+        "machine",
+        "operator_code",
+        "product",
+        "packing_entries",
+        "carton_count",
+        "shared_carton_count",
+        "packed_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/dong-thung-theo-nhan-vien-dung-may.json",
+      "query_file": "sql/erp-reports/agent-mes-packing-by-operator-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_packing_by_operator_period",
+      "tool_description": "Tổng hợp số dòng đóng thùng, số serial thùng, số thùng đứng chung ca và lượng đóng ghi nhận theo mã nhân viên đứng máy cho một dây chuyền và kỳ tối đa 31 ngày (không xuất họ tên; khi nhiều nhân viên đứng chung cùng thời điểm, thùng chung xuất hiện ở từng nhân viên nên không cộng ngang giữa các nhân viên).",
+      "cues": [
+        "bang ke dong thung theo nhan vien dung may",
+        "dong thung theo nhan vien dung may",
+        "dong thung theo nhan vien"
+      ],
+      "supersedes_semantic_datasets": [
+        "mes_carton_packing",
+        "mes_operators_output"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê đóng thùng theo nhân viên đứng máy",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "operator_code",
+            "label": "Mã nhân viên",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "packing_entries",
+            "label": "Số dòng đóng thùng",
+            "type": "number"
+          },
+          {
+            "key": "carton_count",
+            "label": "Số serial thùng",
+            "type": "number"
+          },
+          {
+            "key": "shared_carton_count",
+            "label": "Số thùng đứng chung ca",
+            "type": "number"
+          },
+          {
+            "key": "packed_quantity",
+            "label": "Lượng đóng ghi nhận",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_qc_sort_labels_period",
+      "title": "Bảng kê tem theo tình trạng phiếu tuyển chọn hàng hóa",
+      "tables": [
+        "public.userinfo",
+        "public.phtchh",
+        "public.cttchhct",
+        "public.cttchhok",
+        "public.cttchhsering"
+      ],
+      "join": "Theo quyền đích danh và phạm vi đơn vị ERP trên phtchh",
+      "fields": [
+        "branch",
+        "material",
+        "document",
+        "doc_date",
+        "sort_status",
+        "label_count",
+        "total_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/tem-theo-tinh-trang-phieu-tuyen-chon.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-sort-labels-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_sort_labels_period",
+      "tool_description": "Tổng hợp số tem và tổng số lượng theo số phiếu và tình trạng tuyển chọn (OK, NG hoặc CHUA_PHAN_LOAI) cho một đơn vị, mã hàng và kỳ ngày tạo phiếu tối đa 31 ngày.",
+      "cues": [
+        "bang ke tem theo tinh trang phieu tuyen chon",
+        "tem theo tinh trang phieu tuyen chon",
+        "tinh trang tem phieu tuyen chon"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê tem theo tình trạng phiếu tuyển chọn hàng hóa",
+        "scope_template": "Mã đơn vị {branch}, Mã hàng {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "document",
+            "label": "Số phiếu",
+            "type": "text"
+          },
+          {
+            "key": "doc_date",
+            "label": "Ngày phiếu",
+            "type": "date"
+          },
+          {
+            "key": "sort_status",
+            "label": "Tình trạng tem",
+            "type": "text"
+          },
+          {
+            "key": "label_count",
+            "label": "Số tem",
+            "type": "number"
+          },
+          {
+            "key": "total_quantity",
+            "label": "Tổng số lượng",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_production_incidents_period",
+      "title": "Bảng kê phát sinh trong sản xuất theo ngày ghi sự kiện",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_stop_line"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "machine",
+        "day",
+        "work_order",
+        "reason",
+        "stop_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/phat-sinh-san-xuat-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-production-incidents-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_production_incidents_period",
+      "tool_description": "Liệt kê sự kiện phát sinh đã ghi theo ngày bắt đầu sự kiện của một máy, gồm mã nguyên nhân, WO và phút tính từ giờ bắt đầu/kết thúc.",
+      "cues": [
+        "bang ke phat sinh trong san xuat",
+        "bao cao phat sinh trong san xuat"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê phát sinh trong sản xuất theo ngày ghi sự kiện",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày ghi sự kiện",
+            "type": "date"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "reason",
+            "label": "Mã nguyên nhân",
+            "type": "text"
+          },
+          {
+            "key": "stop_minutes",
+            "label": "Số phút giữa hai mốc",
+            "type": "number"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_downtime_lines"
+      ]
+    },
+    {
+      "id": "mes_mold_change_results_period",
+      "title": "Kết quả các lần thay khuôn",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_van_hanh_khuon",
+        "public.new_oi_cbsx"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "machine",
+        "day",
+        "mold_in",
+        "mold_out",
+        "evaluation",
+        "change_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ket-qua-thay-khuon-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-mold-change-results-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_mold_change_results_period",
+      "tool_description": "Tra từng lượt thay khuôn của một dây chuyền trong kỳ bắt đầu, gồm khuôn lên, khuôn xuống, mã kết quả và thời lượng.",
+      "cues": [
+        "bang ke cac lan thay khuon",
+        "ket qua thay khuon"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Kết quả các lần thay khuôn",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày thay khuôn",
+            "type": "date"
+          },
+          {
+            "key": "mold_in",
+            "label": "Khuôn lên",
+            "type": "text"
+          },
+          {
+            "key": "mold_out",
+            "label": "Khuôn xuống",
+            "type": "text"
+          },
+          {
+            "key": "evaluation",
+            "label": "Mã kết quả",
+            "type": "text"
+          },
+          {
+            "key": "change_minutes",
+            "label": "Phút giữa hai mốc",
+            "type": "number"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_setup_and_mold_ops"
+      ]
+    },
+    {
+      "id": "mes_mold_trials_period",
+      "title": "Phiên thử khuôn theo lệnh thử",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.phlsx",
+        "public.mes_scheduling_output"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "machine",
+        "day",
+        "session_id",
+        "work_order",
+        "product",
+        "mold"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/thu-khuon-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-mold-trials-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_mold_trials_period",
+      "tool_description": "Tra phiên thử khuôn của một dây chuyền, nhận diện theo lệnh sản xuất loại thử khuôn (ma_gd=3) có Work Order và khuôn. Lọc ngày bắt đầu phiên.",
+      "cues": [
+        "bao cao thu khuon",
+        "phien thu khuon theo lenh"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Phiên thử khuôn theo lệnh thử",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày bắt đầu phiên",
+            "type": "date"
+          },
+          {
+            "key": "session_id",
+            "label": "Mã phiên",
+            "type": "text"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "mold",
+            "label": "Mã khuôn",
+            "type": "text"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_may": "machine"
+      }
+    },
+    {
+      "id": "mes_ng_session_detail_period",
+      "title": "Tổng hợp NG từng phiên và sản phẩm",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.mes_oi_ng_confirm"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "machine",
+        "session_id",
+        "work_order",
+        "product",
+        "registrations",
+        "ng_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ng-chi-tiet-theo-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-ng-session-detail-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_ng_session_detail_period",
+      "tool_description": "Tổng hợp các dòng đăng ký NG theo từng khóa phiên, Work Order và sản phẩm. Kỳ dựa trên ngày bắt đầu và kết thúc phiên của một dây chuyền.",
+      "cues": [
+        "bao cao tong hop hang ng theo phien",
+        "ng tung phien va san pham",
+        "chi tiet ng tung phien"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp NG từng phiên và sản phẩm",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "session_id",
+            "label": "Mã phiên",
+            "type": "text"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "registrations",
+            "label": "Số dòng đăng ký",
+            "type": "number"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Lượng NG",
+            "type": "number"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_ng_defects"
+      ]
+    },
+    {
+      "id": "mes_session_operating_results_period",
+      "title": "Kết quả đã ghi nhận từng phiên vận hành",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.mes_oi_note"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "machine",
+        "day",
+        "session_id",
+        "work_order",
+        "product",
+        "ok_quantity",
+        "ng_quantity",
+        "note_count"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ket-qua-van-hanh-tung-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-session-operating-results-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_session_operating_results_period",
+      "tool_description": "Tra kết quả đã ghi theo phiên và sản phẩm gồm số chính phẩm, NG và số ghi chú, cho các phiên bắt đầu và kết thúc trong kỳ.",
+      "cues": [
+        "bao cao ket qua van hanh theo phien",
+        "ket qua van hanh tung phien"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Kết quả đã ghi nhận từng phiên vận hành",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày bắt đầu",
+            "type": "date"
+          },
+          {
+            "key": "session_id",
+            "label": "Mã phiên",
+            "type": "text"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "ok_quantity",
+            "label": "Hoàn thành ghi nhận",
+            "type": "number"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "NG ghi nhận",
+            "type": "number"
+          },
+          {
+            "key": "note_count",
+            "label": "Số ghi chú",
+            "type": "number"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_production_output"
+      ]
+    },
+    {
+      "id": "mes_material_usage_by_session_period",
+      "title": "NVL sử dụng ghi nhận theo từng phiên",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.mes_oi_material"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "machine",
+        "session_id",
+        "material",
+        "unit",
+        "used_quantity",
+        "returned_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/nvl-su-dung-tung-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-material-usage-by-session-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_material_usage_by_session_period",
+      "tool_description": "Tổng hợp lượng dùng và thu hồi ghi nhận theo mã phiên, vật tư và đơn vị. Giới hạn một dây chuyền và kỳ phiên đã kết thúc; không tính định mức.",
+      "cues": [
+        "bao cao nvl su dung theo tung phien",
+        "tong nvl su dung tung phien",
+        "nvl su dung tung phien"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "NVL sử dụng ghi nhận theo từng phiên",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "session_id",
+            "label": "Mã phiên",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã NVL",
+            "type": "text"
+          },
+          {
+            "key": "unit",
+            "label": "ĐVT",
+            "type": "text"
+          },
+          {
+            "key": "used_quantity",
+            "label": "Lượng dùng",
+            "type": "number"
+          },
+          {
+            "key": "returned_quantity",
+            "label": "Lượng thu hồi",
+            "type": "number"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_material_usage"
+      ]
+    },
+    {
+      "id": "mes_stop_reason_summary_period",
+      "title": "Tổng hợp lỗi dừng chuyền theo kỳ sự kiện",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_stop_line",
+        "public.mes_oi_confirm",
+        "public.dmnndungmay"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "machine",
+        "reason",
+        "reason_name",
+        "event_count",
+        "stop_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/tong-hop-loi-dung-chuyen.json",
+      "query_file": "sql/erp-reports/agent-mes-stop-reason-summary-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_stop_reason_summary_period",
+      "tool_description": "Tổng số sự kiện và số phút có thời điểm kết thúc theo mã lỗi, một máy. Lọc ngày bắt đầu sự kiện dừng, không tính tỷ lệ KPI.",
+      "cues": [
+        "bao cao tong hop loi dung chuyen",
+        "tong hop loi dung chuyen"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp lỗi dừng chuyền theo kỳ sự kiện",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "reason",
+            "label": "Mã nguyên nhân",
+            "type": "text"
+          },
+          {
+            "key": "reason_name",
+            "label": "Tên nguyên nhân",
+            "type": "text"
+          },
+          {
+            "key": "event_count",
+            "label": "Số sự kiện",
+            "type": "number"
+          },
+          {
+            "key": "stop_minutes",
+            "label": "Phút dừng đã ghi đủ thời gian",
+            "type": "number"
+          }
+        ]
+      },
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_downtime_lines"
+      ]
+    },
+    {
+      "id": "mes_qc_ipqc_failed_criteria_period",
+      "title": "Tổng hợp chỉ tiêu lỗi sản phẩm IPQC",
+      "tables": [
+        "public.userinfo",
+        "public.phpqc",
+        "public.ctpqc"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "operation",
+        "criterion",
+        "failed_entries"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/loi-san-pham-ipqc-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-ipqc-failed-criteria-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_ipqc_failed_criteria_period",
+      "tool_description": "Đếm dòng chỉ tiêu có kết quả lỗi (mã 3) trên phiếu IPQC theo ngày chứng từ, công đoạn và chỉ tiêu. Cần mã sản phẩm và mã đơn vị.",
+      "cues": [
+        "tong hop loi san pham san xuat",
+        "bao cao loi san pham ipqc",
+        "tong hop loi ipqc"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp chỉ tiêu lỗi sản phẩm IPQC",
+        "scope_template": "Đơn vị {branch}, mã {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "operation",
+            "label": "Mã công đoạn",
+            "type": "text"
+          },
+          {
+            "key": "criterion",
+            "label": "Mã chỉ tiêu",
+            "type": "text"
+          },
+          {
+            "key": "failed_entries",
+            "label": "Số dòng lỗi",
+            "type": "number"
+          }
+        ]
+      },
+      "supersedes_semantic_datasets": [
+        "qc_pqc_lines"
+      ]
+    },
+    {
+      "id": "mes_qc_iqc_failed_criteria_period",
+      "title": "Tổng hợp chỉ tiêu lỗi nguyên vật liệu IQC",
+      "tables": [
+        "public.userinfo",
+        "public.phiqc",
+        "public.ctiqc"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "criterion",
+        "failed_entries"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/loi-nguyen-vat-lieu-iqc-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-iqc-failed-criteria-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_iqc_failed_criteria_period",
+      "tool_description": "Đếm dòng chỉ tiêu có kết quả lỗi (mã 3) của phiếu IQC theo ngày chứng từ và mã chỉ tiêu. Cần mã vật tư và mã đơn vị.",
+      "cues": [
+        "tong hop loi nguyen vat lieu",
+        "bao cao loi nguyen vat lieu iqc",
+        "tong hop loi iqc"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp chỉ tiêu lỗi nguyên vật liệu IQC",
+        "scope_template": "Đơn vị {branch}, mã {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "criterion",
+            "label": "Mã chỉ tiêu",
+            "type": "text"
+          },
+          {
+            "key": "failed_entries",
+            "label": "Số dòng lỗi",
+            "type": "number"
+          }
+        ]
+      },
+      "supersedes_semantic_datasets": [
+        "qc_iqc_lines"
+      ]
+    },
+    {
+      "id": "mes_qc_defect_details_period",
+      "title": "Chi tiết lỗi theo phiếu IQC và IPQC",
+      "tables": [
+        "public.userinfo",
+        "public.phiqc",
+        "public.ctiqcloi",
+        "public.phpqc",
+        "public.ctpqcloi"
+      ],
+      "join": "Kỳ ngày đầy đủ, hàng rào quyền từ đơn vị ERP",
+      "fields": [
+        "branch",
+        "material",
+        "inspection",
+        "document",
+        "day",
+        "criterion",
+        "defect",
+        "defect_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/chi-tiet-loi-iqc-ipqc.json",
+      "query_file": "sql/erp-reports/agent-mes-qc-defect-details-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "branch",
+        "material",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_qc_defect_details_period",
+      "tool_description": "Tra chi tiết mã lỗi theo nguồn phiếu IQC hoặc IPQC của một mã vật tư/sản phẩm và một đơn vị trong kỳ ngày chứng từ. Không nhân số lượng qua bảng chỉ tiêu.",
+      "cues": [
+        "bang ke chi tiet loi cua phieu iqc",
+        "bang ke chi tiet loi iqc ipqc",
+        "chi tiet loi phieu iqc ipqc"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "param_schema": {
+        "branch": {
+          "type": "identifier",
+          "required": true
+        },
+        "material": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Chi tiết lỗi theo phiếu IQC và IPQC",
+        "scope_template": "Đơn vị {branch}, mã {material}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "branch",
+            "label": "Mã đơn vị",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã hàng",
+            "type": "text"
+          },
+          {
+            "key": "inspection",
+            "label": "Loại phiếu",
+            "type": "text"
+          },
+          {
+            "key": "document",
+            "label": "Số phiếu",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày phiếu",
+            "type": "date"
+          },
+          {
+            "key": "criterion",
+            "label": "Mã chỉ tiêu",
+            "type": "text"
+          },
+          {
+            "key": "defect",
+            "label": "Mã lỗi",
+            "type": "text"
+          },
+          {
+            "key": "defect_quantity",
+            "label": "Số lượng lỗi ghi nhận",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_mold_loading_period",
+      "title": "Bảng kê lên khuôn theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_van_hanh_khuon"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "work_order",
+        "mold",
+        "evaluation"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/bang-ke-len-khuon.json",
+      "query_file": "sql/erp-reports/agent-mes-mold-loading-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_mold_loading_period",
+      "tool_description": "Liệt kê lượt lên khuôn của một dây chuyền theo ngày bắt đầu. Hiển thị kết quả đánh giá đã ghi.",
+      "cues": [
+        "bang ke len khuon",
+        "bao cao len khuon"
+      ],
+      "supersedes_semantic_datasets": ["mes_setup_and_mold_ops"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê lên khuôn theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày bắt đầu",
+            "type": "date"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "mold",
+            "label": "Mã khuôn lên",
+            "type": "text"
+          },
+          {
+            "key": "evaluation",
+            "label": "Kết quả đánh giá",
+            "type": "text"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_skipped_shots_period",
+      "title": "Tổng hợp bỏ shot theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_bo_shot"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "product",
+        "reason",
+        "shots",
+        "pieces"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/chi-tiet-bo-shot.json",
+      "query_file": "sql/erp-reports/agent-mes-skipped-shots-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_skipped_shots_period",
+      "tool_description": "Tổng số shot bỏ và số sản phẩm quy đổi đã ghi nhận, nhóm theo ngày, sản phẩm và mã lý do của một dây chuyền.",
+      "cues": [
+        "bang ke chi tiet bo shot",
+        "bao cao bo shot",
+        "tong hop bo shot"
+      ],
+      "supersedes_semantic_datasets": ["mes_shot_rejections"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp bỏ shot theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày bỏ shot",
+            "type": "date"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "reason",
+            "label": "Mã lý do",
+            "type": "text"
+          },
+          {
+            "key": "shots",
+            "label": "Số shot bỏ",
+            "type": "number"
+          },
+          {
+            "key": "pieces",
+            "label": "Số sản phẩm quy đổi",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_added_shots_period",
+      "title": "Bảng kê bổ sung shot theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_add_quantity"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "work_order",
+        "product",
+        "added_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/bo-sung-shot-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-added-shots-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_added_shots_period",
+      "tool_description": "Liệt kê số lượng bổ sung đã ghi nhận theo ngày và Work Order trên một dây chuyền. Giữ nguyên số điều chỉnh âm nếu nguồn có.",
+      "cues": [
+        "bang ke bo sung shot",
+        "bao cao bo sung shot",
+        "so luong bo sung shot"
+      ],
+      "supersedes_semantic_datasets": ["mes_material_ng_and_adjustments"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê bổ sung shot theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày bổ sung",
+            "type": "date"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "added_quantity",
+            "label": "Số lượng bổ sung ghi nhận",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_cavity_changes_period",
+      "title": "Bảng kê thay đổi cavity theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_change_cativity",
+        "public.mes_oi_confirm"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "product",
+        "mold",
+        "original_cavity",
+        "changed_cavity",
+        "cycle"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/thay-doi-cavity-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-cavity-changes-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_cavity_changes_period",
+      "tool_description": "Liệt kê cavity gốc và cavity ghi nhận khi thay đổi. Lọc ngày ghi nhận và gắn dây chuyền qua phiên sản xuất.",
+      "cues": [
+        "bang ke thay doi cavity",
+        "bao cao thay doi cavity",
+        "lich su thay doi cavity"
+      ],
+      "supersedes_semantic_datasets": ["mes_machine_logs_and_cavity"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê thay đổi cavity theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày ghi nhận",
+            "type": "date"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "mold",
+            "label": "Mã khuôn",
+            "type": "text"
+          },
+          {
+            "key": "original_cavity",
+            "label": "Cavity gốc",
+            "type": "number"
+          },
+          {
+            "key": "changed_cavity",
+            "label": "Cavity ghi nhận",
+            "type": "number"
+          },
+          {
+            "key": "cycle",
+            "label": "Chu kỳ ghi nhận",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_component_ng_period",
+      "title": "NG linh kiện theo kỳ phiên làm việc",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_ng_materrial",
+        "public.mes_oi_confirm"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "material",
+        "reason",
+        "category",
+        "ng_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/ng-linh-kien-theo-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-component-ng-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_component_ng_period",
+      "tool_description": "Tổng hợp lượng NG linh kiện theo vật tư, phân loại và mã lỗi, với kỳ ngày bắt đầu và kết thúc phiên trên một dây chuyền.",
+      "cues": [
+        "bang ke ng linh kien",
+        "ng linh kien theo phien",
+        "bao cao ng linh kien"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "NG linh kiện theo kỳ phiên làm việc",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã linh kiện",
+            "type": "text"
+          },
+          {
+            "key": "reason",
+            "label": "Mã lỗi",
+            "type": "text"
+          },
+          {
+            "key": "category",
+            "label": "Phân loại",
+            "type": "text"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Lượng NG linh kiện",
+            "type": "number"
+          }
+        ]
+      },
+      "supersedes_semantic_datasets": [
+        "mes_ng_defects"
+      ]
+    },
+    {
+      "id": "mes_packing_cartons_period",
+      "title": "Đóng gói và đóng thùng theo kỳ phiên",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_dong_thung",
+        "public.mes_oi_confirm"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "product",
+        "packing_entries",
+        "carton_count",
+        "packed_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/dong-thung-theo-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-packing-cartons-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_packing_cartons_period",
+      "tool_description": "Tổng hợp bản ghi đóng thùng theo sản phẩm của các phiên bắt đầu trong kỳ. Số thùng đếm serial thùng khác nhau, lượng đóng là lượng ghi nhận trên các dòng.",
+      "cues": [
+        "bang ke dong goi dong thung",
+        "bao cao dong thung theo phien",
+        "dong thung theo ky phien"
+      ],
+      "supersedes_semantic_datasets": ["mes_carton_packing"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Đóng gói và đóng thùng theo kỳ phiên",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "packing_entries",
+            "label": "Số dòng đóng thùng",
+            "type": "number"
+          },
+          {
+            "key": "carton_count",
+            "label": "Số serial thùng",
+            "type": "number"
+          },
+          {
+            "key": "packed_quantity",
+            "label": "Lượng đóng ghi nhận",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_station_operator_roster_period",
+      "title": "Danh sách mã nhân viên đứng máy theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_nv_dung_may",
+        "public.mes_oi_confirm"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "employee_code",
+        "session_count",
+        "assignment_count"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/danh-sach-nhan-vien-dung-may.json",
+      "query_file": "sql/erp-reports/agent-mes-station-operator-roster-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_station_operator_roster_period",
+      "tool_description": "Danh sách mã nhân viên và số lượt đứng máy theo ngày bắt đầu. Dữ liệu gắn máy theo OI đã xác nhận, không trả tên hay thông tin liên hệ.",
+      "cues": [
+        "danh sach nhan vien dung may",
+        "bang ke nhan vien dung may",
+        "danh sach ma nhan vien dung may"
+      ],
+      "supersedes_semantic_datasets": ["mes_operators_output"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Danh sách mã nhân viên đứng máy theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày bắt đầu",
+            "type": "date"
+          },
+          {
+            "key": "employee_code",
+            "label": "Mã nhân viên",
+            "type": "text"
+          },
+          {
+            "key": "session_count",
+            "label": "Số phiên",
+            "type": "number"
+          },
+          {
+            "key": "assignment_count",
+            "label": "Số lượt đứng máy",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_work_order_register_period",
+      "title": "Bảng kê Work Order theo ngày bắt đầu kế hoạch",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_scheduling_output"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "work_order",
+        "product",
+        "production_order",
+        "unit",
+        "planned_quantity",
+        "status_code"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/bang-ke-work-order-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-work-order-register-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_work_order_register_period",
+      "tool_description": "Liệt kê các dòng kế hoạch Work Order của một dây chuyền theo ngày bắt đầu kế hoạch, gồm sản phẩm, số lượng và trạng thái nguồn.",
+      "cues": [
+        "bang ke work order",
+        "bao cao work order theo ky",
+        "bang ke wo"
+      ],
+      "supersedes_semantic_datasets": ["mes_work_orders"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Bảng kê Work Order theo ngày bắt đầu kế hoạch",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày bắt đầu kế hoạch",
+            "type": "date"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "product",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "production_order",
+            "label": "Lệnh sản xuất",
+            "type": "text"
+          },
+          {
+            "key": "unit",
+            "label": "ĐVT",
+            "type": "text"
+          },
+          {
+            "key": "planned_quantity",
+            "label": "Số lượng kế hoạch",
+            "type": "number"
+          },
+          {
+            "key": "status_code",
+            "label": "Mã trạng thái WO",
+            "type": "text"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_prepared_material_issues_period",
+      "title": "Cấp NVL ghi nhận ở giai đoạn chuẩn bị",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_material_prepare"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "work_order",
+        "material",
+        "lot",
+        "label_count",
+        "issued_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/cap-nvl-giai-doan-chuan-bi.json",
+      "query_file": "sql/erp-reports/agent-mes-prepared-material-issues-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_prepared_material_issues_period",
+      "tool_description": "Tra số lượng trên các tem cấp NVL của giai đoạn chuẩn bị cho một dây chuyền theo ngày ghi nhận. Chỉ lấy dòng chuẩn bị, không cộng nguồn cấp trong sản xuất.",
+      "cues": [
+        "cap nvl giai doan chuan bi",
+        "cap nguyen vat lieu giai doan chuan bi",
+        "cap nvl khi chuan bi"
+      ],
+      "supersedes_semantic_datasets": ["mes_material_usage"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Cấp NVL ghi nhận ở giai đoạn chuẩn bị",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày ghi nhận",
+            "type": "date"
+          },
+          {
+            "key": "work_order",
+            "label": "Work Order",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã vật tư",
+            "type": "text"
+          },
+          {
+            "key": "lot",
+            "label": "Mã lô",
+            "type": "text"
+          },
+          {
+            "key": "label_count",
+            "label": "Số tem cấp ghi nhận",
+            "type": "number"
+          },
+          {
+            "key": "issued_quantity",
+            "label": "Lượng cấp ở giai đoạn chuẩn bị",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_material_return_records_period",
+      "title": "Ghi nhận thu hồi NVL theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_material_history",
+        "public.mes_oi_confirm",
+        "public.new_oi_cbsx"
+      ],
+      "join": "Một dây chuyền và kỳ ngày đầy đủ, có điều kiện đơn vị",
+      "fields": [
+        "machine",
+        "day",
+        "session_id",
+        "material",
+        "unit",
+        "planned_return",
+        "weighed_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/thu-hoi-nvl-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-material-return-records-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_material_return_records_period",
+      "tool_description": "Tra từng ghi nhận NVL cần thu hồi và lượng sau cân, theo ngày ghi nhận lịch sử. Gắn dây chuyền qua phiên đã xác nhận hoặc hồ sơ chuẩn bị. Giữ các dòng lịch sử riêng.",
+      "cues": [
+        "bao cao thu hoi nvl",
+        "thu hoi nvl theo phien",
+        "bao cao thu hoi nguyen vat lieu"
+      ],
+      "supersedes_semantic_datasets": ["mes_material_usage"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "max_date_span_days": 31,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Ghi nhận thu hồi NVL theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "day",
+            "label": "Ngày ghi nhận",
+            "type": "date"
+          },
+          {
+            "key": "session_id",
+            "label": "Phiên làm việc",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã NVL",
+            "type": "text"
+          },
+          {
+            "key": "unit",
+            "label": "ĐVT",
+            "type": "text"
+          },
+          {
+            "key": "planned_return",
+            "label": "Lượng cần thu hồi",
+            "type": "number"
+          },
+          {
+            "key": "weighed_quantity",
+            "label": "Lượng sau cân",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_preparation_checklists_period",
+      "title": "Hồ sơ chuẩn bị sản xuất theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.new_oi_cbsx",
+        "public.new_oi_cbsxct"
+      ],
+      "join": "Theo dây chuyền thuộc đơn vị được cấp quyền",
+      "fields": [
+        "machine",
+        "preparation_day",
+        "preparation_id",
+        "work_order",
+        "record_version",
+        "document_items",
+        "tool_items",
+        "material_items",
+        "preparation_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/chuan-bi-san-xuat-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-preparation-checklists-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_preparation_checklists_period",
+      "tool_description": "Tra phiên bản mới nhất của hồ sơ chuẩn bị sản xuất, số mục checklist và phút giữa lúc mở hồ sơ và lúc ghi nhận phiên bản, theo ngày mở hồ sơ của một dây chuyền.",
+      "cues": [
+        "bang thong ke chuan bi san xuat",
+        "bang ke chuan bi san xuat",
+        "ho so chuan bi san xuat"
+      ],
+      "supersedes_semantic_datasets": ["mes_preproduction_prep"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Hồ sơ chuẩn bị sản xuất theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "preparation_day",
+            "label": "Ngày mở hồ sơ",
+            "type": "date"
+          },
+          {
+            "key": "preparation_id",
+            "label": "Mã hồ sơ",
+            "type": "text"
+          },
+          {
+            "key": "work_order",
+            "label": "Số Work Order",
+            "type": "text"
+          },
+          {
+            "key": "record_version",
+            "label": "Phiên bản hồ sơ",
+            "type": "number"
+          },
+          {
+            "key": "document_items",
+            "label": "Số mục tài liệu",
+            "type": "number"
+          },
+          {
+            "key": "tool_items",
+            "label": "Số mục công cụ",
+            "type": "number"
+          },
+          {
+            "key": "material_items",
+            "label": "Số mục NVL",
+            "type": "number"
+          },
+          {
+            "key": "preparation_minutes",
+            "label": "Phút đến phiên bản mới nhất",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_saved_stop_allocations_period",
+      "title": "Phân bổ thời gian dừng đã lưu giữa hai phiên",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_allocation_stop_line"
+      ],
+      "join": "Theo dây chuyền thuộc đơn vị được cấp quyền",
+      "fields": [
+        "machine",
+        "reason_code",
+        "allocation_count",
+        "allocated_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/phan-bo-dung-chuyen-da-luu.json",
+      "query_file": "sql/erp-reports/agent-mes-saved-stop-allocations-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_saved_stop_allocations_period",
+      "tool_description": "Tổng hợp phân bổ thời gian dừng đã lưu theo mã lỗi cho một dây chuyền, lọc ngày bắt đầu dòng phân bổ. Không tính các khoảng chưa phân bổ.",
+      "cues": [
+        "phan bo dung chuyen da luu",
+        "phan bo thoi gian dung chuyen",
+        "phan bo dung giua hai phien"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Phân bổ thời gian dừng đã lưu giữa hai phiên",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "reason_code",
+            "label": "Mã nguyên nhân",
+            "type": "text"
+          },
+          {
+            "key": "allocation_count",
+            "label": "Số dòng phân bổ",
+            "type": "number"
+          },
+          {
+            "key": "allocated_minutes",
+            "label": "Phút phân bổ đã lưu",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_material_usage_by_lot_period",
+      "title": "NVL sử dụng ghi nhận theo lô và kỳ phiên",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_material",
+        "public.mes_oi_confirm"
+      ],
+      "join": "Theo dây chuyền thuộc đơn vị được cấp quyền",
+      "fields": [
+        "machine",
+        "material",
+        "lot",
+        "supplier_lot",
+        "unit",
+        "used_quantity",
+        "returned_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/su-dung-nvl-theo-lo.json",
+      "query_file": "sql/erp-reports/agent-mes-material-usage-by-lot-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_material_usage_by_lot_period",
+      "tool_description": "Tổng lượng dùng và thu hồi đã ghi nhận theo vật tư, lô, lô NCC và đơn vị, trên một dây chuyền. Lọc kỳ theo phiên đã kết thúc. Không bao gồm lượng định mức, sản lượng hoặc ghi nhận dự kiến.",
+      "cues": [
+        "nvl su dung theo lo",
+        "nvl theo ma lo khach hang",
+        "su dung nguyen vat lieu theo lo"
+      ],
+      "supersedes_semantic_datasets": ["mes_material_usage"],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "NVL sử dụng ghi nhận theo lô và kỳ phiên",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã vật tư",
+            "type": "text"
+          },
+          {
+            "key": "lot",
+            "label": "Mã lô",
+            "type": "text"
+          },
+          {
+            "key": "supplier_lot",
+            "label": "Mã lô NCC",
+            "type": "text"
+          },
+          {
+            "key": "unit",
+            "label": "ĐVT",
+            "type": "text"
+          },
+          {
+            "key": "used_quantity",
+            "label": "Lượng sử dụng ghi nhận",
+            "type": "number"
+          },
+          {
+            "key": "returned_quantity",
+            "label": "Lượng thu hồi ghi nhận",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_oi_station_version",
+      "title": "Phiên bản OI theo dây chuyền",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mflist_line_station",
+        "public.mes_oi_version"
+      ],
+      "join": "Theo dây chuyền thuộc đơn vị được cấp quyền",
+      "fields": [
+        "machine",
+        "station",
+        "version",
+        "updated_day"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/version-oi-theo-day-chuyen.json",
+      "query_file": "sql/erp-reports/agent-mes-oi-station-version.sql",
+      "parameters": [
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_oi_station_version",
+      "tool_description": "Liệt kê bản version OI ghi nhận theo từng trạm của một dây chuyền đang hoạt động. Chỉ định mã dây chuyền. Không yêu cầu kỳ.",
+      "cues": [
+        "version oi",
+        "phien ban oi"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Phiên bản OI theo dây chuyền",
+        "scope_template": "Dây chuyền {machine}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "station",
+            "label": "Mã trạm",
+            "type": "text"
+          },
+          {
+            "key": "version",
+            "label": "Phiên bản OI",
+            "type": "text"
+          },
+          {
+            "key": "updated_day",
+            "label": "Ngày cập nhật",
+            "type": "date"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_molding_conditions_period",
+      "title": "Điều kiện ép ghi nhận khi setup",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_setup_may",
+        "public.mes_oi_setup_may_ct"
+      ],
+      "join": "Theo dây chuyền thuộc đơn vị được cấp quyền",
+      "fields": [
+        "machine",
+        "setup_id",
+        "material",
+        "mold",
+        "setup_day",
+        "condition_type",
+        "max_pressure",
+        "cooling_time"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/bang-ke-dieu-kien-ep-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-molding-conditions-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_molding_conditions_period",
+      "tool_description": "Tra thông số áp lực phun tối đa và thời gian làm nguội đã ghi nhận trong từng chi tiết điều kiện ép của một dây chuyền, theo ngày bắt đầu setup.",
+      "cues": [
+        "bang ke dieu kien ep",
+        "dieu kien ep theo ky",
+        "thong so ep khi setup"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Điều kiện ép ghi nhận khi setup",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "setup_id",
+            "label": "Mã lần setup",
+            "type": "text"
+          },
+          {
+            "key": "material",
+            "label": "Mã sản phẩm",
+            "type": "text"
+          },
+          {
+            "key": "mold",
+            "label": "Mã khuôn",
+            "type": "text"
+          },
+          {
+            "key": "setup_day",
+            "label": "Ngày setup",
+            "type": "date"
+          },
+          {
+            "key": "condition_type",
+            "label": "Loại điều kiện",
+            "type": "text"
+          },
+          {
+            "key": "max_pressure",
+            "label": "Áp lực phun tối đa",
+            "type": "number"
+          },
+          {
+            "key": "cooling_time",
+            "label": "Thời gian làm nguội",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31
+    },
+    {
+      "id": "mes_downtime_by_session_period",
+      "title": "Thời gian dừng chuyền theo kỳ bắt đầu phiên",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.mes_oi_stop_line"
+      ],
+      "join": "Theo dây chuyền thuộc đơn vị được cấp quyền",
+      "fields": [
+        "machine",
+        "reason_code",
+        "event_count",
+        "stop_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/dung-chuyen-theo-ky-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-downtime-by-session-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_downtime_by_session_period",
+      "tool_description": "Tổng hợp các lần dừng và số phút theo nguyên nhân cho một dây chuyền. Kỳ ngày áp vào ngày bắt đầu phiên sản xuất. Phân nhóm theo mã lỗi.",
+      "cues": [
+        "dung chuyen theo phien",
+        "dung may theo phien",
+        "bao cao dung chuyen theo phien"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Thời gian dừng chuyền theo kỳ bắt đầu phiên",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dòng dữ liệu",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "reason_code",
+            "label": "Mã nguyên nhân",
+            "type": "text"
+          },
+          {
+            "key": "event_count",
+            "label": "Số lượt dừng",
+            "type": "number"
+          },
+          {
+            "key": "stop_minutes",
+            "label": "Phút dừng",
+            "type": "number"
+          }
+        ]
+      },
+      "max_date_span_days": 31,
+      "supersedes_semantic_datasets": [
+        "mes_downtime_lines"
+      ]
+    },
+    {
+      "id": "mes_ng_by_session_period",
+      "title": "Tổng hợp đăng ký NG MES theo kỳ phiên làm việc",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_confirm",
+        "public.mes_oi_ng_confirm"
+      ],
+      "join": "Một dây chuyền theo đơn vị được cấp quyền và kỳ ngày đầy đủ",
+      "fields": [
+        "machine",
+        "session_groups_with_ng",
+        "registration_count",
+        "ng_quantity"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/thong-ke-ng-theo-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-ng-by-session-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_ng_by_session_period",
+      "tool_description": "Tổng hợp các đăng ký NG theo kỳ bắt đầu và kết thúc phiên sản xuất của một dây chuyền. Khoảng ngày đủ 24 giờ mỗi ngày. Dùng khi người dùng hỏi theo kỳ phiên.",
+      "cues": [
+        "ng theo phien",
+        "ng theo ky phien",
+        "dang ky ng theo phien",
+        "dang ky ng theo ky phien",
+        "thong ke ng theo ky phien",
+        "hang ng theo phien"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "max_date_span_days": 31,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp đăng ký NG MES theo kỳ phiên làm việc",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dây chuyền",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "session_groups_with_ng",
+            "label": "Nhóm phiên và sản phẩm có đăng ký NG",
+            "type": "number"
+          },
+          {
+            "key": "registration_count",
+            "label": "Số dòng đăng ký NG",
+            "type": "number"
+          },
+          {
+            "key": "ng_quantity",
+            "label": "Số lượng NG",
+            "type": "number"
+          }
+        ]
+      },
+      "supersedes_semantic_datasets": [
+        "mes_ng_defects"
+      ]
+    },
+    {
+      "id": "mes_operator_time_period",
+      "title": "Tổng hợp thời gian nhân sự vận hành MES theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_nv_dung_may",
+        "public.mes_oi_confirm"
+      ],
+      "join": "Một dây chuyền theo đơn vị được cấp quyền và kỳ ngày đầy đủ",
+      "fields": [
+        "machine",
+        "session_count",
+        "operator_entry_count",
+        "person_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/nhan-su-van-hanh-theo-phien.json",
+      "query_file": "sql/erp-reports/agent-mes-operator-time-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_operator_time_period",
+      "tool_description": "Đếm dòng đứng máy, số phiên và tổng phút-người theo ngày bắt đầu đứng máy trên một dây chuyền. Lấy các dòng đứng máy khớp xác nhận phiên theo OI và sản phẩm. Không tính sản lượng hoặc trả thông tin cá nhân.",
+      "cues": [
+        "bao cao nhan su van hanh",
+        "thoi gian nhan su van hanh",
+        "phut nguoi van hanh"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "max_date_span_days": 31,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp thời gian nhân sự vận hành MES theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dây chuyền",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "session_count",
+            "label": "Số phiên",
+            "type": "number"
+          },
+          {
+            "key": "operator_entry_count",
+            "label": "Số lượt ghi nhận đứng máy",
+            "type": "number"
+          },
+          {
+            "key": "person_minutes",
+            "label": "Tổng phút-người",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mes_machine_setup_period",
+      "title": "Tổng hợp thời gian setup máy MES theo kỳ",
+      "tables": [
+        "public.userinfo",
+        "public.mflist_line",
+        "public.mes_oi_setup_may",
+        "public.mes_oi_setup_may_pause"
+      ],
+      "join": "Một dây chuyền theo đơn vị được cấp quyền và kỳ ngày đầy đủ",
+      "fields": [
+        "machine",
+        "setup_count",
+        "setup_minutes",
+        "incident_minutes"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/bang-ke-setup-may-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-machine-setup-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_machine_setup_period",
+      "tool_description": "Tổng thời gian của các lần setup máy đã có ngày kết thúc và thời gian xử lý phát sinh riêng theo kỳ bắt đầu setup. Chỉ một dây chuyền và trọn ngày. Phút phát sinh không bị trừ vào tổng phút setup.",
+      "cues": [
+        "bang ke setup",
+        "bao cao setup may",
+        "thoi gian setup va phat sinh"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "max_date_span_days": 31,
+      "direct_render": true,
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "presentation": {
+        "title": "Tổng hợp thời gian setup máy MES theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dây chuyền",
+        "summary_zero_on_empty": false,
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "setup_count",
+            "label": "Số lần setup đã kết thúc",
+            "type": "number"
+          },
+          {
+            "key": "setup_minutes",
+            "label": "Tổng phút setup",
+            "type": "number"
+          },
+          {
+            "key": "incident_minutes",
+            "label": "Tổng phút xử lý phát sinh",
+            "type": "number"
+          }
+        ]
+      },
+      "supersedes_semantic_datasets": [
+        "mes_setup_and_mold_ops"
+      ]
+    },
+    {
+      "id": "mes_oee_period",
+      "title": "Báo cáo OEE MES theo kỳ",
+      "tables": [
+        "public.sys_options",
+        "public.mflist_line",
+        "public.userinfo",
+        "public.mes_oi_confirm",
+        "public.mes_oi_dong_thung",
+        "public.mes_oi_ng_confirm",
+        "public.mes_oi_bo_shot",
+        "public.mes_scheduling_output",
+        "public.dmhosokhuonsp",
+        "public.mes_oi_stop_line",
+        "public.mes_oi_allocation_stop_line"
+      ],
+      "join": "Phiên OI, sản phẩm, khuôn và thời gian dừng theo dây chuyền",
+      "fields": [
+        "machine",
+        "potential_minutes",
+        "actual_minutes",
+        "theoretical_ok_minutes",
+        "theoretical_ng_minutes",
+        "skipped_shot_minutes",
+        "packed_ok_quantity",
+        "availability_pct",
+        "performance_pct",
+        "quality_pct",
+        "oee_pct"
+      ],
+      "validation": "pending_ui_validation",
+      "manifest": "config/erp-reports/bao-cao-oee-mes-theo-ky.json",
+      "query_file": "sql/erp-reports/agent-mes-oee-period.sql",
+      "parameters": [
+        "date_from",
+        "date_to",
+        "user_id",
+        "machine",
+        "row_limit"
+      ],
+      "tool_name": "query_mes_oee_period",
+      "tool_description": "Tra báo cáo OEE MES theo kỳ cho một mã dây chuyền cụ thể. Dùng chỉ tiêu tổng hợp của báo cáo 3SERP theo kỳ, với biên ca cấu hình.",
+      "cues": [
+        "bao cao oee",
+        "oee theo ky",
+        "oee tren mes",
+        "oee theo bao cao mes"
+      ],
+      "entity_parameters": {
+        "ma_may": "machine"
+      },
+      "supersedes_semantic_datasets": [
+        "mes_oee_daily"
+      ],
+      "require_cue_match": true,
+      "requires_explicit_grant": true,
+      "max_date_span_days": 31,
+      "direct_render": true,
+      "param_schema": {
+        "machine": {
+          "type": "identifier",
+          "required": true
+        },
+        "date_from": {
+          "type": "date",
+          "required": true
+        },
+        "date_to": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "status_message": "Đang đọc báo cáo OEE MES theo kỳ...",
+      "presentation": {
+        "summary_zero_on_empty": false,
+        "title": "Báo cáo OEE MES theo kỳ",
+        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "summary_noun": "dây chuyền",
+        "empty_text": "Không có kết quả OEE theo phạm vi đã cấp cho {machine} trong kỳ.",
+        "columns": [
+          {
+            "key": "machine",
+            "label": "Mã dây chuyền",
+            "type": "text"
+          },
+          {
+            "key": "potential_minutes",
+            "label": "Phút vận hành tiềm năng",
+            "type": "number"
+          },
+          {
+            "key": "actual_minutes",
+            "label": "Phút vận hành thực tế",
+            "type": "number"
+          },
+          {
+            "key": "theoretical_ok_minutes",
+            "label": "Phút lý thuyết OK",
+            "type": "number"
+          },
+          {
+            "key": "theoretical_ng_minutes",
+            "label": "Phút lý thuyết NG",
+            "type": "number"
+          },
+          {
+            "key": "skipped_shot_minutes",
+            "label": "Phút lý thuyết bỏ shot",
+            "type": "number"
+          },
+          {
+            "key": "packed_ok_quantity",
+            "label": "Số lượng đóng thùng OK",
+            "type": "number"
+          },
+          {
+            "key": "availability_pct",
+            "label": "Khả dụng (%)",
+            "type": "number"
+          },
+          {
+            "key": "performance_pct",
+            "label": "Hiệu suất (%)",
+            "type": "number"
+          },
+          {
+            "key": "quality_pct",
+            "label": "Chất lượng (%)",
+            "type": "number"
+          },
+          {
+            "key": "oee_pct",
+            "label": "OEE (%)",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
       "id": "warehouse_stock_by_location",
       "title": "Tồn theo vị trí kho",
       "tables": [

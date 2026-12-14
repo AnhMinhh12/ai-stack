@@ -1,0 +1,43 @@
+{
+  "origin": "http://10.0.6.2:1002",
+  "route": "#/Main/Dashboards",
+  "session_role_label": "IT.ERP",
+  "dashboard_navigation": {
+    "GDB_OEE": "Dashboard OEE",
+    "GDB_BCTKHSX": "Dashboard báo cáo tổng kết hàng sản xuất",
+    "GDB_BCTKHSX2": "Dashboard tổng kết hàng sản xuất theo nhóm KH2",
+    "GDB_THSLTK": "Dashboard tổng hợp số lần thay khuôn",
+    "GDB_TLLKTK": "Dashboard tỷ lệ lỗi khi thay khuôn",
+    "GDB_TopLoiDCTheoNNNDC1": "Dashboard top lỗi dừng chuyền theo nhóm nguyên nhân dừng chuyền 1",
+    "GDB_THLDC": "Dashboard tổng hợp lỗi dừng chuyền",
+    "GDB_TopLoiDCTheoNDC1": "Dashboard top lỗi dừng chuyền theo dây chuyền (máy)",
+    "GDB_TLNGTHEOLSX": "Dashboard tổng hợp top 10 mã hàng lỗi NG cao",
+    "GDB_TopLoiSX": "Dashboard top 10 lỗi trong SX theo nhóm VT6",
+    "GDB_TYLEKHO33": "Dashboard tồn và tỷ lệ NG kho 33",
+    "GDB_ERP": "Dashboard Cảnh báo hạn sử dụng",
+    "GDB_NHA_MAY": "Dashboard chung toàn nhà máy cho sản xuất",
+    "GDB_NHA_MAY_QC": "Dashboard chung toàn nhà máy cho QC",
+    "GDB_QLTD": "Dashboard SX – Quản lý trọng điểm"
+  },
+  "oee_dashboard": {
+    "title": "Dashboard OEE - 3SiReport",
+    "visible_filters": [
+      "7 ngày trước",
+      "Mã dây chuyền",
+      "Mã nhóm dây chuyền cấp 1",
+      "Mã nhóm dây chuyền cấp 2",
+      "Mã nhóm dây chuyền cấp 3"
+    ],
+    "visible_series": [
+      "Availability %",
+      "Performance %",
+      "Quality %",
+      "OEE %"
+    ],
+    "target_series_visible": true,
+    "formula_and_value_reconciliation": "pending"
+  },
+  "erp_application_path": "/Solution/ERP/",
+  "gl_menu": "not_visible_in_erp_session",
+  "mes_application_evidence": "3serp-mes-menu-and-screens.json"
+}

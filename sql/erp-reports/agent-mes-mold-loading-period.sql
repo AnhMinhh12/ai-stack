@@ -1,0 +1,20 @@
+-- MES_BATCH_REPORT mes_mold_loading_period
+WITH parameters AS (
+    SELECT %s::date AS date_from, %s::date AS date_to, %s::integer AS user_id,
+           upper(trim(%s::text)) AS machine
+), scope AS (
+    SELECT p.*
+    FROM parameters p JOIN public.userinfo u USING (user_id)
+    WHERE p.date_to BETWEEN p.date_from AND p.date_from + 30
+      AND EXISTS (
+          SELECT 1 FROM public.mflist_line l
+          WHERE l.line_code = p.machine
+            AND (coalesce(u.is_super, 0) = 1
+                 OR l.branch_code = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))
+      )
+)
+SELECT s.machine, a.create_date AS day, a.mes_scheduling_code AS work_order,
+            a.ma_khuon_len AS mold, a.kq_len_khuon AS evaluation
+     FROM scope s JOIN public.mes_oi_van_hanh_khuon a ON a.machine_code=s.machine
+     WHERE a.create_date BETWEEN s.date_from AND s.date_to
+     ORDER BY a.create_date DESC,a.create_time DESC,a.id_vh LIMIT %s

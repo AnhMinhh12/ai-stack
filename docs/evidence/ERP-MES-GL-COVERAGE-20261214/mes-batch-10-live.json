@@ -1,0 +1,122 @@
+[
+  {
+    "id": "mes_mold_loading_period",
+    "machine": "DUC-0002",
+    "day": "2026-12-01",
+    "status": "answered",
+    "tools": [
+      "query_mes_mold_loading_period"
+    ],
+    "rows": 2,
+    "expected_rows": 2,
+    "passed": true
+  },
+  {
+    "id": "mes_skipped_shots_period",
+    "machine": "DUC-0233",
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_skipped_shots_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_added_shots_period",
+    "machine": "DUC-0001",
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_added_shots_period"
+    ],
+    "rows": 3,
+    "expected_rows": 3,
+    "passed": true
+  },
+  {
+    "id": "mes_cavity_changes_period",
+    "machine": "DUC-0233",
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_cavity_changes_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_component_ng_period",
+    "machine": "DC_SXLT_EERO_63",
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_component_ng_period"
+    ],
+    "rows": 7,
+    "expected_rows": 7,
+    "passed": true
+  },
+  {
+    "id": "mes_station_operator_roster_period",
+    "machine": "DUC-0002",
+    "day": "2026-12-01",
+    "status": "answered",
+    "tools": [
+      "query_mes_station_operator_roster_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_work_order_register_period",
+    "machine": "DUC-0002",
+    "day": "2026-12-01",
+    "status": "answered",
+    "tools": [
+      "query_mes_work_order_register_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_prepared_material_issues_period",
+    "machine": "DUC-0023",
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_prepared_material_issues_period"
+    ],
+    "rows": 3,
+    "expected_rows": 3,
+    "passed": true
+  },
+  {
+    "id": "mes_material_return_records_period",
+    "machine": "DUC-0002",
+    "day": "2026-12-01",
+    "status": "answered",
+    "tools": [
+      "query_mes_material_return_records_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_packing_cartons_period",
+    "machine": "DUC-0233",
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_packing_cartons_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  }
+]

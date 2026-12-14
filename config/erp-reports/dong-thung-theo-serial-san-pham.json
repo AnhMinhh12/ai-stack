@@ -1,0 +1,59 @@
+{
+  "id": "dong-thung-theo-serial-san-pham",
+  "title": "Đóng thùng, đóng gói theo serial sản phẩm",
+  "reference_screen": "MESBKDTDG",
+  "match_phrases": [
+    "bang ke dong thung theo serial san pham",
+    "dong thung theo serial san pham",
+    "dong goi theo serial san pham"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch via mes_oi_confirm -> mes_oi_dong_thung"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_confirm",
+    "mes_oi_dong_thung",
+    "mes_oi_dong_thung_eero"
+  ],
+  "query_file": "agent-mes-packing-serials-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "product",
+      "label": "Mã sản phẩm"
+    },
+    {
+      "field": "packing_date",
+      "label": "Ngày đóng gói"
+    },
+    {
+      "field": "carton_count",
+      "label": "Số tem thùng"
+    },
+    {
+      "field": "product_serial_count",
+      "label": "Số serial sản phẩm"
+    },
+    {
+      "field": "packed_quantity",
+      "label": "Lượng đóng ghi nhận"
+    }
+  ]
+}

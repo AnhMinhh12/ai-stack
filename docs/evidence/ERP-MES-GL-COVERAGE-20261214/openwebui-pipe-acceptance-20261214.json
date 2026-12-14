@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-14",
+  "target_pipe": "htmp_erp_agent_pipe (loaded from /app/backend/data/webui.db)",
+  "authorized_principal": "hoanhminhz@gmail.com (admin, temporary explicit IT.ERP erp_user_id=78 grant)",
+  "unauthorized_principal": "sales@htmp.com.vn (user, not in temporary grant)",
+  "runtime_check_during_test": {"status": "configured", "principal_count": 1, "erp_identity_count": 1},
+  "runtime_check_after_revoke": {"status": "blocked", "reason": "shared_fallback_active"},
+  "cases": [
+    {"case": "mes_oee_period", "user": "hoanhminhz@gmail.com", "has_embed": true, "latency_ms": 19371, "answer_preview": "Dây chuyền DUC-0002, từ 2026-12-01 đến 2026-12-14: trích xuất 1 dây chuyền.", "note": "Returned 1-row OEE Rich UI embed via direct_render."},
+    {"case": "mes_machine_setup_period", "user": "hoanhminhz@gmail.com", "has_embed": true, "matched_expected": true, "latency_ms": 6647, "answer_preview": "Dây chuyền DUC-0233, từ 2026-12-01 đến 2026-12-14: trích xuất 1 dây chuyền."},
+    {"case": "mes_downtime_by_session_period", "user": "hoanhminhz@gmail.com", "has_embed": true, "matched_expected": true, "latency_ms": 7838, "answer_preview": "Dây chuyền DUC-0002, từ 2026-12-01 đến 2026-12-14: trích xuất 4 dòng dữ liệu."},
+    {"case": "mes_packing_by_operator_period", "user": "hoanhminhz@gmail.com", "has_embed": true, "matched_expected": true, "latency_ms": 7009, "answer_preview": "Dây chuyền DUC-0233, từ 2026-12-14 đến 2026-12-14: trích xuất 5 dòng dữ liệu."},
+    {"case": "mes_qc_sort_labels_period", "user": "hoanhminhz@gmail.com", "has_embed": true, "matched_expected": true, "latency_ms": 8036, "answer_preview": "Mã đơn vị 001, Mã hàng RC4-4320-000, từ 2025-07-25 đến 2025-07-25: trích xuất 1 dòng dữ liệu, tổng số lượng 1,655."},
+    {"case": "rbac_denied_sales_user", "user": "sales@htmp.com.vn", "has_embed": false, "matched_expected": true, "latency_ms": 20, "answer_preview": "Chưa được cấp quyền cho báo cáo này."},
+    {"case": "mes_ng_by_session_period", "user": "hoanhminhz@gmail.com", "has_embed": false, "matched_expected": false, "latency_ms": 8039, "note": "Cue wording 'Thống kê NG theo kỳ phiên' missed require_cue_match when mes_ng_defects was not granted."}
+  ]
+}

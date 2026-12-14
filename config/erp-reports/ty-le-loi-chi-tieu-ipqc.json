@@ -1,0 +1,61 @@
+{
+  "id": "ty-le-loi-chi-tieu-ipqc",
+  "title": "Tỷ lệ dòng lỗi IPQC theo công đoạn và chỉ tiêu",
+  "reference_screen": "QcBcTLLoiTP",
+  "match_phrases": [
+    "bao cao ty le loi san pham san xuat",
+    "ty le loi ipqc theo chi tieu"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phpqc",
+    "ctpqc"
+  ],
+  "query_file": "agent-mes-qc-ipqc-criterion-rates-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "operation",
+      "label": "Mã công đoạn"
+    },
+    {
+      "field": "criterion",
+      "label": "Mã chỉ tiêu"
+    },
+    {
+      "field": "entries",
+      "label": "Số dòng chỉ tiêu"
+    },
+    {
+      "field": "failed_entries",
+      "label": "Số dòng lỗi"
+    },
+    {
+      "field": "failure_pct",
+      "label": "Tỷ lệ dòng lỗi (%)"
+    }
+  ]
+}

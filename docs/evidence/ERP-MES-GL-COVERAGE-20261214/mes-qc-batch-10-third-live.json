@@ -1,0 +1,151 @@
+[
+  {
+    "id": "mes_mold_profile_products",
+    "dims": {
+      "branch": "001",
+      "mold": "K_009-M59-112A-V2"
+    },
+    "day": null,
+    "status": "answered",
+    "tools": [
+      "query_mes_mold_profile_products"
+    ],
+    "rows": 2,
+    "expected_rows": 2,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_sort_request_defects_period",
+    "dims": {
+      "branch": "001",
+      "material": "RC4-4320-000"
+    },
+    "day": "2025-07-25",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_sort_request_defects_period"
+    ],
+    "rows": 0,
+    "expected_rows": 0,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_sort_pending_period",
+    "dims": {
+      "branch": "001",
+      "material": "RC4-4320-000"
+    },
+    "day": "2025-07-25",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_sort_pending_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_sort_disposition_period",
+    "dims": {
+      "branch": "001",
+      "material": "RC4-4320-000"
+    },
+    "day": "2025-07-25",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_sort_disposition_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_iqc_criterion_rates_period",
+    "dims": {
+      "branch": "001",
+      "material": "TKF1636-A/CN"
+    },
+    "day": "2026-12-11",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_iqc_criterion_rates_period"
+    ],
+    "rows": 16,
+    "expected_rows": 16,
+    "passed": true
+  },
+  {
+    "id": "mes_production_output_recap_period",
+    "dims": {
+      "machine": "DUC-0233"
+    },
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_production_output_recap_period"
+    ],
+    "rows": 2,
+    "expected_rows": 2,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_sort_monthly_defects_period",
+    "dims": {
+      "branch": "001",
+      "material": "RC4-4320-000"
+    },
+    "day": "2025-07-25",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_sort_monthly_defects_period"
+    ],
+    "rows": 0,
+    "expected_rows": 0,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_ipqc_criterion_rates_period",
+    "dims": {
+      "branch": "001",
+      "material": "720090002500"
+    },
+    "day": "2025-08-06",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_ipqc_criterion_rates_period"
+    ],
+    "rows": 20,
+    "expected_rows": 20,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_inspection_headers_period",
+    "dims": {
+      "branch": "001",
+      "material": "TKF1636-A/CN"
+    },
+    "day": "2026-12-11",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_inspection_headers_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_material_checklist",
+    "dims": {
+      "branch": "001",
+      "material": "4FF006101"
+    },
+    "day": null,
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_material_checklist"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  }
+]

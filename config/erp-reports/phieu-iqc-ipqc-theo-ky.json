@@ -1,0 +1,70 @@
+{
+  "id": "phieu-iqc-ipqc-theo-ky",
+  "title": "Bảng kê đầu phiếu IQC và IPQC",
+  "reference_screen": "QcBkIQCIPQC",
+  "match_phrases": [
+    "bang ke phieu iqc ipqc",
+    "bang ke phieu iqc va ipqc",
+    "dau phieu iqc ipqc"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phiqc",
+    "phpqc"
+  ],
+  "query_file": "agent-mes-qc-inspection-headers-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "inspection",
+      "label": "Loại phiếu"
+    },
+    {
+      "field": "document",
+      "label": "Số phiếu"
+    },
+    {
+      "field": "day",
+      "label": "Ngày chứng từ"
+    },
+    {
+      "field": "inspection_result",
+      "label": "Mã kết quả"
+    },
+    {
+      "field": "sample_quantity",
+      "label": "Lượng mẫu"
+    },
+    {
+      "field": "ok_quantity",
+      "label": "Lượng OK"
+    },
+    {
+      "field": "ng_quantity",
+      "label": "Lượng NG"
+    }
+  ]
+}

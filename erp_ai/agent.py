@@ -231,12 +231,22 @@ def _missing_entity_datasets(seed: dict, verified: list[dict], config: dict | No
         if part
     }
     covered_tools = {item.get("tool") for item in verified if item.get("tool")}
+    report_entities = {
+        report["tool_name"]: report["entity_parameters"]
+        for report in (config or {}).get("reports", ())
+        if report.get("tool_name") and report.get("entity_parameters")
+    }
     missing = []
     for ent_key, filter_field, label, legacy_tools in _ENTITY_DATASET_REQUIREMENTS:
         ent_val = detected.get(ent_key)
         if not ent_val:
             continue
-        if covered_tools & legacy_tools:
+        if covered_tools & legacy_tools or any(
+            str((item.get("arguments") or {}).get(param, "")).strip().casefold()
+            == str(ent_val).strip().casefold()
+            for item in verified
+            if (param := report_entities.get(item.get("tool"), {}).get(ent_key))
+        ):
             continue
         if any(filter_field in ((contracts.get(ds_id) or {}).get("filters") or {}) for ds_id in covered_datasets):
             continue

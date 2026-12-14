@@ -1,0 +1,63 @@
+{
+  "id": "thu-hoi-nvl-theo-ky",
+  "title": "Ghi nhận thu hồi NVL theo kỳ",
+  "match_phrases": [
+    "bao cao thu hoi nvl",
+    "thu hoi nvl theo phien",
+    "bao cao thu hoi nguyen vat lieu"
+  ],
+  "reference_screen": "MESBCThuHoiNVL",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_material_history",
+    "mes_oi_confirm",
+    "new_oi_cbsx"
+  ],
+  "query_file": "agent-mes-material-return-records-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "day",
+      "label": "Ngày ghi nhận"
+    },
+    {
+      "field": "session_id",
+      "label": "Phiên làm việc"
+    },
+    {
+      "field": "material",
+      "label": "Mã NVL"
+    },
+    {
+      "field": "unit",
+      "label": "ĐVT"
+    },
+    {
+      "field": "planned_return",
+      "label": "Lượng cần thu hồi"
+    },
+    {
+      "field": "weighed_quantity",
+      "label": "Lượng sau cân"
+    }
+  ]
+}

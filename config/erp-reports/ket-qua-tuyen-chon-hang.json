@@ -1,0 +1,59 @@
+{
+  "id": "ket-qua-tuyen-chon-hang",
+  "title": "Kết quả tuyển chọn hàng hóa theo phiếu",
+  "reference_screen": "QCBCTCHH",
+  "match_phrases": [
+    "bao cao tuyen chon hang hoa",
+    "ket qua tuyen chon hang hoa"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phtchh",
+    "cttchh",
+    "cttchhok",
+    "cttchhng"
+  ],
+  "query_file": "agent-mes-qc-sort-disposition-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "document",
+      "label": "Số phiếu"
+    },
+    {
+      "field": "requested_quantity",
+      "label": "Lượng yêu cầu"
+    },
+    {
+      "field": "ok_quantity",
+      "label": "Lượng tuyển chọn OK"
+    },
+    {
+      "field": "ng_quantity",
+      "label": "Lượng tuyển chọn NG"
+    }
+  ]
+}

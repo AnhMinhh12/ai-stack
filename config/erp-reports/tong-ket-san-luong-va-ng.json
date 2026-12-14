@@ -1,0 +1,52 @@
+{
+  "id": "tong-ket-san-luong-va-ng",
+  "title": "Tổng kết sản lượng ghi nhận chính phẩm và NG",
+  "reference_screen": "BCTKHSX",
+  "match_phrases": [
+    "bao cao tong ket hang san xuat",
+    "tong ket san luong va ng"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_confirm"
+  ],
+  "query_file": "agent-mes-production-output-recap-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "material",
+      "label": "Mã sản phẩm"
+    },
+    {
+      "field": "completed_quantity",
+      "label": "Lượng hoàn thành"
+    },
+    {
+      "field": "ng_quantity",
+      "label": "Lượng NG trong sản xuất"
+    },
+    {
+      "field": "skipped_shots",
+      "label": "Lượng bỏ shot ghi nhận"
+    }
+  ]
+}

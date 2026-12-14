@@ -1,0 +1,68 @@
+{
+  "id": "chi-tiet-loi-iqc-ipqc",
+  "title": "Chi tiết lỗi theo phiếu IQC và IPQC",
+  "match_phrases": [
+    "bang ke chi tiet loi cua phieu iqc",
+    "bang ke chi tiet loi iqc ipqc",
+    "chi tiet loi phieu iqc ipqc"
+  ],
+  "reference_screen": "QcBkctloi",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phiqc",
+    "ctiqcloi",
+    "phpqc",
+    "ctpqcloi"
+  ],
+  "query_file": "agent-mes-qc-defect-details-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "inspection",
+      "label": "Loại phiếu"
+    },
+    {
+      "field": "document",
+      "label": "Số phiếu"
+    },
+    {
+      "field": "day",
+      "label": "Ngày phiếu"
+    },
+    {
+      "field": "criterion",
+      "label": "Mã chỉ tiêu"
+    },
+    {
+      "field": "defect",
+      "label": "Mã lỗi"
+    },
+    {
+      "field": "defect_quantity",
+      "label": "Số lượng lỗi ghi nhận"
+    }
+  ]
+}

@@ -2083,6 +2083,704 @@ def build_holdout_cases() -> list[GoldenCase]:
             reconcile_scoped=True,
         ),
         GoldenCase(
+            case_id="holdout_mes_ng_by_session_period",
+            question="Tổng hợp đăng ký NG theo phiên của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_ng_by_session_period",),
+            expected_report="mes_ng_by_session_period",
+            dry_report_args=(("machine", "DUC-0002"), ("date_from", "2026-12-01"), ("date_to", "2026-12-14")),
+            # Frozen read-only comparison for the bounded sample, pending 3SERP grid acceptance.
+            reconcile_sql="SELECT 'DUC-0002' AS machine, 8 AS session_groups_with_ng, 20 AS registration_count, 158 AS ng_quantity WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows(
+                "query_mes_ng_by_session_period", ("machine",), ('session_groups_with_ng', 'registration_count', 'ng_quantity'), tol=0.01,
+            ),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_operator_time_period",
+            question="Báo cáo nhân sự vận hành và tổng phút-người của dây chuyền DUC-0001 từ 2026-12-01 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_operator_time_period",),
+            expected_report="mes_operator_time_period",
+            dry_report_args=(("machine", "DUC-0001"), ("date_from", "2026-12-01"), ("date_to", "2026-12-14")),
+            # Frozen read-only comparison for the bounded sample, pending 3SERP grid acceptance.
+            reconcile_sql="SELECT 'DUC-0001' AS machine, 9 AS session_count, 25 AS operator_entry_count, 19421.11 AS person_minutes WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows(
+                "query_mes_operator_time_period", ("machine",), ('session_count', 'operator_entry_count', 'person_minutes'), tol=0.01,
+            ),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_machine_setup_period",
+            question="Bảng kê setup, thời gian setup và phát sinh của dây chuyền DUC-0233 từ 2026-12-01 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_machine_setup_period",),
+            expected_report="mes_machine_setup_period",
+            dry_report_args=(("machine", "DUC-0233"), ("date_from", "2026-12-01"), ("date_to", "2026-12-14")),
+            # Frozen read-only comparison for the bounded sample, pending 3SERP grid acceptance.
+            reconcile_sql="SELECT 'DUC-0233' AS machine, 27 AS setup_count, 452.39 AS setup_minutes, 206.42 AS incident_minutes WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows(
+                "query_mes_machine_setup_period", ("machine",), ('setup_count', 'setup_minutes', 'incident_minutes'), tol=0.01,
+            ),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_preparation_checklists_period",
+            question="Bảng thống kê chuẩn bị sản xuất của DUC-0002 ngày 2026-12-01.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_preparation_checklists_period",),
+            expected_report="mes_preparation_checklists_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-01')),
+            # Frozen source comparison. Browser acceptance of this report remains pending.
+            reconcile_sql="SELECT 'DUC-0002' AS machine, 'A1000000030069713OIP' AS preparation_id, 1 AS record_version, 2 AS material_items, 0 AS preparation_minutes WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_preparation_checklists_period", ('machine', 'preparation_id'), ('record_version', 'material_items', 'preparation_minutes'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_saved_stop_allocations_period",
+            question="Phân bổ dừng chuyền đã lưu theo mã nguyên nhân của DUC-0263 ngày 2026-06-16.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_saved_stop_allocations_period",),
+            expected_report="mes_saved_stop_allocations_period",
+            dry_report_args=(('machine', 'DUC-0263'), ('date_from', '2026-06-16'), ('date_to', '2026-06-16')),
+            # Frozen source comparison. Browser acceptance of this report remains pending.
+            reconcile_sql="SELECT 'DUC-0263' AS machine, 'A1' AS reason_code, 2 AS allocation_count, 1608.75 AS allocated_minutes WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_saved_stop_allocations_period", ('machine', 'reason_code'), ('allocation_count', 'allocated_minutes'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_material_usage_by_lot_period",
+            question="NVL sử dụng theo lô của DUC-0233 ngày 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_material_usage_by_lot_period",),
+            expected_report="mes_material_usage_by_lot_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            # Frozen source comparison. Browser acceptance of this report remains pending.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233','ABS5130','NS-101226','64567680',NULL::text,17.22,7.78), ('DUC-0233','ABS8004','NS-251126','23105F',NULL::text,0.1568,11.8432)) AS r(machine,material,lot,supplier_lot,unit,used_quantity,returned_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_material_usage_by_lot_period", ('machine', 'material', 'lot', 'supplier_lot', 'unit'), ('used_quantity', 'returned_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_mold_profile_products",
+            question="Báo cáo thông tin sản phẩm theo hồ sơ khuôn cho đơn vị 001, mã khuôn K_009-M59-112A-V2.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_mold_profile_products",),
+            expected_report="mes_mold_profile_products",
+            dry_report_args=(('branch', '001'), ('mold', 'K_009-M59-112A-V2')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', 'K_009-M59-112A-V2', 2.00000000000000000000, 35.00000000000000000000), "
+                "('001', 'K_009-M59-112A-V2', 2.00000000000000000000, 35.00000000000000000000)"
+                ") AS r(branch, mold, cavity, cycle) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_mold_profile_products", ('branch', 'mold'), ('cavity', 'cycle'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_production_output_recap_period",
+            question="Báo cáo tổng kết hàng sản xuất cho dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_production_output_recap_period",),
+            expected_report="mes_production_output_recap_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('DUC-0233', 600.00000000000000000000, 0E-20, 0E-20), "
+                "('DUC-0233', 0E-20, 0E-20, 112.00000000000000000000)"
+                ") AS r(machine, completed_quantity, ng_quantity, skipped_shots) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_production_output_recap_period", ('machine',), ('completed_quantity', 'ng_quantity', 'skipped_shots'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_sort_request_defects_period",
+            question="Báo cáo lỗi phát sinh từ phiếu yêu cầu cho đơn vị 001, mã hàng RC4-4320-000 từ 2025-07-25 đến 2025-07-25.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_sort_request_defects_period",),
+            expected_report="mes_qc_sort_request_defects_period",
+            dry_report_args=(('branch', '001'), ('material', 'RC4-4320-000'), ('date_from', '2025-07-25'), ('date_to', '2025-07-25')),
+            reconcile_sql=(
+                "SELECT '001' AS branch, 'RC4-4320-000' AS material WHERE false AND EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_sort_request_defects_period", ('branch', 'material'), ('ng_quantity',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_sort_pending_period",
+            question="Báo cáo tồn kho chưa được xử lý cho đơn vị 001, mã hàng RC4-4320-000 từ 2025-07-25 đến 2025-07-25.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_sort_pending_period",),
+            expected_report="mes_qc_sort_pending_period",
+            dry_report_args=(('branch', '001'), ('material', 'RC4-4320-000'), ('date_from', '2025-07-25'), ('date_to', '2025-07-25')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', 'RC4-4320-000', 1655.00000000000000000000, 1655.00000000000000000000)"
+                ") AS r(branch, material, requested_quantity, pending_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_sort_pending_period", ('branch', 'material'), ('requested_quantity', 'pending_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_sort_disposition_period",
+            question="Báo cáo tuyển chọn hàng hóa cho đơn vị 001, mã hàng RC4-4320-000 từ 2025-07-25 đến 2025-07-25.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_sort_disposition_period",),
+            expected_report="mes_qc_sort_disposition_period",
+            dry_report_args=(('branch', '001'), ('material', 'RC4-4320-000'), ('date_from', '2025-07-25'), ('date_to', '2025-07-25')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', 'RC4-4320-000', 1655.00000000000000000000, 0, 0)"
+                ") AS r(branch, material, requested_quantity, ok_quantity, ng_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_sort_disposition_period", ('branch', 'material'), ('requested_quantity', 'ok_quantity', 'ng_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_iqc_criterion_rates_period",
+            question="Báo cáo tỷ lệ lỗi nguyên vật liệu cho đơn vị 001, mã hàng TKF1636-A/CN từ 2026-12-11 đến 2026-12-11.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_iqc_criterion_rates_period",),
+            expected_report="mes_qc_iqc_criterion_rates_period",
+            dry_report_args=(('branch', '001'), ('material', 'TKF1636-A/CN'), ('date_from', '2026-12-11'), ('date_to', '2026-12-11')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 1, 100.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000), "
+                "('001', 'TKF1636-A/CN', 1, 0, 0.0000)"
+                ") AS r(branch, material, entries, failed_entries, failure_pct) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_iqc_criterion_rates_period", ('branch', 'material'), ('entries', 'failed_entries', 'failure_pct'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_sort_monthly_defects_period",
+            question="Tổng hợp số lượng mã lỗi sản phẩm theo tháng cho đơn vị 001, mã hàng RC4-4320-000 từ 2025-07-25 đến 2025-07-25.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_sort_monthly_defects_period",),
+            expected_report="mes_qc_sort_monthly_defects_period",
+            dry_report_args=(('branch', '001'), ('material', 'RC4-4320-000'), ('date_from', '2025-07-25'), ('date_to', '2025-07-25')),
+            reconcile_sql=(
+                "SELECT '001' AS branch, 'RC4-4320-000' AS material WHERE false AND EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_sort_monthly_defects_period", ('branch', 'material'), ('ng_quantity',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_ipqc_criterion_rates_period",
+            question="Báo cáo tỷ lệ lỗi sản phẩm sản xuất cho đơn vị 001, mã hàng 720090002500 từ 2025-08-06 đến 2025-08-06.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_ipqc_criterion_rates_period",),
+            expected_report="mes_qc_ipqc_criterion_rates_period",
+            dry_report_args=(('branch', '001'), ('material', '720090002500'), ('date_from', '2025-08-06'), ('date_to', '2025-08-06')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 1, 50.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000), "
+                "('001', '720090002500', 2, 0, 0.0000)"
+                ") AS r(branch, material, entries, failed_entries, failure_pct) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_ipqc_criterion_rates_period", ('branch', 'material'), ('entries', 'failed_entries', 'failure_pct'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_inspection_headers_period",
+            question="Bảng kê phiếu IQC IPQC cho đơn vị 001, mã hàng TKF1636-A/CN từ 2026-12-11 đến 2026-12-11.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_inspection_headers_period",),
+            expected_report="mes_qc_inspection_headers_period",
+            dry_report_args=(('branch', '001'), ('material', 'TKF1636-A/CN'), ('date_from', '2026-12-11'), ('date_to', '2026-12-11')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', 'TKF1636-A/CN', 32.00000000000000000000, 32.00000000000000000000, 0E-20)"
+                ") AS r(branch, material, sample_quantity, ok_quantity, ng_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_inspection_headers_period", ('branch', 'material'), ('sample_quantity', 'ok_quantity', 'ng_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_material_checklist",
+            question="Bảng kê chi tiết bài kiểm tra theo mã hàng cho đơn vị 001, mã hàng 4FF006101.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_material_checklist",),
+            expected_report="mes_qc_material_checklist",
+            dry_report_args=(('branch', '001'), ('material', '4FF006101')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', '4FF006101', 99.20000000000000000000, 99.40000000000000000000)"
+                ") AS r(branch, material, minimum, maximum) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_material_checklist", ('branch', 'material'), ('minimum', 'maximum'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_packing_serials_period",
+            question="Bảng kê đóng thùng theo serial sản phẩm cho dây chuyền DC_SXLT_EERO_57 từ 2026-12-03 đến 2026-12-04.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_packing_serials_period",),
+            expected_report="mes_packing_serials_period",
+            dry_report_args=(('machine', 'DC_SXLT_EERO_57'), ('date_from', '2026-12-03'), ('date_to', '2026-12-04')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('DC_SXLT_EERO_57', '425-00124', DATE '2026-12-03', 131, 3133, 3133.0000), "
+                "('DC_SXLT_EERO_57', '425-00124', DATE '2026-12-04', 137, 3278, 3278.0000)"
+                ") AS r(machine, product, packing_date, carton_count, product_serial_count, packed_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_packing_serials_period", ('machine', 'product', 'packing_date'), ('carton_count', 'product_serial_count', 'packed_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_carton_merge_split_period",
+            question="Bảng kê gộp tách thùng cho đơn vị 001, mã sản phẩm QC7-6447-000 từ 2026-12-10 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_carton_merge_split_period",),
+            expected_report="mes_carton_merge_split_period",
+            dry_report_args=(('branch', '001'), ('material', 'QC7-6447-000'), ('date_from', '2026-12-10'), ('date_to', '2026-12-14')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', 'QC7-6447-000', DATE '2026-12-12', 21, 7, 21)"
+                ") AS r(branch, material, event_date, link_count, source_carton_count, target_carton_count) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_carton_merge_split_period", ('branch', 'material', 'event_date'), ('link_count', 'source_carton_count', 'target_carton_count'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_packing_by_operator_period",
+            question="Bảng kê đóng thùng theo nhân viên đứng máy của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_packing_by_operator_period",),
+            expected_report="mes_packing_by_operator_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('DUC-0233', 'HP0207', 'VBT1A1330', 1, 1, 0, 1000.0000), "
+                "('DUC-0233', 'HP3188', 'FE3-L210-001', 2, 2, 2, 308.0000), "
+                "('DUC-0233', 'HP3267', 'FE3-V387-000', 15, 15, 0, 600.0000), "
+                "('DUC-0233', 'HP4312', 'FE3-L210-001', 2, 2, 2, 308.0000), "
+                "('DUC-0233', 'HP4322', 'FE3-L210-001', 2, 2, 2, 308.0000)"
+                ") AS r(machine, operator_code, product, packing_entries, carton_count, shared_carton_count, packed_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_packing_by_operator_period", ('machine', 'operator_code', 'product'), ('packing_entries', 'carton_count', 'shared_carton_count', 'packed_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_sort_labels_period",
+            question="Bảng kê tem theo tình trạng phiếu tuyển chọn cho đơn vị 001, mã hàng RC4-4320-000 từ 2025-07-25 đến 2025-07-25.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_sort_labels_period",),
+            expected_report="mes_qc_sort_labels_period",
+            dry_report_args=(('branch', '001'), ('material', 'RC4-4320-000'), ('date_from', '2025-07-25'), ('date_to', '2025-07-25')),
+            reconcile_sql=(
+                "SELECT * FROM (VALUES "
+                "('001', 'RC4-4320-000', '001-2507-000001', DATE '2025-07-25', 'CHUA_PHAN_LOAI', 331, 1655.0000)"
+                ") AS r(branch, material, document, doc_date, sort_status, label_count, total_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows("query_mes_qc_sort_labels_period", ('branch', 'material', 'document', 'sort_status'), ('label_count', 'total_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_production_incidents_period",
+            question="Bảng kê phát sinh trong sản xuất của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_production_incidents_period",),
+            expected_report="mes_production_incidents_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233', 7.84), ('DUC-0233', 5.91), ('DUC-0233', 12.79), ('DUC-0233', 52.91), ('DUC-0233', 0.99), ('DUC-0233', 0.23), ('DUC-0233', 16.10), ('DUC-0233', 2.23)) AS r(machine, stop_minutes) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_production_incidents_period", ('machine',), ('stop_minutes',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_mold_change_results_period",
+            question="Bảng kê các lần thay khuôn của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-01.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_mold_change_results_period",),
+            expected_report="mes_mold_change_results_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-01')),
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002', 0.00), ('DUC-0002', 0.00)) AS r(machine, change_minutes) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_mold_change_results_period", ('machine',), ('change_minutes',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_mold_trials_period",
+            question="Báo cáo thử khuôn của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-01.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_mold_trials_period",),
+            expected_report="mes_mold_trials_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-01')),
+            reconcile_sql="SELECT 'DUC-0002' AS machine WHERE false AND EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_mold_trials_period", ('machine',), (), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_ng_session_detail_period",
+            question="Báo cáo tổng hợp hàng NG theo phiên của dây chuyền DUC-0002 từ 2026-12-08 đến 2026-12-08.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_ng_session_detail_period",),
+            expected_report="mes_ng_session_detail_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-08'), ('date_to', '2026-12-08')),
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002', 1, 12.00000000000000000000)) AS r(machine, registrations, ng_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_ng_session_detail_period", ('machine',), ('registrations', 'ng_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_session_operating_results_period",
+            question="Báo cáo kết quả vận hành theo phiên của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_session_operating_results_period",),
+            expected_report="mes_session_operating_results_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233', 0E-20, 0E-20, 0), ('DUC-0233', 0E-20, 0E-20, 0), ('DUC-0233', 600.00000000000000000000, 0E-20, 0)) AS r(machine, ok_quantity, ng_quantity, note_count) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_session_operating_results_period", ('machine',), ('ok_quantity', 'ng_quantity', 'note_count'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_material_usage_by_session_period",
+            question="Báo cáo NVL sử dụng theo từng phiên của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_material_usage_by_session_period",),
+            expected_report="mes_material_usage_by_session_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233', 17.22000000000000000000, 7.78000000000000000000), ('DUC-0233', 0.15680000000000000000, 11.84320000000000000000), ('DUC-0233', 0E-20, 0E-20)) AS r(machine, used_quantity, returned_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_material_usage_by_session_period", ('machine',), ('used_quantity', 'returned_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_stop_reason_summary_period",
+            question="Báo cáo tổng hợp lỗi dừng chuyền của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_stop_reason_summary_period",),
+            expected_report="mes_stop_reason_summary_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233', 2, 65.70), ('DUC-0233', 3, 17.32), ('DUC-0233', 1, 7.84), ('DUC-0233', 1, 5.91), ('DUC-0233', 1, 2.23)) AS r(machine, event_count, stop_minutes) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_stop_reason_summary_period", ('machine',), ('event_count', 'stop_minutes'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_ipqc_failed_criteria_period",
+            question="Báo cáo lỗi sản phẩm IPQC của đơn vị 001, mã hàng 720090002500 từ 2025-08-06 đến 2025-08-06.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_ipqc_failed_criteria_period",),
+            expected_report="mes_qc_ipqc_failed_criteria_period",
+            dry_report_args=(('branch', '001'), ('material', '720090002500'), ('date_from', '2025-08-06'), ('date_to', '2025-08-06')),
+            reconcile_sql="SELECT * FROM (VALUES ('001', '720090002500', 1)) AS r(branch, material, failed_entries) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_qc_ipqc_failed_criteria_period", ('branch', 'material'), ('failed_entries',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_iqc_failed_criteria_period",
+            question="Báo cáo lỗi nguyên vật liệu IQC của đơn vị 001, mã hàng TKF1636-A/CN từ 2026-12-11 đến 2026-12-11.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_iqc_failed_criteria_period",),
+            expected_report="mes_qc_iqc_failed_criteria_period",
+            dry_report_args=(('branch', '001'), ('material', 'TKF1636-A/CN'), ('date_from', '2026-12-11'), ('date_to', '2026-12-11')),
+            reconcile_sql="SELECT * FROM (VALUES ('001', 'TKF1636-A/CN', 1)) AS r(branch, material, failed_entries) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_qc_iqc_failed_criteria_period", ('branch', 'material'), ('failed_entries',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_qc_defect_details_period",
+            question="Bảng kê chi tiết lỗi IQC IPQC của đơn vị 001, mã hàng TKF1636-A/CN từ 2026-12-11 đến 2026-12-11.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_qc_defect_details_period",),
+            expected_report="mes_qc_defect_details_period",
+            dry_report_args=(('branch', '001'), ('material', 'TKF1636-A/CN'), ('date_from', '2026-12-11'), ('date_to', '2026-12-11')),
+            reconcile_sql="SELECT '001' AS branch, 'TKF1636-A/CN' AS material WHERE false AND EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_qc_defect_details_period", ('branch', 'material'), ('defect_quantity',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_mold_loading_period",
+            question="Bảng kê lên khuôn của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-01.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_mold_loading_period",),
+            expected_report="mes_mold_loading_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-01')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002'), ('DUC-0002')) AS r(machine) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_mold_loading_period", ("machine",), (), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_skipped_shots_period",
+            question="Bảng kê chi tiết bỏ shot của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_skipped_shots_period",),
+            expected_report="mes_skipped_shots_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233', 28.00000000000000000000, 112.00000000000000000000)) AS r(machine, shots, pieces) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_skipped_shots_period", ("machine",), ('shots', 'pieces'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_added_shots_period",
+            question="Bảng kê bổ sung shot của dây chuyền DUC-0001 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_added_shots_period",),
+            expected_report="mes_added_shots_period",
+            dry_report_args=(('machine', 'DUC-0001'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0001', 788.00000000000000000000), ('DUC-0001', -740.00000000000000000000), ('DUC-0001', -10.00000000000000000000)) AS r(machine, added_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_added_shots_period", ("machine",), ('added_quantity',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_cavity_changes_period",
+            question="Bảng kê thay đổi cavity của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_cavity_changes_period",),
+            expected_report="mes_cavity_changes_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233', 1.00000000000000000000, 0E-20, 25.00000000000000000000)) AS r(machine, original_cavity, changed_cavity, cycle) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_cavity_changes_period", ("machine",), ('original_cavity', 'changed_cavity', 'cycle'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_component_ng_period",
+            question="Bảng kê NG linh kiện của dây chuyền DC_SXLT_EERO_63 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_component_ng_period",),
+            expected_report="mes_component_ng_period",
+            dry_report_args=(('machine', 'DC_SXLT_EERO_63'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DC_SXLT_EERO_63', 9.00000000000000000000), ('DC_SXLT_EERO_63', 10.00000000000000000000), ('DC_SXLT_EERO_63', 2.00000000000000000000), ('DC_SXLT_EERO_63', 2.00000000000000000000), ('DC_SXLT_EERO_63', 3.00000000000000000000), ('DC_SXLT_EERO_63', 3.00000000000000000000), ('DC_SXLT_EERO_63', 5.00000000000000000000)) AS r(machine, ng_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_component_ng_period", ("machine",), ('ng_quantity',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_packing_cartons_period",
+            question="Bảng kê đóng gói đóng thùng của dây chuyền DUC-0233 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_packing_cartons_period",),
+            expected_report="mes_packing_cartons_period",
+            dry_report_args=(('machine', 'DUC-0233'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0233', 15, 15, 600.00000000000000000000)) AS r(machine, packing_entries, carton_count, packed_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_packing_cartons_period", ("machine",), ('packing_entries', 'carton_count', 'packed_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_station_operator_roster_period",
+            question="Danh sách mã nhân viên đứng máy của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-01.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_station_operator_roster_period",),
+            expected_report="mes_station_operator_roster_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-01')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002', 1, 1)) AS r(machine, session_count, assignment_count) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_station_operator_roster_period", ("machine",), ('session_count', 'assignment_count'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_work_order_register_period",
+            question="Bảng kê Work Order của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-01.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_work_order_register_period",),
+            expected_report="mes_work_order_register_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-01')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002', 1920.00000000000000000000)) AS r(machine, planned_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_work_order_register_period", ("machine",), ('planned_quantity',), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_prepared_material_issues_period",
+            question="Cấp NVL giai đoạn chuẩn bị của dây chuyền DUC-0023 từ 2026-12-14 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_prepared_material_issues_period",),
+            expected_report="mes_prepared_material_issues_period",
+            dry_report_args=(('machine', 'DUC-0023'), ('date_from', '2026-12-14'), ('date_to', '2026-12-14')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0023', 4, 100.00000000000000000000), ('DUC-0023', 1, 13.00000000000000000000), ('DUC-0023', 1, 11.00000000000000000000)) AS r(machine, label_count, issued_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_prepared_material_issues_period", ("machine",), ('label_count', 'issued_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_material_return_records_period",
+            question="Báo cáo thu hồi NVL của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-01.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_material_return_records_period",),
+            expected_report="mes_material_return_records_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-01')),
+            # Frozen aggregate comparison. Exact row matching is exercised against the live backend.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002', 89.29600000000000000000, 70.00000000000000000000)) AS r(machine, planned_return, weighed_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_material_return_records_period", ("machine",), ('planned_return', 'weighed_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_oi_station_version",
+            question="Phiên bản OI theo trạm của dây chuyền DUC-0002.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_oi_station_version",),
+            expected_report="mes_oi_station_version",
+            dry_report_args=(('machine', 'DUC-0002'),),
+            # Frozen read-only sample. The primary 3SERP report grid still needs comparison.
+            reconcile_sql="SELECT 'DUC-0002' AS machine, 'TRAM_DUC' AS station, ' - Ver 11.17(07) - 25/10/2026' AS version WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_oi_station_version", ('machine', 'station', 'version'), (), tol=0.01),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_molding_conditions_period",
+            question="Bảng kê điều kiện ép của dây chuyền DUC-0202 ngày 2023-10-24.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_molding_conditions_period",),
+            expected_report="mes_molding_conditions_period",
+            dry_report_args=(('machine', 'DUC-0202'), ('date_from', '2023-10-24'), ('date_to', '2023-10-24')),
+            # Frozen read-only sample. The primary 3SERP report grid still needs comparison.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0202','A1000000004587478OIS',1,67.3,4), ('DUC-0202','A1000000004587478OIS',2,NULL,NULL)) AS r(machine,setup_id,condition_type,max_pressure,cooling_time) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_molding_conditions_period", ('machine', 'setup_id', 'condition_type'), ('max_pressure', 'cooling_time'), tol=0.01),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_downtime_by_session_period",
+            question="Báo cáo dừng chuyền theo phiên của DUC-0002 từ 2026-12-01 đến 2026-12-14.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_downtime_by_session_period",),
+            expected_report="mes_downtime_by_session_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-01'), ('date_to', '2026-12-14')),
+            # Frozen read-only sample. The primary 3SERP report grid still needs comparison.
+            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002','C15',2,637.14), ('DUC-0002','A1',4,423.52), ('DUC-0002','C17',1,362.37), ('DUC-0002','C25',1,110.92)) AS r(machine,reason_code,event_count,stop_minutes) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_check=_check_report_rows("query_mes_downtime_by_session_period", ('machine', 'reason_code'), ('event_count', 'stop_minutes'), tol=0.01),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_oee_period_3serp",
+            question="Báo cáo OEE MES của dây chuyền DUC-0002 từ 2026-12-01 đến 2026-12-14 gồm A, P, Q và OEE.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_oee_period",),
+            expected_report="mes_oee_period",
+            forbidden_tools=("query_semantic_plan", "query_semantic_join"),
+            dry_report_args=(("machine", "DUC-0002"), ("date_from", "2026-12-01"), ("date_to", "2026-12-14")),
+            # Frozen UI observation in ERP-MES-GL-COVERAGE-20261214.
+            reconcile_sql=(
+                "SELECT 'DUC-0002' AS machine, 51.5996 AS availability_pct, "
+                "94.9877 AS performance_pct, 99.2783 AS quality_pct, 48.6596 AS oee_pct WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))"
+            ),
+            reconcile_check=_check_report_rows(
+                "query_mes_oee_period", ("machine",),
+                ("availability_pct", "performance_pct", "quality_pct", "oee_pct"), tol=0.0001,
+            ),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
             case_id="holdout_warehouse_stock_by_location",
             question="Báo cáo tồn theo vị trí toàn kho KHOTP00 từ 2026-12-01 đến 2026-12-07.",
             history=(),
@@ -3498,6 +4196,32 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
     grants = _build_eval_grants(cfg)
 
     async def dry_db(sql, params, limits):
+        if "AS session_groups_with_ng" in sql:
+            return [{'machine': 'DUC-0002', 'session_groups_with_ng': 8, 'registration_count': 20, 'ng_quantity': 158}]
+        if "AS operator_entry_count" in sql:
+            return [{'machine': 'DUC-0001', 'session_count': 9, 'operator_entry_count': 25, 'person_minutes': 19421.11}]
+        if "AS incident_minutes" in sql:
+            return [{'machine': 'DUC-0233', 'setup_count': 27, 'setup_minutes': 452.39, 'incident_minutes': 206.42}]
+        if sql.startswith("-- MES_BATCH_REPORT "):
+            report_id = sql.splitlines()[0].split()[-1]
+            report = reports[report_id]
+            bindings = dict(zip(report["parameters"], params))
+            return [{key: str(bindings[key]) for key in ("machine", "branch", "material") if key in bindings}]
+        if "AS preparation_id" in sql:
+            return [{"machine": "DUC-0002", "preparation_id": "FIXTURE", "record_version": 1, "material_items": 2}]
+        if "AS allocated_minutes" in sql:
+            return [{"machine": "DUC-0263", "reason_code": "A1", "allocation_count": 2, "allocated_minutes": 1608.75}]
+        if "AS returned_quantity" in sql and "AS used_quantity" in sql:
+            return [{"machine": "DUC-0233", "material": "ABS5130", "lot": "NS-101226", "used_quantity": 17.22}]
+        if "JOIN public.mflist_line_station" in sql:
+            return [{"machine": "DUC-0002", "station": "TRAM_DUC", "version": "Ver fixture"}]
+        if "AS max_pressure" in sql:
+            return [{"machine": "DUC-0202", "setup_id": "FIXTURE", "condition_type": 1, "max_pressure": 67.3}]
+        if "FROM scope s CROSS JOIN events" in sql:
+            return [{"machine": "DUC-0002", "reason_code": "C15", "event_count": 2, "stop_minutes": 637.14}]
+        if "AS theoretical_ok_minutes" in sql:
+            return [{"machine": "DUC-0002", "availability_pct": 51.5996,
+                     "performance_pct": 94.9877, "quality_pct": 99.2783, "oee_pct": 48.6596}]
         if "AS _probe" in sql:
             return []
         if "WITH _left AS (" in sql or "WITH _leg0 AS (" in sql or ("FROM (" in sql and "AS scoped_dataset" in sql):

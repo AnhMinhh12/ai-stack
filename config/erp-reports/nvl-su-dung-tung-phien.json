@@ -1,0 +1,58 @@
+{
+  "id": "nvl-su-dung-tung-phien",
+  "title": "NVL sử dụng ghi nhận theo từng phiên",
+  "match_phrases": [
+    "bao cao nvl su dung theo tung phien",
+    "tong nvl su dung tung phien",
+    "nvl su dung tung phien"
+  ],
+  "reference_screen": "MfBCNVL",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_confirm",
+    "mes_oi_material"
+  ],
+  "query_file": "agent-mes-material-usage-by-session-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "session_id",
+      "label": "Mã phiên"
+    },
+    {
+      "field": "material",
+      "label": "Mã NVL"
+    },
+    {
+      "field": "unit",
+      "label": "ĐVT"
+    },
+    {
+      "field": "used_quantity",
+      "label": "Lượng dùng"
+    },
+    {
+      "field": "returned_quantity",
+      "label": "Lượng thu hồi"
+    }
+  ]
+}

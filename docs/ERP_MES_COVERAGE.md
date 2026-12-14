@@ -1,5 +1,37 @@
 # Ma trận độ phủ và Bản đồ dữ liệu trợ lý ERP/MES
 
+## Đợt 4 màn đóng thùng/tem còn lại và chốt màn số shot bất thường
+
+Bổ sung 4 báo cáo chỉ đọc cho `MESBKDTDG` (đóng thùng theo serial sản phẩm), `MESBKGopTachThung` (gộp/tách thùng), `MESBKDongThung` (đóng thùng theo mã nhân viên đứng máy, có cờ thùng đứng chung ca và không xuất họ tên) và `QCBKTemTheoPhieuTCHH` (tem theo tình trạng phiếu tuyển chọn), nâng catalog staging lên **69 hợp đồng semantic và 65 báo cáo** (**44/45** màn MES mở được bằng IT.ERP). Riêng `MESBCSoShotBatThuong` bị chặn do hàm gốc `bcsoshotbatthuong` đọc DB riêng `HTMP_3SIOTHUB_DATA` qua `lib.dblink` (bảng `iot_data_production` cục bộ dừng cập nhật từ `2023-07-17`). SQL và Qwen backend khớp **4/4 mẫu (9/9 dòng)**, Golden dry-run đạt **219/219**, kiểm cấu hình **7 vai trò** đạt, đã restart `open-webui` (`healthy`). Qua tunnel CDP, đã đối chiếu trực tiếp lưới 3SERP cho thêm **20 màn** hàm an toàn, nâng lên **21/44** màn khớp lưới 3SERP trực tiếp (cùng OEE), và đồng bộ toàn bộ **153/153 unit test** (`8` bộ test chuẩn) + **219/219 Golden dry-run** đạt 100%. Giữ nguyên quyền mặc định; nghiệm thu tài khoản Open WebUI thật còn mở. [Bằng chứng từng ca](evidence/ERP-MES-GL-COVERAGE-20261214/mes-qc-batch-4-final-live.json) · [Đối chiếu lưới 3SERP](evidence/ERP-MES-GL-COVERAGE-20261214/3serp-ui-grid-reconciliation-20261214.json)
+
+## Đợt 10 màn khuôn, sản lượng và chất lượng
+
+Bổ sung truy vấn cho hồ sơ khuôn, tổng kết sản lượng, bốn màn tuyển chọn, hai tỷ lệ IQC/IPQC, đầu phiếu IQC/IPQC và cấu hình bài kiểm tra. SQL và Qwen backend đạt 10/10 mẫu, gồm hai mẫu rỗng. Golden dry-run đạt 215/215. Hiện 40/45 màn IT.ERP có báo cáo chatbot chuyên biệt. Nghiệm thu lưới và tài khoản thật còn mở. [Bằng chứng từng ca](evidence/ERP-MES-GL-COVERAGE-20261214/mes-qc-batch-10-third-live.json)
+
+## Đợt 10 màn MES và QC kế tiếp
+
+Bổ sung 10 báo cáo có phạm vi hẹp trên các biểu mẫu IT.ERP mở được. SQL và Qwen backend khớp 10/10 mẫu, gồm tám mẫu có dữ liệu và hai mẫu rỗng. Golden dry-run đạt 205/205. Hiện 30/45 màn có báo cáo chatbot chuyên biệt, 15 màn còn chờ đối soát. Quyền mặc định của các vai trò giữ nguyên vì auto-review chặn thay đổi phạm vi quyền. Nghiệm thu lưới và tài khoản thật còn mở. [Ma trận từng màn](evidence/ERP-MES-GL-COVERAGE-20261214/mes-it-erp-report-scope.json)
+
+## Đợt 10 màn MES ngày 14/12/2026
+
+Đã thêm 10 báo cáo một dây chuyền cho lên khuôn, bỏ shot, bổ sung shot, thay đổi cavity, NG linh kiện, đóng thùng, nhân viên đứng máy, Work Order, cấp NVL chuẩn bị và ghi nhận thu hồi NVL. SQL và Qwen backend khớp 10/10 mẫu, 195/195 Golden dry-run đạt. Open WebUI bằng tài khoản thật và đối chiếu lưới MES còn mở. [Ma trận từng màn](evidence/ERP-MES-GL-COVERAGE-20261214/mes-it-erp-report-scope.json)
+
+## Báo cáo MES trong phạm vi IT.ERP ngày 14/12/2026
+
+Catalog staging có 69 hợp đồng semantic và 61 báo cáo. Ba bổ sung gần nhất là hồ sơ chuẩn bị, phân bổ dừng đã lưu và NVL ghi nhận theo lô, đạt 3/3 mẫu SQL/Qwen backend. Đợt tiếp theo bổ sung version OI, điều kiện ép và dừng chuyền theo phiên, đạt kiểm SQL/Qwen backend 3/3 mẫu. Tổng cộng 40 trong 45 biểu mẫu MES mở được có báo cáo chatbot chuyên biệt theo phạm vi đã kiểm. Đã thêm báo cáo tổng hợp NG theo kỳ phiên, phút-người vận hành, và setup/phát sinh riêng. Ba báo cáo chỉ đọc nhận một dây chuyền và kỳ ngày đầy đủ, dùng grant đích danh. SQL và câu hỏi qua Qwen backend khớp 3/3 mẫu. Nghiệm thu lưới MES và tài khoản Open WebUI thật còn mở. Mục ngoài quyền IT.ERP được đánh dấu **Không quan trọng, không cần làm**. [Bằng chứng và phạm vi](evidence/ERP-MES-GL-COVERAGE-20261214/README.md)
+
+## Báo cáo OEE theo kỳ trong chatbot ngày 14/12/2026
+
+Báo cáo `mes_oee_period` dành cho một dây chuyền trong tối đa 31 ngày, dùng SQL chỉ đọc và grant đích danh. Năm dây chuyền ở kỳ 01–14/12 khớp 20/20 tỷ lệ A/P/Q/OEE. Hợp đồng `mes_oee_daily` tiếp tục dùng tỷ lệ theo ngày và trung bình nhiều ngày. [Phạm vi và bằng chứng](evidence/ERP-MES-GL-COVERAGE-20261214/README.md)
+
+## Đối soát OEE cùng kỳ ngày 14/12/2026
+
+Năm máy DUC-0001 đến DUC-0005 ở kỳ 01–14/12 khớp phút thực chạy giữa màn MES và SQL hợp đồng trong 0,03 phút, nhưng cả năm lệch khả dụng và OEE. OEE của DUC-0002 là 48,6596% trên MES và 85,3222% theo hợp đồng. Màn dùng thời gian tiềm năng theo kỳ, còn hợp đồng hiện hành dùng thời gian phiên và trung bình tỷ lệ theo ngày. Công thức đầy đủ và câu trả lời Open WebUI còn chờ nghiệm thu. [Đối chiếu OEE](evidence/ERP-MES-GL-COVERAGE-20261214/README.md#đối-soát-oee-cùng-kỳ-ngày-14122026)
+
+## Rà soát khoảng trống MES vận hành và GL ngày 14/12/2026
+
+Đã đối chiếu catalog hiện hành, lập danh sách 71 mã lưới tiền tố MES và một mã tiền tố GL, đồng thời xác định ca đối soát OEE, năng suất vận hành, NG, setup và phát sinh tài khoản. Danh sách lưới là đầu mối khảo sát. Đã kết nối lại 3SERP chính và xác nhận các bộ lọc, chuỗi chỉ tiêu trên Dashboard OEE. Phạm vi khảo sát là các màn tài khoản IT.ERP truy cập được. Đã xác nhận tab `/Solution/MES/` truy cập được và mở bốn màn OEE, nhân sự vận hành, đăng ký NG và setup. Các màn MES truy cập được thuộc phạm vi đối soát. GL và các mục ngoài quyền tài khoản có trạng thái **Không quan trọng, không cần làm**. [Ma trận đối soát MES và GL](evidence/ERP-MES-GL-COVERAGE-20261214/README.md)
+
 ## Hồi quy định tuyến tồn kho ngày 11/12/2026
 
 Bản staging 69 hợp đồng và 21 báo cáo đạt **162/175 ca live backend**, gồm **93/104 ca khớp SQL tham chiếu**. KHOTP02 khớp 2/2 nhóm, sổ phát sinh khớp 23/23 nhóm và báo cáo tồn theo vị trí khớp 50 dòng xem trước. Ca tổng tồn theo kho và ĐVT chọn đúng nguồn nhưng trượt đối soát toàn tập với 50/92 nhóm xem trước. Nghiệm thu tải Excel trên Open WebUI còn mở. [Bằng chứng](evidence/ERP-STOCK-ROUTING-20261211/README.md)

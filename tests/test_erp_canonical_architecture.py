@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from erp_ai.agent import Limits, run_agent
+from erp_ai.agent import Limits, _missing_entity_datasets, run_agent
 from erp_ai.agent_backend import ReportBackend
 from erp_ai.context_hints import extract_context_hints
 from erp_ai.presentation import receipt_blocks
@@ -31,6 +31,38 @@ CONFIG = json.loads((ROOT / "config/erp-agent.json").read_text())
 
 
 class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_period_report_guards_the_distinct_daily_aggregate(self):
+        cfg = load_erp_config(ROOT)
+        dataset = "mes_oee_daily"
+        report = "mes_oee_period"
+        grant = {"erp_user_id": 11, "reports": [report], "semantic_datasets": [dataset]}
+        backend = ReportBackend(ROOT, cfg, {"named": dict(grant), "*": dict(grant)}, db=None)
+        question = "Báo cáo OEE MES theo kỳ của DUC-0002 từ 01/12/2026 đến 14/12/2026"
+        plan = {
+            "dataset": dataset, "dimensions": ["machine"], "metrics": ["oee_pct"],
+            "filters": [
+                {"field": "day", "op": "gte", "value": "2026-12-01"},
+                {"field": "day", "op": "lte", "value": "2026-12-14"},
+                {"field": "machine", "op": "eq", "value": "DUC-0002"},
+            ],
+        }
+        for user, expected in (("named", "report_required"), ("other", "forbidden")):
+            result = await backend.execute(
+                "query_semantic_plan", plan, {"id": user}, Limits(), question=question,
+            )
+            self.assertEqual(result["error"], expected)
+        self.assertIsNone(backend._required_report_for_datasets(
+            "OEE trung bình ngày của DUC-0002", {dataset}, {"id": "named"},
+        ))
+        seed = {"context_hints": {
+            "detected_entities": {"ma_may": "DUC-0002"},
+            "recommended_datasets": [{"id": dataset, "filters": ["machine"]}],
+        }}
+        verified = [{"tool": "query_mes_oee_period", "arguments": {"machine": "DUC-0002"}}]
+        self.assertEqual(_missing_entity_datasets(seed, verified, cfg), [])
+        verified[0]["arguments"]["machine"] = "DUC-0003"
+        self.assertEqual(_missing_entity_datasets(seed, verified, cfg)[0]["value"], "DUC-0002")
+
     def test_warehouse_report_requires_its_grain_cue(self):
         from erp_ai.semantic_request import (
             require_grouped_metric_source,

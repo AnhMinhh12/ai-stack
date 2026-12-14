@@ -1,0 +1,53 @@
+{
+  "id": "loi-tuyen-chon-theo-thang",
+  "title": "Lượng lỗi tuyển chọn theo tháng tạo phiếu",
+  "reference_screen": "QCBCTHSLMLSPTT",
+  "match_phrases": [
+    "tong hop so luong ma loi san pham theo thang",
+    "loi tuyen chon theo thang"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phtchh",
+    "cttchhng"
+  ],
+  "query_file": "agent-mes-qc-sort-monthly-defects-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "month",
+      "label": "Tháng tạo phiếu"
+    },
+    {
+      "field": "reason",
+      "label": "Mã lỗi"
+    },
+    {
+      "field": "ng_quantity",
+      "label": "Lượng NG"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "ty-le-loi-chi-tieu-iqc",
+  "title": "Tỷ lệ dòng lỗi IQC theo chỉ tiêu",
+  "reference_screen": "QcBcTLLoiNVL",
+  "match_phrases": [
+    "bao cao ty le loi nguyen vat lieu",
+    "ty le loi iqc theo chi tieu"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phiqc",
+    "ctiqc"
+  ],
+  "query_file": "agent-mes-qc-iqc-criterion-rates-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "criterion",
+      "label": "Mã chỉ tiêu"
+    },
+    {
+      "field": "entries",
+      "label": "Số dòng chỉ tiêu"
+    },
+    {
+      "field": "failed_entries",
+      "label": "Số dòng lỗi"
+    },
+    {
+      "field": "failure_pct",
+      "label": "Tỷ lệ dòng lỗi (%)"
+    }
+  ]
+}

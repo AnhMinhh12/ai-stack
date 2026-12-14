@@ -1,0 +1,55 @@
+{
+  "id": "ton-tuyen-chon-chua-xu-ly",
+  "title": "Tồn tuyển chọn chưa xử lý theo phiếu",
+  "reference_screen": "QCBCTKCDXL",
+  "match_phrases": [
+    "bao cao ton kho chua duoc xu ly",
+    "ton tuyen chon chua xu ly"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phtchh",
+    "cttchh",
+    "cttchhok",
+    "cttchhng"
+  ],
+  "query_file": "agent-mes-qc-sort-pending-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "document",
+      "label": "Số phiếu"
+    },
+    {
+      "field": "requested_quantity",
+      "label": "Lượng yêu cầu"
+    },
+    {
+      "field": "pending_quantity",
+      "label": "Lượng chưa xử lý"
+    }
+  ]
+}

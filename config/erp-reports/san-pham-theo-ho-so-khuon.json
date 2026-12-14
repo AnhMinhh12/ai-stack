@@ -1,0 +1,55 @@
+{
+  "id": "san-pham-theo-ho-so-khuon",
+  "title": "Sản phẩm theo hồ sơ khuôn",
+  "reference_screen": "MESBCTTSPTHSK",
+  "match_phrases": [
+    "san pham theo ho so khuon",
+    "bao cao thong tin san pham theo ho so khuon"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "mold"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "dmhosokhuon",
+    "dmhosokhuonsp"
+  ],
+  "query_file": "agent-mes-mold-profile-products.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "mold",
+      "label": "Mã khuôn"
+    },
+    {
+      "field": "product",
+      "label": "Mã sản phẩm"
+    },
+    {
+      "field": "cavity",
+      "label": "Cavity"
+    },
+    {
+      "field": "cycle",
+      "label": "Chu kỳ ghi nhận"
+    },
+    {
+      "field": "profile_status",
+      "label": "Mã trạng thái hồ sơ"
+    }
+  ]
+}

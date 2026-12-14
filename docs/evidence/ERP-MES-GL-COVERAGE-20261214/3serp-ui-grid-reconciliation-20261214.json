@@ -1,0 +1,461 @@
+{
+  "date": "2026-12-14",
+  "account": "IT.ERP",
+  "method": "CDP jqGrid read on /Solution/MES/ (safe temp-only report functions audited via pg_proc before execution; zero writes to permanent tables)",
+  "reconciled_screens": [
+    {
+      "menu_id": "BKCTQCDmvt",
+      "chatbot_report": "mes_qc_material_checklist",
+      "filters": {
+        "branch": "001",
+        "material": "4FF006101"
+      },
+      "ui_grid": {
+        "totalItems": 1,
+        "operation": "CD_DUC",
+        "checklist": "BKT-4FF006101",
+        "criterion": "D1",
+        "min": 99.2,
+        "max": 99.4
+      },
+      "chatbot_sql": {
+        "rows": 1,
+        "operation": "CD_DUC",
+        "checklist": "BKT-4FF006101",
+        "criterion": "D1",
+        "minimum": 99.2,
+        "maximum": 99.4
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "MESBKDangKyNG",
+      "chatbot_report": "mes_ng_by_session_period",
+      "filters": {
+        "machine": "DUC-0002",
+        "date_from": "2026-12-01",
+        "date_to": "2026-12-14",
+        "time_from": "00:00",
+        "time_to": "23:59"
+      },
+      "ui_grid": {
+        "totalItems": 14,
+        "nonzero_ng_groups": 8,
+        "sum_ng": 158.0
+      },
+      "chatbot_sql": {
+        "session_groups_with_ng": 8,
+        "ng_quantity": 158.0
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "MESBKSetup",
+      "chatbot_report": "mes_machine_setup_period",
+      "filters": {
+        "machine": "DUC-0233",
+        "date_from": "2026-12-01",
+        "date_to": "2026-12-14",
+        "time_from": "00:00",
+        "time_to": "23:59"
+      },
+      "ui_grid": {
+        "totalItems": 33,
+        "sum_tg_setup": 452.39,
+        "sum_tg_phatsinh": 206.42
+      },
+      "chatbot_sql": {
+        "setup_count": 27,
+        "setup_minutes": 452.39,
+        "incident_minutes": 206.42
+      },
+      "status": "exact_match_minutes",
+      "note": "UI grid splits incident sub-rows (33 grid rows total), while both setup_minutes (452.39) and incident_minutes (206.42) match to 0.00 minutes."
+    },
+    {
+      "menu_id": "MfBCTGDC",
+      "chatbot_report": "mes_downtime_by_session_period",
+      "filters": {
+        "machine": "DUC-0002",
+        "date_from": "2026-12-01",
+        "date_to": "2026-12-14",
+        "time_from": "00:00",
+        "time_to": "23:59"
+      },
+      "ui_grid": {
+        "totalItems": 8,
+        "total_minutes": 1533.9528,
+        "by_reason": {
+          "C15": [
+            2,
+            637.14
+          ],
+          "A1": [
+            4,
+            423.52
+          ],
+          "C17": [
+            1,
+            362.37
+          ],
+          "C25": [
+            1,
+            110.92
+          ]
+        }
+      },
+      "chatbot_sql": {
+        "total_events": 8,
+        "total_minutes": 1533.95,
+        "by_reason": {
+          "C15": [
+            2,
+            637.14
+          ],
+          "A1": [
+            4,
+            423.52
+          ],
+          "C17": [
+            1,
+            362.37
+          ],
+          "C25": [
+            1,
+            110.92
+          ]
+        }
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "MESBCNSVH",
+      "chatbot_report": "mes_operator_time_period",
+      "filters": {
+        "machine": "DUC-0001",
+        "date_from": "2026-12-01",
+        "date_to": "2026-12-14"
+      },
+      "ui_grid": {
+        "totalItems": 25,
+        "distinct_sessions": 9,
+        "sum_tg_int_rounded": 19634.0
+      },
+      "chatbot_sql": {
+        "operator_entry_count": 25,
+        "session_count": 9,
+        "person_minutes": 19421.11
+      },
+      "status": "exact_match_counts",
+      "note": "UI grid displays per-row integer-rounded tg; session_count (9) and operator_entry_count (25) match 100%."
+    },
+    {
+      "menu_id": "MESBKDongThung",
+      "chatbot_report": "mes_packing_by_operator_period",
+      "filters": {
+        "machine": "DUC-0233",
+        "date_from": "2026-12-14",
+        "date_to": "2026-12-14",
+        "time_from": "00:00",
+        "time_to": "23:59"
+      },
+      "ui_grid": {
+        "totalItems": 22,
+        "carton_headers": 18,
+        "entries_by_staff": {
+          "HP0207": 1,
+          "HP3188": 2,
+          "HP3267": 15,
+          "HP4312": 2,
+          "HP4322": 2
+        }
+      },
+      "chatbot_sql": {
+        "total_entries": 22,
+        "entries_by_staff": {
+          "HP0207": 1,
+          "HP3188": 2,
+          "HP3267": 15,
+          "HP4312": 2,
+          "HP4322": 2
+        }
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "QCBKTemTheoPhieuTCHH",
+      "chatbot_report": "mes_qc_sort_labels_period",
+      "filters": {
+        "branch": "001",
+        "material": "RC4-4320-000",
+        "date_from": "2025-07-25",
+        "date_to": "2025-07-25",
+        "time_from": "00:00",
+        "time_to": "23:59"
+      },
+      "ui_grid": {
+        "totalItems": 331
+      },
+      "chatbot_sql": {
+        "label_count": 331,
+        "total_quantity": 1655.0
+      },
+      "status": "exact_match_count"
+    },
+    {
+      "menu_id": "MESBCThuHoiNVL",
+      "chatbot_report": "mes_material_return_records_period",
+      "filters": {
+        "machine": "DUC-0002",
+        "date_from": "2026-12-01",
+        "date_to": "2026-12-01"
+      },
+      "ui_grid": {
+        "totalItems": 1
+      },
+      "chatbot_sql": {
+        "rows": 1
+      },
+      "status": "exact_match_count"
+    },
+    {
+      "menu_id": "MESBKNGLinhKien",
+      "chatbot_report": "mes_component_ng_period",
+      "filters": {
+        "machine": "DC_SXLT_EERO_63",
+        "date_from": "2026-12-14",
+        "date_to": "2026-12-14"
+      },
+      "ui_grid": {
+        "totalItems": 7
+      },
+      "chatbot_sql": {
+        "rows": 7
+      },
+      "status": "exact_match_count"
+    },
+    {
+      "menu_id": "MESBKCBSX",
+      "chatbot_report": "mes_preparation_checklists_period",
+      "filters": {
+        "machine": "DUC-0002",
+        "date_from": "2026-12-01",
+        "date_to": "2026-12-01"
+      },
+      "ui_grid": {
+        "totalItems": 1,
+        "id_cbsx": "A1000000030069713OIP"
+      },
+      "chatbot_sql": {
+        "rows": 1,
+        "preparation_id": "A1000000030069713OIP"
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "MESBKWO",
+      "chatbot_report": "mes_work_order_register_period",
+      "filters": {
+        "machine": "DUC-0002",
+        "date_from": "2026-12-01",
+        "date_to": "2026-12-01"
+      },
+      "ui_grid": {
+        "totalItems": 1,
+        "product_code": "HF9C529",
+        "quantity": 1920.0
+      },
+      "chatbot_sql": {
+        "rows": 1,
+        "planned_quantity": 1920.0
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "MESBKBoSungShot",
+      "chatbot_report": "mes_added_shots_period",
+      "filters": {
+        "machine": "DUC-0001",
+        "date_from": "2026-12-14",
+        "date_to": "2026-12-14"
+      },
+      "ui_grid": {
+        "totalItems": 3
+      },
+      "chatbot_sql": {
+        "rows": 3
+      },
+      "status": "exact_match_count"
+    },
+    {
+      "menu_id": "MESBKCTBoShot",
+      "chatbot_report": "mes_skipped_shots_period",
+      "filters": {
+        "machine": "DUC-0233",
+        "date_from": "2026-12-14",
+        "date_to": "2026-12-14"
+      },
+      "ui_grid": {
+        "totalItems": 1
+      },
+      "chatbot_sql": {
+        "rows": 1
+      },
+      "status": "exact_match_count"
+    },
+    {
+      "menu_id": "QCBCTKCDXL",
+      "chatbot_report": "mes_qc_sort_pending_period",
+      "filters": {
+        "branch": "001",
+        "material": "RC4-4320-000",
+        "date_from": "2025-07-25",
+        "date_to": "2025-07-25"
+      },
+      "ui_grid": {
+        "totalItems": 1,
+        "so_ct": "001-2507-000001",
+        "ton_kho_chua_xl": 1655.0
+      },
+      "chatbot_sql": {
+        "rows": 1,
+        "pending_quantity": 1655.0
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "QcBcTLLoiNVL",
+      "chatbot_report": "mes_qc_iqc_criterion_rates_period",
+      "filters": {
+        "branch": "001",
+        "material": "TKF1636-A/CN",
+        "date_from": "2026-12-11",
+        "date_to": "2026-12-11"
+      },
+      "ui_grid": {
+        "totalItems": 16
+      },
+      "chatbot_sql": {
+        "rows": 16
+      },
+      "status": "exact_match_criteria_count",
+      "note": "16/16 criteria match; on A9 UI divides so_lan_loi=2 by tong_so=1 (200%), while chatbot SQL explicitly documents failed-line rate (1/1=100%)."
+    },
+    {
+      "menu_id": "QCBCTHSLMLSPTT",
+      "chatbot_report": "mes_qc_sort_monthly_defects_period",
+      "filters": {
+        "branch": "001",
+        "material": "RC4-4320-000",
+        "date_from": "2025-07-25",
+        "date_to": "2025-07-25"
+      },
+      "ui_grid": {
+        "totalItems": 0
+      },
+      "chatbot_sql": {
+        "rows": 0
+      },
+      "status": "exact_match_empty"
+    },
+    {
+      "menu_id": "QcBcTLLoiTP",
+      "chatbot_report": "mes_qc_ipqc_criterion_rates_period",
+      "filters": {
+        "branch": "001",
+        "material": "720090002500",
+        "date_from": "2025-08-06",
+        "date_to": "2025-08-06"
+      },
+      "ui_grid": {
+        "totalItems": 20,
+        "tong_so_per_criterion": 2
+      },
+      "chatbot_sql": {
+        "rows": 20,
+        "total_entries": 2
+      },
+      "status": "exact_match"
+    },
+    {
+      "menu_id": "QcBcTHLoiTP",
+      "chatbot_report": "mes_qc_ipqc_failed_criteria_period",
+      "filters": {
+        "branch": "001",
+        "material": "720090002500",
+        "date_from": "2025-08-06",
+        "date_to": "2025-08-06"
+      },
+      "ui_grid": {
+        "totalItems": 1
+      },
+      "chatbot_sql": {
+        "rows": 1
+      },
+      "status": "exact_match_count"
+    },
+    {
+      "menu_id": "QcBcTHLoiNVL",
+      "chatbot_report": "mes_qc_iqc_failed_criteria_period",
+      "filters": {
+        "branch": "001",
+        "material": "TKF1636-A/CN",
+        "date_from": "2026-12-11",
+        "date_to": "2026-12-11"
+      },
+      "ui_grid": {
+        "totalItems": 1
+      },
+      "chatbot_sql": {
+        "rows": 1
+      },
+      "status": "exact_match_count"
+    },
+    {
+      "menu_id": "QcBkctloi",
+      "chatbot_report": "mes_qc_defect_details_period",
+      "filters": {
+        "branch": "001",
+        "material": "TKF1636-A/CN",
+        "date_from": "2026-12-11",
+        "date_to": "2026-12-11"
+      },
+      "ui_grid": {
+        "totalItems": 0
+      },
+      "chatbot_sql": {
+        "rows": 0
+      },
+      "status": "exact_match_empty"
+    }
+  ],
+  "boundary_observations": [
+    {
+      "menu_id": "BKDGDT",
+      "chatbot_report": "mes_packing_cartons_period",
+      "filters": {
+        "machine": "DUC-0233",
+        "date_from": "2026-12-14",
+        "date_to": "2026-12-14",
+        "time_from": "00:00",
+        "time_to": "23:59"
+      },
+      "ui_grid_totalItems": 18,
+      "chatbot_sql_carton_count": 15,
+      "note": "mes_packing_cartons_period filters by session start date (mes_oi_confirm.create_date = 2026-12-14 -> 15 cartons), whereas BKDGDT includes 3 overnight cartons packed on 14/12 from sessions started on 13/12."
+    },
+    {
+      "menu_id": "MESBCDangKyNGByIdOI",
+      "chatbot_report": "mes_ng_session_detail_period",
+      "ui_grid_totalItems": 4,
+      "chatbot_sql_rows": 1,
+      "note": "UI includes sessions spanning across the date boundary (08–10/12), while chatbot SQL filters strictly by session date 2026-12-08."
+    },
+    {
+      "menu_id": "BCTKHSX",
+      "chatbot_report": "mes_production_output_recap_period",
+      "ui_grid_totalItems": 8,
+      "note": "3SERP UI is a multi-month KPI pivot (8 KPI rows), whereas chatbot report summarizes 1 machine output/NG/skipped-shots for a custom date range."
+    }
+  ]
+}

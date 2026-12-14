@@ -1,0 +1,64 @@
+{
+  "id": "tem-theo-tinh-trang-phieu-tuyen-chon",
+  "title": "Bảng kê tem theo tình trạng phiếu tuyển chọn hàng hóa",
+  "reference_screen": "QCBKTemTheoPhieuTCHH",
+  "match_phrases": [
+    "bang ke tem theo tinh trang phieu tuyen chon",
+    "tem theo tinh trang phieu tuyen chon",
+    "tinh trang tem phieu tuyen chon"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phtchh",
+    "cttchhct",
+    "cttchhok",
+    "cttchhsering"
+  ],
+  "query_file": "agent-mes-qc-sort-labels-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "document",
+      "label": "Số phiếu"
+    },
+    {
+      "field": "doc_date",
+      "label": "Ngày phiếu"
+    },
+    {
+      "field": "sort_status",
+      "label": "Tình trạng tem"
+    },
+    {
+      "field": "label_count",
+      "label": "Số tem"
+    },
+    {
+      "field": "total_quantity",
+      "label": "Tổng số lượng"
+    }
+  ]
+}

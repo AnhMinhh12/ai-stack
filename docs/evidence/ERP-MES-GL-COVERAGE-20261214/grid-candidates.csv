@@ -1,0 +1,73 @@
+module_prefix,grid_id,configured_tables,column_captions,candidate_function,contract_to_compare,evidence_status
+GL,GLCSD,dmcsd,Số thứ tự | Tên bút toán,,,metadata_only
+MES,MESBCDangKyNGByIdOI,dmkh | dmvt | mes_oi_confirm,Ngày kế hoạch | Ngày sản xuất thực tế | Mã dây chuyền | Số CT | Số WO | Phiên làm việc | Mã sản phẩm | Tên sản phẩm | SL kế hoạch | SL sản xuất thực tế | SL NG | Nhóm VT 6 | Tên KH viết tắt | Nhóm KH1,mesbcdangkyngbyidoi,,metadata_only
+MES,MESBCDangKyNGByIdOI2,dmkh | dmvt | mes_oi_confirm | mes_oi_ng_confirm,Mã dây chuyền | Số WO | Phiên làm việc | Mã sản phẩm | Tên sản phẩm | Tên thao tác | SL đăng ký lỗi | Mã lỗi | Tên lỗi | Nhóm lỗi | Mã NV | Tên nhân viên | Ngày đăng ký NG | Giờ đăng ký NG | Nhóm VT 6 | Tên KH viết tắt | Nhóm KH1,,,metadata_only
+MES,MESBCKQVHPLV,dmvt | mes_oi_comfirm | mes_oi_confirm,ID sản xuất | Word order | Số LSX | Mã sản phẩm | Tên sp | Mã công đoạn | Mã nguồn lực | Ngày bđ | Giờ bd | Ngày kt | Giờ kt | Thời gian vận hành | Thòi gian dừng máy | Thời gian sx thực tế | Ngay SX ke hoach | SL ke hoach | SL thuc hien | SL đóng gói | SL thuc te OK | SL thuc te NG | Tổng NG linh kiện | SL bo shot | SL chênh lệch | SL bổ sung shot | % hoan thanh | Ty le ng | Mã khuôn | Chu kỳ kế hoạch (s) | Chu kỳ thực tế (s) | Số cavity (lòng khuôn) (PCS) | Cavity/shot | Nhóm dây chuyền 1 | Nhóm dây chuyền 2 | Nhóm dây chuyền 3 | Thử khuôn Y/N,mesbckqvhplv,,metadata_only
+MES,MESBCNSVH,,STT | Phiên làm việc | Ngày kt setup,mesbcnsvh,mes_operators_output,metadata_only
+MES,MESBCOEE1,,STT | ID OI,mesbcoee,mes_oee_daily,metadata_only
+MES,MESBCSoShotBatThuong1,,Mã dây chuyền | Mã WO | Mã sản phẩm | Chu kỳ KH | Phiên làm việc | Từ ngày/giờ | Đến ngày/giờ | Thời gian | Số lượng shot bất thường,,,metadata_only
+MES,MESBCTHSLTK1,,Nhóm nguyên nhân | Số lần | Thời gian thay | Thời gian trung bình,,,metadata_only
+MES,MESBCThuHoiNVL,mes_oi_confirm,Chênh lệch,mesbcthuhoinvl,,metadata_only
+MES,MESBCThuKhuon,mes_oi_confirm,Mã dây chuyền | Mã máy | Ngày thử | Công suất | Phiên làm việc | Mã khuôn | Tên khuôn | TG bắt đầu | TG kết thúc | Phương án xử lý | Ghi chú | Trạng thái,mesbcthukhuon,,metadata_only
+MES,Mesbctruyxuat_material,,ID tem | Mã NVL | Tên vật tư | Mã lô | Số lượng | Ngày cấp | Giờ cấp,,,metadata_only
+MES,Mesbctruyxuat_sx,,ID tem SX | Phiên làm việc SX | Mã sản phẩm SX | Tên sản phẩm SX | Mã công đoạn SX | Mã dây chuyền SX | Ngày sản xuất SX | Giờ sản xuất SX | ID tem | Phiên làm việc | Mã vật tư | Tên vật tư | Mã công đoạn | Mã dây chuyền | Ngày sản xuất | Giờ sản xuất | Tách gộp thùng,,,metadata_only
+MES,MESBCTTSPTHSK,dmhosokhuon | dmhosokhuonsp | dmvt,Mã khuôn | Tên khuôn | Mã sản phẩm | Tên sản phẩm | ID cặp | Chu kì | Chính phụ | Cavity sản phẩm | Trạng thái,mesbcttspthsk,,metadata_only
+MES,MESBCVersionOI1,mes_oi_version | mflist_line_station,IP | Mã dây chuyền | Version | Max version,,,metadata_only
+MES,MESBKBoSungShot,dmkh | dmvt | mes_oi_add_quantity,Mã dây chuyền | Work order | Phiên làm việc | Ngày bổ sung shot | Giờ bổ sung shot | Mã sản phẩm chính | Tên sản phẩm | Số lượng | Mã NV bổ sung shot | Tên nhân viên | Ghi chú,mesbkbosungshot,,metadata_only
+MES,MESBKCapNVL,dmvt | mes_oi_material | ph74,Ngày kế hoạch | Mã ĐVCS | Số WO | Mã sản phẩm | Tên sản phẩm | Mã vật tư | Tên vật tư | ĐVT | Sl yêu cầu | SL tồn | Tổng SL đã cấp | NV cấp liệu | Phiếu xuất kho,mesbkcapnvl,,metadata_only
+MES,MESBKCapNVL2,dmvt | mes_oi_material | ph74,Số WO | Mã vật tư | Tên vật tư | Tên sản phẩm | Sl yêu cầu | Ngày kế hoạch | NV cấp liệu | Phiếu xuất kho,,,metadata_only
+MES,MESBKCapNVLCT,,Ngày kế hoạch | Mã vật tư | Tên vật tư | Sl yêu cầu | NV cấp liệu,mesbkcapnvlct,,metadata_only
+MES,MESBKCBSX,new_oi_cbsx,Ngày | Mã ĐVCS | Số CT | Mã dây chuyền | Số WO | Mã sản phẩm | Tên sản phẩm | Số TLSX xác nhận | Số TLSX Thực tế | Số CCDC xác nhận | Số CCDC thực tế | Số NVL xác nhận | Số NVL thực tế | Số nhân viên đứng máy | Tổng số lần chuẩn bị sản xuất | Trạng thái | Ngày bắt đầu | Giờ bắt đầu | Ngày kết thúc | Giờ kết thúc | Thời gian chuẩn bị,mesbkcbsx,,metadata_only
+MES,MESBKCBSXDO,,Ngày | Mã ĐVCS | Số CT | Số WO | Mã sản phẩm | Tên sản phẩm,mesbkcbsxdo,,metadata_only
+MES,MESBKCBSXMA,,Ngày | Mã ĐVCS | Số CT | Số WO | Mã sản phẩm | Tên sản phẩm,mesbkcbsxma,,metadata_only
+MES,MESBKCBSXST,,Ngày | Mã ĐVCS | Số CT | Số WO | Mã sản phẩm | Tên sản phẩm,mesbkcbsxst,,metadata_only
+MES,MESBKCBSXTO,,Ngày | Mã ĐVCS | Số CT | Số WO | Mã sản phẩm | Tên sản phẩm,mesbkcbsxto,,metadata_only
+MES,MESBKCTBoShot,,Mã dây chuyền | WO | Phiên làm việc | Mã sản phẩm | Tên sản phẩm | Ngày bỏ shot | Giờ bỏ shot | SL bỏ shot | Số cavity | Số lượng hàng bỏ | NV bỏ shot | Tên NV bỏ shot,mesbkctboshot,,metadata_only
+MES,MESBKDangKyNG,dmkh | dmvt | mes_oi_confirm,Ngày kế hoạch | Ngày sản xuất thực tế | Mã dây chuyền | Số CT | Số WO | Phiên làm việc | Mã sản phẩm | Tên sản phẩm | SL kế hoạch | SL sản xuất thực tế | SL NG | Nhóm VT 6 | Tên KH viết tắt | Nhóm KH1,mesbkdangkyng,mes_ng_defects,metadata_only
+MES,MESBKDangKyNG2,dmkh | dmvt | mes_oi_confirm | mes_oi_ng_confirm,Mã dây chuyền | Số WO | Phiên làm việc | Mã sản phẩm | Tên sản phẩm | Tên thao tác | SL đăng ký lỗi | Mã lỗi | Tên lỗi | Nhóm lỗi | Mã NV | Tên nhân viên | Ngày đăng ký NG | Giờ đăng ký NG | Nhóm VT 6 | Tên KH viết tắt | Nhóm KH1,,,metadata_only
+MES,MESBKDangKyNGCT,dmkh | dmloi | dmvt | mes_oi_ng_confirm,Ngày kế hoạch | Ngày sản xuất thực tế | Số WO | Phiên làm việc | Mã sản phẩm | Tên sản phẩm | SL đăng ký lỗi | Mã lỗi | Tên lỗi | Nhóm lỗi | Mã NV | Tên NV,mesbkdangkyngct,,metadata_only
+MES,MESBKDangKyNGCT2,dmkh | dmloi | dmvt | mes_oi_ng_confirm,Ngày kế hoạch | Ngày sản xuất thực tế | Số WO | Phiên làm việc | Mã sản phẩm | Tên sản phẩm | SL đăng ký lỗi | Mã lỗi | Tên lỗi | Nhóm lỗi | Mã NV | Tên NV,,,metadata_only
+MES,MESBKDKep,,"STT | Mã dây chuyền | ID setup, vận hành | Mã SP | Tên SP | Loại | Pin đẩy | Số lần pin đẩy | TG pin đẩy | TG lấy nhựa | TG phun lớn nhất | Áp lực phun max | Áp lực phun 1 | Áp lực phun 2 | Áp lực phun 3 | Áp lực phun 4 | Áp lực phun 5 | Áp lực phun 6 | min cushion | Vận tốc phun 1 | Vận tốc phun 2 | Vận tốc phun 3 | Vận tốc phun 4 | Vận tốc phun 5 | Vận tốc phun 6 | TG làm mát | Áp lực nén 1 | Áp lực nén 2 | Áp lực nén 3 | Áp lực nén 4 | Áp lực nén 5 | Áp lực nén 6 | TG nén 1 | TG nén 2 | TG nén 3 | TG nén 4 | TG nén 5 | TG nén 6 | V đóng mở khuôn 1 | V đóng mở khuôn 2 | V đóng mở khuôn 3 | V đóng mở khuôn 4 | Thơi gian đóng 1 | Thơi gian đóng 2 | Thơi gian đóng 3 | Thơi gian đóng 4 | Thơi gian mở 1 | Thơi gian mở 2 | Thơi gian mở 3 | Thơi gian mở 4 | Nhiệt độ cavity | Nhiệt độ core | Nhiệt độ slider | Đoạn 1 | Đoạn 2 | Đoạn 3 | Đoạn 4 | Đoạn 5 | Đoạn 6 | Đoạn 7 | Đoạn 8 | Đoạn 9 | Đoạn 10 | Đoạn 11 | Đoạn 12 | Đoạn 13 | Đoạn 14",mesbkdkep,,metadata_only
+MES,MESBKDongThung,mes_oi_dong_thung | mes_oi_nv_dung_may,Phân loại,mesbkdongthung,,metadata_only
+MES,MESBKDTDG,mes_oi_dong_thung_eero,Mã dây chuyền,mesbkdtdg,,metadata_only
+MES,MESBKGopTachThung,dmvt | intem_carton_log | mes_oi_confirm | mes_oi_dong_thung,Ngày ghi nhận | Mã sản phẩm | Tên sản phẩm | ĐVT | ID Tem cũ | Mã thùng | Tên thùng cũ | Số lượng | ID tem mới | Mã thùng mới | Tên thùng mới | Số lượng mới | Tổng thùng tách | Giờ tách | User tách,mesbkgoptachthung,,metadata_only
+MES,MESBKNGLinhKien,,ID sản xuất,mesbknglinhkien,,metadata_only
+MES,MESBKPhanBoTGDung,,Stt | Line Code | Mã công đoạn | Oi Id1 | End Date | End Time | Oi Id2 | Start Date | Start Time | Thoi Gian Dung | Ma Loi | Ten Loi | Start Date Loi | Start Time Loi | End Date Loi | End Time Loi | Thoi Gian Dung Loi,mesbkphanbotgdung,,metadata_only
+MES,MESBKPhatSinh,,Số CT | Ngày kế hoạch | Số W/O | Mã sản phẩm | Tên sản phẩm | Mã dây chuyền | Mã khuôn | Ngày BD lên khuôn | TG BD lên khuôn | Ngày kết thúc lên khuôn | TG KT lên khuôn | TG lên khuôn | Tổng TG phát sinh | Mã lỗi | Tên lỗi | Ngày BD ghi lỗi | TG BD ghi lỗi | Ngày KT ghi lỗi | TG KT ghi lỗi | TG xử ký | Mã NV xử lý | Tên NV xử lý,mesbkphatsinh,,metadata_only
+MES,MESBKPhatSinh2,mes_oi_van_hanh_khuon,Mã khuôn xuống | NV thực hiện | Phương án xử lý | Ghi chú | Trạng thái,,,metadata_only
+MES,MESBKSetup,,Mã dây chuyền | Mã sản phẩm | Tên sản phẩm | Phiên bản | Chu kỳ thực tế | Mã NV thực hiện | NV thực hiện | Ngày BD setup | TG BD setup | Ngày KT setup | TG KT setup | TG setup | Tổng TG phát sinh | Mã lỗi | Tên lỗi | Ngày BD ghi lỗi | TG BD ghi lỗi | Ngày KT ghi lỗi | TG KT ghi lỗi | TG xử ký | Mã NV xử lý | NV xử lý | Phương án xử lý | Ghi chú,mesbksetup,mes_setup_and_mold_ops,metadata_only
+MES,MESBKTDCavity,,Mã dây chuyền | Phiên làm việc | Work Order | Mã khuôn | Mã sản phẩm | Tên sản phẩm | Chính/Phụ | ID cặp | Cavity gốc | Cavity | Ngày thay đổi | Giờ thay đổi,mesbktdcavity,,metadata_only
+MES,MESBKThayKhuon,dmloi | dmvt | mes_oi_van_hanh_khuon | mes_scheduling_output,Số CT | Ngày kế hoạch | Số W/O | Mã sản phẩm | Tên sản phẩm | Mã máy | Mã khuôn lên | Mã khuôn xuống | NV thực hiện | Ngày BD lên khuôn | TG BD lên khuôn | Ngày kết thúc lên khuôn | TG KT lên khuôn | TG lên khuôn | Tổng TG phát sinh | Mã lỗi | Tên lỗi | Ngày BD ghi lỗi | TG BD ghi lỗi | Ngày KT ghi lỗi | TG KT ghi lỗi | TG xử ký | NV xử lý | Phương án xử lý | Ghi chú | Trạng thái,mesbkthaykhuon,,metadata_only
+MES,MESBKThayKhuon1,,TG BD lên khuôn,,,metadata_only
+MES,MESBKWO,dmvt | mes_scheduling_code,Mã dây chuyền | Mã sản phẩm | Tên sản phẩm | Version BOM | Mã khuôn | ID cặp | WO | Số lượng | Số lượng thực hiện | Số lượng đóng gói | Ngày bắt đầu | Giờ bắt đầu | Ngày kết thúc | Giờ kết thúc | Trạng thái | Số lệnh sản xuất | Số chứng từ lịch sản xuất | Mã tổ,mesbkwo,,metadata_only
+MES,MESDmvt,dmvt | sys_listoptions,Mã VT | Tên VT | ĐVT | Nhóm Vt1 | Nhóm Vt2 | Nhóm Vt3 | Nhóm Vt4 | Nhóm Vt5 | MOQ | Leadtime mua hàng (ngày) | Leadtime SX (ngày) | Quản lý Seri?,,,metadata_only
+MES,MesOIAddQty,,STT,,,metadata_only
+MES,MesOICapNVLCT,,STT | Tem QR | Mã vật tư | Tên vật tư | Mã vật tư thay thế | SL VT thay thế | Mã lô | Số lượng,,,metadata_only
+MES,MesOICapNVLNGLK,,STT | Mã vật tư | Tên vật tư | Mã vật tư thay thế | SL VT thay thế | Số lượng | Mã lỗi | Tên lỗi,,,metadata_only
+MES,MesOICapNVLTem,,STT | Tem QR | Mã vật tư | Tên vật tư | Mã vật tư thay thế | SL VT thay thế | Mã lô | Số lượng,,,metadata_only
+MES,MesOICapNVLTH,,STT | Mã vật tư | Tên vật tư | SL yêu cầu | SL tồn giữ lại | SL cấp mới | SL cần cấp | SL sử dụng theo định mức | SL Gate và Runner | SL NG linh kiện | SL NVL  sử dụng thực tế | SL cho phép chênh lệch | SL chưa tiêu hao,,,metadata_only
+MES,MesOICapNVLTH1,,STT | Mã vật tư | Tên vật tư | SL yêu cầu | Số lượng | SL NG linh kiện,,,metadata_only
+MES,MesOIConfirmChenhLech,,STT | Mã sản phẩm | Tên sản phẩm | Số lượng,,,metadata_only
+MES,MesOIConfirmnvl,,Số lượng | Mã NVL | Tên NVL | Mã VT thay thế,,,metadata_only
+MES,MesOIDetailPdtOrder,,Số LSX | W/O | Mã SP | Tên SP | Số lượng | Số lượng OK | Số lượng NG | Còn lại,,,metadata_only
+MES,MesOIDongThung,,STT | Serial | Mã SP | Tên sp,,,metadata_only
+MES,MesOIDongThung2,,STT | Serial | Mã SP | Tên sp | Số lượng | Đúng quy cách | Phân loại,,,metadata_only
+MES,MesOIGuide,,STT | Mã tài liệu | Tên tài liệu | Xem,,,metadata_only
+MES,MesOIListProduct,,STT,,,metadata_only
+MES,MesOIMaterial,,STT | Mã vật tư | Tên vật tư | ĐVT | Số lượng ĐM,,,metadata_only
+MES,MesOINGGrid,,Mã vật tư | Tên vật tư | Mã vật tư thay thế | Mã lỗi | Tên lỗi | Số lượng | SL theo VT thay thế,,,metadata_only
+MES,MesOINote,,STT | Ghi chú | Ngày ghi nhận | Giờ ghi nhận | Nhân viên,,,metadata_only
+MES,MesOIPACKING,,STT,,,metadata_only
+MES,MesOIPdtNG,,STT | W/O | Mã sản phẩm | Mã nhân viên | Mã Lỗi | Tên lỗi | Số lượng NG | Ngày ghi nhận | Giờ ghi nhận,,,metadata_only
+MES,MesOIPdtNGDCLT,,STT | W/O | Mã sản phẩm | Mã lỗi | Tên lỗi | Thao tác | Số lượng NG,,,metadata_only
+MES,MesOIPdtOrder,,STT | Số LSX | W/O | Mã khuôn | Mã sản phẩm | Tên sản phẩm | Số lượng LSX | Số lượng HT,,,metadata_only
+MES,MesOIPdtPackaging,,STT | Đúng quy trình | Serial | Mã sản phẩm | Mã thùng | SL tem con | Phân loại,,,metadata_only
+MES,MesOIReceivePrevious,,STT | Ngày nhận | Giờ nhận | Số LSX | Mã sản phẩm | Trạm trước | Số lượng,,,metadata_only
+MES,MesOIStaff,,STT | Mã nhân viene | Tên nhân viên,,,metadata_only
+MES,MesOIStaffList,,STT | Mã nhân viên | Tên nhân viên | Mã công đoạn | Mã thao tác | Thời gian bắt đầu,,,metadata_only
+MES,MesOIStaffListOld,,STT | Mã nhân viên | Tên nhân viên | Mã công đoạn | Mã thao tác | Thời gian bắt đầu | Thời gian kết thúc và đổi ca | NV thay ca,,,metadata_only
+MES,MesOIThuHoiNVLCT,,STT | Mã vật tư | Tên vật tư | Mã vật tư thay thế | SL VT thay thế | Tem QR | SL còn lại,,,metadata_only
+MES,MesOIThuHoiNVLTH,,Chọn | STT | Mã vật tư | Tên vật tư | Mã vật tư thay thế | ĐVT | Số lượng | SL sau cân | SL sau cân(VT thay thế) | SL CBSX,,,metadata_only
+MES,MesOIThuHoiNVLTH2,,STT | Mã vật tư | Tên vật tư | ĐVT | Số lượng | SL sau cân,,,metadata_only
+MES,MesOITools,,STT | Mã CCDC | Tên CCDC | Số lượng,,,metadata_only
+MES,MesOITransfer,,STT | Ngày chuyển | Giờ chuyển | Số LSX | Mã sản phẩm | Trạm sau | Số lượng,,,metadata_only

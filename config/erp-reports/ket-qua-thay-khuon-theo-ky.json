@@ -1,0 +1,57 @@
+{
+  "id": "ket-qua-thay-khuon-theo-ky",
+  "title": "Kết quả các lần thay khuôn",
+  "match_phrases": [
+    "bang ke cac lan thay khuon",
+    "ket qua thay khuon"
+  ],
+  "reference_screen": "BKCLTK",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_van_hanh_khuon",
+    "new_oi_cbsx"
+  ],
+  "query_file": "agent-mes-mold-change-results-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "day",
+      "label": "Ngày thay khuôn"
+    },
+    {
+      "field": "mold_in",
+      "label": "Khuôn lên"
+    },
+    {
+      "field": "mold_out",
+      "label": "Khuôn xuống"
+    },
+    {
+      "field": "evaluation",
+      "label": "Mã kết quả"
+    },
+    {
+      "field": "change_minutes",
+      "label": "Phút giữa hai mốc"
+    }
+  ]
+}

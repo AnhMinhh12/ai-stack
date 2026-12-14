@@ -1,0 +1,87 @@
+{
+  "id": "bao-cao-oee-mes-theo-ky",
+  "title": "Báo cáo OEE MES theo kỳ",
+  "match_phrases": [
+    "báo cáo OEE",
+    "OEE theo kỳ",
+    "OEE trên MES"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch"
+  },
+  "sources": [
+    "sys_options",
+    "mflist_line",
+    "userinfo",
+    "mes_oi_confirm",
+    "mes_oi_dong_thung",
+    "mes_oi_ng_confirm",
+    "mes_oi_bo_shot",
+    "mes_scheduling_output",
+    "dmhosokhuonsp",
+    "mes_oi_stop_line",
+    "mes_oi_allocation_stop_line"
+  ],
+  "query_file": "agent-mes-oee-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "potential_minutes",
+      "label": "Phút vận hành tiềm năng"
+    },
+    {
+      "field": "actual_minutes",
+      "label": "Phút vận hành thực tế"
+    },
+    {
+      "field": "theoretical_ok_minutes",
+      "label": "Phút lý thuyết OK"
+    },
+    {
+      "field": "theoretical_ng_minutes",
+      "label": "Phút lý thuyết NG"
+    },
+    {
+      "field": "skipped_shot_minutes",
+      "label": "Phút lý thuyết bỏ shot"
+    },
+    {
+      "field": "packed_ok_quantity",
+      "label": "Số lượng đóng thùng OK"
+    },
+    {
+      "field": "availability_pct",
+      "label": "Khả dụng (%)"
+    },
+    {
+      "field": "performance_pct",
+      "label": "Hiệu suất (%)"
+    },
+    {
+      "field": "quality_pct",
+      "label": "Chất lượng (%)"
+    },
+    {
+      "field": "oee_pct",
+      "label": "OEE (%)"
+    }
+  ],
+  "output": {
+    "grain": "one machine over the selected period"
+  }
+}

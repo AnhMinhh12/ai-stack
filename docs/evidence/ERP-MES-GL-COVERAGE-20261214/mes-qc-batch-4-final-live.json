@@ -1,0 +1,64 @@
+[
+  {
+    "id": "mes_packing_serials_period",
+    "dims": {
+      "machine": "DC_SXLT_EERO_57"
+    },
+    "day": "2026-12-03..2026-12-04",
+    "status": "answered",
+    "tools": [
+      "query_mes_packing_serials_period"
+    ],
+    "rows": 2,
+    "expected_rows": 2,
+    "latency_ms": 6187,
+    "passed": true
+  },
+  {
+    "id": "mes_carton_merge_split_period",
+    "dims": {
+      "branch": "001",
+      "material": "QC7-6447-000"
+    },
+    "day": "2026-12-10..2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_carton_merge_split_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "latency_ms": 7057,
+    "passed": true
+  },
+  {
+    "id": "mes_packing_by_operator_period",
+    "dims": {
+      "machine": "DUC-0233"
+    },
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_packing_by_operator_period"
+    ],
+    "rows": 5,
+    "expected_rows": 5,
+    "latency_ms": 5742,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_sort_labels_period",
+    "dims": {
+      "branch": "001",
+      "material": "RC4-4320-000"
+    },
+    "day": "2025-07-25",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_sort_labels_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "latency_ms": 6677,
+    "passed": true
+  }
+]

@@ -1,0 +1,52 @@
+{
+  "id": "phat-sinh-san-xuat-theo-ky",
+  "title": "Bảng kê phát sinh trong sản xuất theo ngày ghi sự kiện",
+  "match_phrases": [
+    "bang ke phat sinh trong san xuat",
+    "bao cao phat sinh trong san xuat"
+  ],
+  "reference_screen": "MESBKPhatSinh",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_stop_line"
+  ],
+  "query_file": "agent-mes-production-incidents-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "day",
+      "label": "Ngày ghi sự kiện"
+    },
+    {
+      "field": "work_order",
+      "label": "Work Order"
+    },
+    {
+      "field": "reason",
+      "label": "Mã nguyên nhân"
+    },
+    {
+      "field": "stop_minutes",
+      "label": "Số phút giữa hai mốc"
+    }
+  ]
+}

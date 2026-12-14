@@ -1,0 +1,64 @@
+{
+  "id": "chi-tiet-bai-kiem-tra-theo-ma-hang",
+  "title": "Chỉ tiêu bài kiểm tra theo mã hàng",
+  "reference_screen": "BKCTQCDmvt",
+  "match_phrases": [
+    "chi tiet bai kiem tra theo ma hang",
+    "bang ke chi tiet bai kiem tra"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "qcdmvt",
+    "qcdmvtct",
+    "qcdmchitieu"
+  ],
+  "query_file": "agent-mes-qc-material-checklist.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "operation",
+      "label": "Mã công đoạn"
+    },
+    {
+      "field": "checklist",
+      "label": "Mã bài kiểm tra"
+    },
+    {
+      "field": "criterion",
+      "label": "Mã chỉ tiêu"
+    },
+    {
+      "field": "criterion_name",
+      "label": "Tên chỉ tiêu"
+    },
+    {
+      "field": "minimum",
+      "label": "Giới hạn dưới"
+    },
+    {
+      "field": "maximum",
+      "label": "Giới hạn trên"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+[
+  {
+    "id": "mes_production_incidents_period",
+    "dims": {
+      "machine": "DUC-0233"
+    },
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_production_incidents_period"
+    ],
+    "rows": 8,
+    "expected_rows": 8,
+    "passed": true
+  },
+  {
+    "id": "mes_mold_change_results_period",
+    "dims": {
+      "machine": "DUC-0002"
+    },
+    "day": "2026-12-01",
+    "status": "answered",
+    "tools": [
+      "query_mes_mold_change_results_period"
+    ],
+    "rows": 2,
+    "expected_rows": 2,
+    "passed": true
+  },
+  {
+    "id": "mes_mold_trials_period",
+    "dims": {
+      "machine": "DUC-0002"
+    },
+    "day": "2026-12-01",
+    "status": "answered",
+    "tools": [
+      "query_mes_mold_trials_period"
+    ],
+    "rows": 0,
+    "expected_rows": 0,
+    "passed": true
+  },
+  {
+    "id": "mes_ng_session_detail_period",
+    "dims": {
+      "machine": "DUC-0002"
+    },
+    "day": "2026-12-08",
+    "status": "answered",
+    "tools": [
+      "query_mes_ng_session_detail_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_session_operating_results_period",
+    "dims": {
+      "machine": "DUC-0233"
+    },
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_session_operating_results_period"
+    ],
+    "rows": 3,
+    "expected_rows": 3,
+    "passed": true
+  },
+  {
+    "id": "mes_material_usage_by_session_period",
+    "dims": {
+      "machine": "DUC-0233"
+    },
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_material_usage_by_session_period"
+    ],
+    "rows": 3,
+    "expected_rows": 3,
+    "passed": true
+  },
+  {
+    "id": "mes_stop_reason_summary_period",
+    "dims": {
+      "machine": "DUC-0233"
+    },
+    "day": "2026-12-14",
+    "status": "answered",
+    "tools": [
+      "query_mes_stop_reason_summary_period"
+    ],
+    "rows": 5,
+    "expected_rows": 5,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_ipqc_failed_criteria_period",
+    "dims": {
+      "branch": "001",
+      "material": "720090002500"
+    },
+    "day": "2025-08-06",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_ipqc_failed_criteria_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_iqc_failed_criteria_period",
+    "dims": {
+      "branch": "001",
+      "material": "TKF1636-A/CN"
+    },
+    "day": "2026-12-11",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_iqc_failed_criteria_period"
+    ],
+    "rows": 1,
+    "expected_rows": 1,
+    "passed": true
+  },
+  {
+    "id": "mes_qc_defect_details_period",
+    "dims": {
+      "branch": "001",
+      "material": "TKF1636-A/CN"
+    },
+    "day": "2026-12-11",
+    "status": "answered",
+    "tools": [
+      "query_mes_qc_defect_details_period"
+    ],
+    "rows": 0,
+    "expected_rows": 0,
+    "passed": true
+  }
+]

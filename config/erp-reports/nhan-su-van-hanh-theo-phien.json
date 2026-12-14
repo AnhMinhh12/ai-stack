@@ -1,0 +1,52 @@
+{
+  "id": "nhan-su-van-hanh-theo-phien",
+  "title": "Tổng hợp thời gian nhân sự vận hành MES theo kỳ",
+  "match_phrases": [
+    "bao cao nhan su van hanh",
+    "thoi gian nhan su van hanh",
+    "phut nguoi van hanh"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_nv_dung_may",
+    "mes_oi_confirm"
+  ],
+  "query_file": "agent-mes-operator-time-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "session_count",
+      "label": "Số phiên"
+    },
+    {
+      "field": "operator_entry_count",
+      "label": "Số lượt ghi nhận đứng máy"
+    },
+    {
+      "field": "person_minutes",
+      "label": "Tổng phút-người"
+    }
+  ],
+  "output": {
+    "grain": "one machine over the selected period"
+  }
+}

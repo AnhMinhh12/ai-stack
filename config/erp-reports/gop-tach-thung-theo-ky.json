@@ -1,0 +1,59 @@
+{
+  "id": "gop-tach-thung-theo-ky",
+  "title": "Bảng kê gộp, tách thùng theo kỳ",
+  "reference_screen": "MESBKGopTachThung",
+  "match_phrases": [
+    "bang ke gop tach thung",
+    "gop tach thung",
+    "lich su gop tach thung"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch via phlsx"
+  },
+  "sources": [
+    "userinfo",
+    "intem_carton_log",
+    "mes_oi_dong_thung",
+    "phlsx"
+  ],
+  "query_file": "agent-mes-carton-merge-split-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã sản phẩm"
+    },
+    {
+      "field": "event_date",
+      "label": "Ngày ghi nhận"
+    },
+    {
+      "field": "link_count",
+      "label": "Số lượt gộp/tách"
+    },
+    {
+      "field": "source_carton_count",
+      "label": "Số tem thùng cũ"
+    },
+    {
+      "field": "target_carton_count",
+      "label": "Số tem thùng mới"
+    }
+  ]
+}

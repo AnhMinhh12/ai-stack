@@ -1,0 +1,54 @@
+{
+  "id": "loi-san-pham-ipqc-theo-ky",
+  "title": "Tổng hợp chỉ tiêu lỗi sản phẩm IPQC",
+  "match_phrases": [
+    "tong hop loi san pham san xuat",
+    "bao cao loi san pham ipqc",
+    "tong hop loi ipqc"
+  ],
+  "reference_screen": "QcBcTHLoiTP",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phpqc",
+    "ctpqc"
+  ],
+  "query_file": "agent-mes-qc-ipqc-failed-criteria-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "operation",
+      "label": "Mã công đoạn"
+    },
+    {
+      "field": "criterion",
+      "label": "Mã chỉ tiêu"
+    },
+    {
+      "field": "failed_entries",
+      "label": "Số dòng lỗi"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "chi-tiet-bo-shot",
+  "title": "Tổng hợp bỏ shot theo kỳ",
+  "match_phrases": [
+    "bang ke chi tiet bo shot",
+    "bao cao bo shot",
+    "tong hop bo shot"
+  ],
+  "reference_screen": "MESBKCTBoShot",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_bo_shot"
+  ],
+  "query_file": "agent-mes-skipped-shots-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "day",
+      "label": "Ngày bỏ shot"
+    },
+    {
+      "field": "product",
+      "label": "Mã sản phẩm"
+    },
+    {
+      "field": "reason",
+      "label": "Mã lý do"
+    },
+    {
+      "field": "shots",
+      "label": "Số shot bỏ"
+    },
+    {
+      "field": "pieces",
+      "label": "Số sản phẩm quy đổi"
+    }
+  ]
+}

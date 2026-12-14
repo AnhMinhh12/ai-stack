@@ -1,0 +1,53 @@
+{
+  "id": "loi-phat-sinh-phieu-yeu-cau",
+  "title": "Lỗi phát sinh từ phiếu yêu cầu tuyển chọn",
+  "reference_screen": "QCBCLPSTPYC",
+  "match_phrases": [
+    "bao cao loi phat sinh tu phieu yeu cau",
+    "loi phat sinh tu phieu yeu cau"
+  ],
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "branch",
+      "material",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and authorized ERP branch"
+  },
+  "sources": [
+    "userinfo",
+    "phtchh",
+    "cttchhng"
+  ],
+  "query_file": "agent-mes-qc-sort-request-defects-period.sql",
+  "columns": [
+    {
+      "field": "branch",
+      "label": "Mã đơn vị"
+    },
+    {
+      "field": "material",
+      "label": "Mã hàng"
+    },
+    {
+      "field": "document",
+      "label": "Số phiếu yêu cầu"
+    },
+    {
+      "field": "reason",
+      "label": "Mã lỗi"
+    },
+    {
+      "field": "ng_quantity",
+      "label": "Lượng lỗi ghi nhận"
+    }
+  ]
+}

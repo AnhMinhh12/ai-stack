@@ -1,0 +1,61 @@
+{
+  "id": "cap-nvl-giai-doan-chuan-bi",
+  "title": "Cấp NVL ghi nhận ở giai đoạn chuẩn bị",
+  "match_phrases": [
+    "cap nvl giai doan chuan bi",
+    "cap nguyen vat lieu giai doan chuan bi",
+    "cap nvl khi chuan bi"
+  ],
+  "reference_screen": "MESBKCapNVL",
+  "validation": {
+    "status": "pending_ui_validation",
+    "reference": "docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md"
+  },
+  "inputs": {
+    "required": [
+      "machine",
+      "date_from",
+      "date_to"
+    ]
+  },
+  "execution_context": {
+    "authenticated_user_id": "required_from_session",
+    "permission_scope": "explicit report grant and line branch"
+  },
+  "sources": [
+    "userinfo",
+    "mflist_line",
+    "mes_oi_material_prepare"
+  ],
+  "query_file": "agent-mes-prepared-material-issues-period.sql",
+  "columns": [
+    {
+      "field": "machine",
+      "label": "Mã dây chuyền"
+    },
+    {
+      "field": "day",
+      "label": "Ngày ghi nhận"
+    },
+    {
+      "field": "work_order",
+      "label": "Work Order"
+    },
+    {
+      "field": "material",
+      "label": "Mã vật tư"
+    },
+    {
+      "field": "lot",
+      "label": "Mã lô"
+    },
+    {
+      "field": "label_count",
+      "label": "Số tem cấp ghi nhận"
+    },
+    {
+      "field": "issued_quantity",
+      "label": "Lượng cấp ở giai đoạn chuẩn bị"
+    }
+  ]
+}
