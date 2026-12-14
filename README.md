@@ -16,6 +16,8 @@ rộng tích hợp này.
 
 ## Kết quả ERP/MES gần nhất
 
+Mốc đánh giá live toàn bộ **219 ca** trên bản **69 hợp đồng + 65 báo cáo** (`14/12/2026`, commit `0969cd1`): đạt **190/219 (`86,8%`)**, `p50 = 13,39 s` (`roles` **14/14**, `random` **62/65**, `golden` **16/17**, `holdout` **98/123**). Toàn bộ **44/44 báo cáo MES/QC mới** định tuyến đúng tool và trả `answered` (`13` ca lệch do dữ liệu ngày đang chạy `14/12` tăng thêm trong ngày so với mốc `VALUES` tĩnh). [Báo cáo live 219 ca](docs/evidence/ERP-STAGING-69-65-LIVE-20261214/README.md)
+
 Đợt 4 màn đóng thùng/tem còn lại bổ sung `MESBKDTDG` (đóng thùng theo serial sản phẩm), `MESBKGopTachThung` (gộp/tách thùng), `MESBKDongThung` (đóng thùng theo mã nhân viên đứng máy) và `QCBKTemTheoPhieuTCHH` (tem theo tình trạng phiếu tuyển chọn), nâng catalog lên **69 hợp đồng semantic và 65 báo cáo** (**44/45** màn IT.ERP; riêng `MESBCSoShotBatThuong` bị chặn do nguồn sống nằm trên DB riêng `HTMP_3SIOTHUB_DATA` qua `dblink`). SQL và Qwen backend khớp **4/4 mẫu (9/9 dòng)**; đối chiếu trực tiếp lưới 3SERP qua CDP đạt **21/44 màn** (nhóm hàm an toàn không ghi bảng thường); toàn bộ **153/153 unit test** và **219/219 Golden dry-run** đạt 100%, đã restart `open-webui` (`healthy`). Quyền mặc định giữ nguyên. [Kết quả từng ca](docs/evidence/ERP-MES-GL-COVERAGE-20261214/mes-qc-batch-4-final-live.json) · [Đối chiếu lưới 3SERP](docs/evidence/ERP-MES-GL-COVERAGE-20261214/3serp-ui-grid-reconciliation-20261214.json)
 
 Đợt 10 màn khuôn, sản lượng và chất lượng bổ sung hồ sơ khuôn, tổng kết sản lượng, tuyển chọn hàng và hồ sơ kiểm tra IQC/IPQC. SQL và Qwen backend khớp **10/10 mẫu**, Golden dry-run **215/215**. Quyền mặc định giữ nguyên. [Kết quả từng ca](docs/evidence/ERP-MES-GL-COVERAGE-20261214/mes-qc-batch-10-third-live.json)
