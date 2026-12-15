@@ -307,6 +307,10 @@ DEFAULT_OPENWEBUI_KB_COLLECTION = "open-webui_knowledge"
 DEFAULT_OPENWEBUI_DB_PATH = "/app/backend/data/webui.db"
 
 
+def _pilot_open_skills_enabled() -> bool:
+    return os.getenv("HTMP_PILOT_OPEN_SKILLS", "").strip().lower() in ("1", "true", "yes")
+
+
 def resolve_openwebui_knowledge_ids(
     user: dict | None,
     *,
@@ -316,8 +320,9 @@ def resolve_openwebui_knowledge_ids(
     if not isinstance(user, dict):
         return []
     user_id = str(user.get("id") or "").strip()
+    user_email = str(user.get("email") or "").strip()
     role = _norm_token(user.get("role"))
-    if not user_id and role != "admin":
+    if not user_id and not user_email and role != "admin":
         return []
     path = Path(db_path)
     if not path.is_file():
@@ -326,7 +331,7 @@ def resolve_openwebui_knowledge_ids(
         conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=2.0)
         try:
             cur = conn.cursor()
-            if role == "admin":
+            if role == "admin" or _pilot_open_skills_enabled():
                 rows = cur.execute("SELECT id FROM knowledge ORDER BY id").fetchall()
                 return [str(r[0]) for r in rows if r and r[0]]
             allowed: set[str] = set()

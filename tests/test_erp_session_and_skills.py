@@ -458,6 +458,100 @@ summary = f"Tổng số lượng {total:,} PCS; mã dẫn đầu là {rows[0]['m
         self.assertEqual(len(tables), 2)
         self.assertEqual(tables[1]["title"], "Bảng kết quả phân tích Python")
 
+    def test_pilot_open_skills_env_flag_and_session_entity_carryover(self):
+        import asyncio
+        import json
+        import os
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from erp_ai.agent import run_agent
+        from erp_ai.agent_backend import ReportBackend
+        from erp_ai.context_hints import resolve_turn_context
+        from erp_ai.doc_rag_skill import resolve_openwebui_knowledge_ids
+        from erp_ai.python_sandbox_skill import PythonAnalysisSandboxSkill
+        from erp_ai.semantic_model import load_erp_config
+
+        # 1. Pilot open skills flag unlocks RAG + Python for authenticated regular user without changing code
+        regular = {"id": "u-mai", "email": "hp0176", "role": "user"}
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "webui.db"
+            conn = sqlite3.connect(db_path)
+            conn.executescript(
+                """
+                CREATE TABLE knowledge (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL);
+                CREATE TABLE access_grant (
+                    id TEXT PRIMARY KEY, resource_type TEXT NOT NULL, resource_id TEXT NOT NULL,
+                    principal_type TEXT NOT NULL, principal_id TEXT NOT NULL, permission TEXT NOT NULL
+                );
+                CREATE TABLE group_member (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, user_id TEXT NOT NULL);
+                INSERT INTO knowledge VALUES ('kb-1', 'u-admin', 'HTMP ISO');
+                """
+            )
+            conn.commit()
+            conn.close()
+            with patch.dict(os.environ, {"HTMP_PILOT_OPEN_SKILLS": "0"}):
+                self.assertEqual(resolve_openwebui_knowledge_ids(regular, db_path=db_path), [])
+                self.assertFalse(PythonAnalysisSandboxSkill().acl_check(regular))
+            with patch.dict(os.environ, {"HTMP_PILOT_OPEN_SKILLS": "1"}):
+                self.assertEqual(resolve_openwebui_knowledge_ids(regular, db_path=db_path), ["kb-1"])
+                self.assertTrue(PythonAnalysisSandboxSkill().acl_check(regular))
+                self.assertEqual(resolve_openwebui_knowledge_ids(None, db_path=db_path), [])
+                self.assertFalse(PythonAnalysisSandboxSkill().acl_check(None))
+
+        # 2. Session state preserves active entity across an intervening broad/clarification turn
+        #    while still isolating fresh standalone questions.
+        root = Path(__file__).resolve().parents[1]
+        cfg = load_erp_config(root)
+        grants = {"u-mai": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["sales_delivery_lines"]}}
+
+        async def fake_db(sql, params, limits):
+            return [{"unit": "PCS", "quantity": 100, "__total_rows": 1}]
+
+        backend = ReportBackend(root, cfg, grants, fake_db)
+        plan = {
+            "dataset": "sales_delivery_lines",
+            "dimensions": ["unit"],
+            "metrics": ["quantity"],
+            "filters": [
+                {"field": "day", "op": "gte", "value": "2026-01-01"},
+                {"field": "day", "op": "lte", "value": "2026-12-15"},
+            ],
+            "limit": 50,
+        }
+        prior = {"question": "giá mã RC6-3027-000", "detected_entities": {"ma_vt": "RC6-3027-000"}}
+
+        async def model_broad(messages, specs):
+            return {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps(plan)}}]}
+
+        res_broad = asyncio.run(
+            run_agent(
+                "từ 01/01/2026 đến hiện tại xuất bán được bao nhiêu sản phẩm",
+                user=regular,
+                model=model_broad,
+                backend=backend,
+                prior_state=prior,
+            )
+        )
+        # Active entity RC6-3027-000 stays available in session_state for explicit anaphora ("mã này")...
+        self.assertEqual(res_broad["session_state"]["detected_entities"].get("ma_vt"), "RC6-3027-000")
+        ctx_anaphora = resolve_turn_context(
+            "mã này tháng 11/2026 xuất bán được bao nhiêu pcs",
+            [{"role": "user", "content": "từ 01/01/2026 đến hiện tại xuất bán được bao nhiêu sản phẩm"}],
+            prior_state=res_broad["session_state"],
+        )
+        self.assertTrue(ctx_anaphora["inherits_prior_topic"])
+        self.assertEqual(ctx_anaphora["detected_entities"].get("ma_vt"), "RC6-3027-000")
+        # ...but does NOT leak into an unrelated standalone question!
+        ctx_fresh = resolve_turn_context(
+            "thống kê xuất kho bán hàng tháng 11/2026 theo kho",
+            [{"role": "user", "content": "từ 01/01/2026 đến hiện tại xuất bán được bao nhiêu sản phẩm"}],
+            prior_state=res_broad["session_state"],
+        )
+        self.assertFalse(ctx_fresh["inherits_prior_topic"])
+        self.assertNotIn("ma_vt", ctx_fresh["detected_entities"])
+
 
 if __name__ == "__main__":
     unittest.main()

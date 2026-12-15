@@ -502,10 +502,25 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
     completeness_nudged = False
     empty_retry_nudged = False
     has_cross_module_guard = False
+    seed: dict = {}
 
     def _build_session_state(items) -> dict | None:
+        hints_ctx = (seed.get("context_hints") or {}) if isinstance(seed, dict) else {}
+        prior_entities = {
+            k: v
+            for k, v in ((prior_state or {}).get("detected_entities") or {}).items()
+            if k != "ngay_ct" and v
+        }
+        cur_entities = {
+            k: v
+            for k, v in (hints_ctx.get("detected_entities") or {}).items()
+            if v
+        }
+        merged_entities = {**prior_entities, **cur_entities}
         sem_items = [v for v in items if v.get("tool") in ("query_semantic_plan", "query_semantic_join") and (v.get("result") or {}).get("rows")]
         if not sem_items:
+            if merged_entities:
+                return {"question": question, "detected_entities": merged_entities}
             return None
         last = sem_items[-1]
         res = last.get("result") or {}
@@ -514,7 +529,6 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
             plan_obj = parse_plan_arguments(args) if last.get("tool") == "query_semantic_plan" else dict(args.get("left") or {})
         except (PlanError, ValueError, TypeError):
             plan_obj = {}
-        hints_ctx = (seed.get("context_hints") or {}) if isinstance(seed, dict) else {}
         ds_id = plan_obj.get("dataset") or str(res.get("contract_id") or "").split("+")[0]
         contracts = (backend_config or {}).get("semantic_contracts") if isinstance(backend_config, dict) else {}
         doc_keys = list(((contracts or {}).get(ds_id) or {}).get("document_key_filters") or ())
@@ -536,7 +550,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
             "order_by": list(plan_obj.get("order_by") or ()),
             "limit": plan_obj.get("limit"),
             "top_rows": (res.get("rows") or ())[:1] if plan_obj.get("order_by") and last["tool"] == "query_semantic_plan" else [],
-            "detected_entities": dict(hints_ctx.get("detected_entities") or {}),
+            "detected_entities": merged_entities,
             "detected_dates_iso": list(hints_ctx.get("detected_dates_iso") or ()),
             "detected_months": list(hints_ctx.get("detected_months") or ()),
         }

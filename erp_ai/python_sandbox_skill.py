@@ -13,6 +13,7 @@ import ast
 from dataclasses import dataclass
 import json
 import math
+import os
 import subprocess
 import sys
 import time
@@ -176,6 +177,11 @@ class PythonAnalysisSandboxSkill:
     def acl_check(self, user: dict | None, context: dict | None = None) -> bool:
         if not isinstance(user, dict):
             return False
+        if (
+            os.getenv("HTMP_PILOT_OPEN_SKILLS", "").strip().lower() in ("1", "true", "yes")
+            and (user.get("id") or user.get("email"))
+        ):
+            return True
         if isinstance(context, dict) and context.get("python_sandbox") is True:
             return True
         if user.get("python_sandbox") is True:
