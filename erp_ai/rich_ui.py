@@ -5,6 +5,7 @@ import json
 import base64
 from decimal import Decimal, InvalidOperation
 from html import escape
+from .presentation import format_date_vn
 from .system_dictionary import get_column_caption, get_document_status_name, get_list_option_text
 
 
@@ -33,12 +34,13 @@ def _script_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def render_erp_embed(result, downloads=(), show_table=True):
+def render_erp_embed(result, downloads=(), show_table=True, include_summary=True):
     """Only backend-created blocks enter HTML; model prose never becomes markup."""
     blocks = result.get("blocks") or []
-    if not any(b.get("type") == "table" for b in blocks):
+    table_count = sum(1 for b in blocks if b.get("type") == "table")
+    if not table_count:
         return None
-    sections = ['<p class="intro">Dưới đây là kết quả tra cứu ERP theo yêu cầu của bạn:</p>'] if show_table else []
+    sections = ['<p class="intro">Dưới đây là kết quả tra cứu ERP theo yêu cầu của bạn:</p>'] if (show_table and include_summary) else []
     chart_data = []
     if downloads:
         buttons = "".join(
@@ -49,12 +51,15 @@ def render_erp_embed(result, downloads=(), show_table=True):
     for block in blocks:
         kind = block.get("type")
         if kind == "summary":
-            sections.append(f'<p class="summary">{_text(block.get("text"))}</p>')
+            if include_summary:
+                sections.append(f'<p class="summary">{_text(block.get("text"))}</p>')
         elif kind == "warning":
             sections.append(f'<p class="warning">{_text(block.get("text"))}</p>')
         elif kind == "table":
             if not show_table:
                 continue
+            if not include_summary and table_count > 1 and block.get("title"):
+                sections.append(f'<p class="summary">{_text(block.get("title"))}</p>')
             columns = block.get("columns") or []
             grid_id = block.get("grid_id") or block.get("gridid")
             def _col_label(c):
@@ -94,6 +99,8 @@ def render_erp_embed(result, downloads=(), show_table=True):
                             val = f"{int(num_val):,}"
                         elif num_val.is_finite():
                             val = format(num_val, ",f").rstrip("0").rstrip(".")
+                elif c.get("type") == "date" or isinstance(val, str):
+                    val = format_date_vn(val)
 
                 txt = _text(val)
                 cls = []
@@ -131,12 +138,14 @@ def render_erp_embed(result, downloads=(), show_table=True):
             allowed = [k for k in ("bar", "line", "pie") if k in (block.get("allowed_chart_types") or [chart_type])]
             if chart_type not in allowed:
                 allowed.insert(0, chart_type)
-            chart_data.append({"labels": [str(p.get("category") or "") for p in points],
+            chart_x_is_date = (block.get("x") or {}).get("type") == "date"
+            chart_labels = [str(format_date_vn(p.get("category") or "") if chart_x_is_date else (p.get("category") or "")) for p in points]
+            chart_data.append({"labels": chart_labels,
                                "values": [float(p["quantity"]) for p in points],
                                "label": label, "unit": unit, "kind": chart_type, "allowed": allowed,
                                "x_label": (block.get("x") or {}).get("label") or "Nhóm"})
             peak = max((abs(float(p["quantity"])) for p in points), default=0) or 1
-            fallback = "".join(f'<li><span>{_text(p.get("category"))}</span><div class="bar-track"><span class="bar-fill" style="width:{round(abs(float(p["quantity"])) / peak * 100)}%"></span></div><strong>{_text(p.get("quantity"))} {_text(unit)}</strong></li>' for p in points)
+            fallback = "".join(f'<li><span>{_text(lbl)}</span><div class="bar-track"><span class="bar-fill" style="width:{round(abs(float(p["quantity"])) / peak * 100)}%"></span></div><strong>{_text(p.get("quantity"))} {_text(unit)}</strong></li>' for lbl, p in zip(chart_labels, points))
             controls = ''.join(
                 f'<button type="button" data-chart-index="{index}" data-chart-kind="{k}" aria-pressed="{str(k == chart_type).lower()}"'
                 + ('' if k in allowed else ' disabled')

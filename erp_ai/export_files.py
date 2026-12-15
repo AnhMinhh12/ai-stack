@@ -11,6 +11,7 @@ import re
 import subprocess
 import tempfile
 
+from .presentation import format_date_vn
 from .semantic_retriever import normalize_text
 
 
@@ -300,8 +301,10 @@ def _as_cell(value):
     if isinstance(value, Decimal):
         return float(value)
     if isinstance(value, (date, datetime)):
-        return value.isoformat()
-    return value if isinstance(value, (str, int, float, bool)) else str(value)
+        return format_date_vn(value)
+    if isinstance(value, str):
+        return format_date_vn(value)
+    return value if isinstance(value, (int, float, bool)) else str(value)
 
 
 def _scope_note(block):

@@ -375,6 +375,109 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(len(done_status), 1)
         self.assertIn("PDF", done_status[0])
 
+    def test_vietnamese_date_format_and_natural_single_row_summary(self):
+        from decimal import Decimal
+        from openpyxl import load_workbook
+        from erp_ai.presentation import receipt_blocks
+
+        cfg = {
+            "semantic_contracts": {
+                "mes_production_output": {
+                    "title": "Sản lượng sản xuất MES theo máy, ca, lệnh SX (mes_oi_confirm)",
+                    "metrics": {"complete_qty": {"unit_dimension": "unit"}},
+                },
+                "sales_prices_current": {
+                    "title": "Danh mục bảng giá bán tổng hợp",
+                    "metrics": {"unit_price_orig": {"unit_dimension": "currency"}},
+                },
+            }
+        }
+        mes_item = {
+            "tool": "query_semantic_plan",
+            "arguments": {
+                "dataset": "mes_production_output",
+                "dimensions": ["unit"],
+                "metrics": ["complete_qty"],
+                "filters": [
+                    {"field": "day", "op": "gte", "value": "2026-11-01"},
+                    {"field": "day", "op": "lte", "value": "2026-11-30"},
+                    {"field": "material", "op": "eq", "value": "RC6-3027-000"},
+                ],
+            },
+            "result": {
+                "status": "complete",
+                "contract_id": "mes_production_output",
+                "applied_filters": [
+                    {"field": "day", "op": "gte", "value": "2026-11-01"},
+                    {"field": "day", "op": "lte", "value": "2026-11-30"},
+                    {"field": "material", "op": "eq", "value": "RC6-3027-000"},
+                ],
+                "rows": [{"unit": "PCS", "complete_qty": 19046}],
+                "total_rows": 1,
+                "has_more": False,
+                "sources": [{"id": "records:mes"}],
+            },
+        }
+        blocks = receipt_blocks("mã RC6-3027-000 tháng 11/2026", [mes_item], "answered", config=cfg)
+        summary = blocks[0]["text"]
+        self.assertNotIn("mes_oi_confirm", summary)
+        self.assertIn("tháng 11/2026", summary)
+        self.assertIn("19,046 PCS", summary)
+        self.assertNotIn("2026-11-01", summary)
+
+        price_item = {
+            "tool": "query_semantic_plan",
+            "arguments": {
+                "dataset": "sales_prices_current",
+                "dimensions": ["material", "currency", "valid_from", "valid_to"],
+                "metrics": ["unit_price_orig"],
+                "filters": [
+                    {"field": "material", "op": "eq", "value": "RC6-3027-000"},
+                    {"field": "valid_to", "op": "gte", "value": "2026-12-15"},
+                ],
+            },
+            "result": {
+                "status": "complete",
+                "contract_id": "sales_prices_current",
+                "applied_filters": [
+                    {"field": "material", "op": "eq", "value": "RC6-3027-000"},
+                    {"field": "valid_to", "op": "gte", "value": "2026-12-15"},
+                ],
+                "rows": [{
+                    "material": "RC6-3027-000",
+                    "currency": "USD",
+                    "valid_from": "2026-10-24",
+                    "valid_to": "2026-12-31",
+                    "unit_price_orig": Decimal("0.21023"),
+                }],
+                "total_rows": 1,
+                "has_more": False,
+                "sources": [{"id": "records:price"}],
+            },
+        }
+        pblocks = receipt_blocks("giá còn hiệu lực", [price_item], "answered", config=cfg)
+        psummary = pblocks[0]["text"]
+        self.assertIn("Hiệu lực đến từ 15/12/2026", psummary)
+        self.assertIn("24/10/2026", psummary)
+        self.assertIn("31/12/2026", psummary)
+        self.assertIn("0.21023 USD", psummary)
+
+        # Embed without duplicate summary omits intro and <p class="summary">, and renders DD/MM/YYYY in table cells.
+        html = render_erp_embed({"blocks": pblocks}, include_summary=False)
+        self.assertNotIn("Dưới đây là kết quả tra cứu ERP", html)
+        self.assertNotIn('<p class="summary">', html)
+        self.assertIn("24/10/2026", html)
+        self.assertIn("31/12/2026", html)
+        self.assertNotIn("2026-10-24", html)
+
+        # XLSX export also formats ISO dates as DD/MM/YYYY.
+        xlsx_bytes = build_downloads(pblocks, ("xlsx",))[0]["data"]
+        wb = load_workbook(BytesIO(xlsx_bytes))
+        ws = wb.active
+        row_vals = [cell.value for cell in ws[2]]
+        self.assertIn("24/10/2026", row_vals)
+        self.assertIn("31/12/2026", row_vals)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -182,7 +182,7 @@ class Pipe:
                     "source_ids": [],
                 })
 
-        html = render_erp_embed(result, downloads)
+        html = render_erp_embed(result, downloads, include_summary=False)
         emitted_embed = bool(html and __event_emitter__)
         if emitted_embed:
             await __event_emitter__({

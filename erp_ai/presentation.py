@@ -1,6 +1,7 @@
 """Deterministic ERP display blocks built only from verified tool results."""
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
@@ -427,6 +428,57 @@ class _DefaultMissing(dict):
         return "?"
 
 
+_ISO_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$")
+_TECH_TITLE_SUFFIX_RE = re.compile(r"\s*\((?:[a-z][a-z0-9_]*|[A-Z0-9]+:\s*[a-z0-9_/]+)\)\s*$")
+
+
+def format_date_vn(value):
+    """Format date/datetime or ISO YYYY-MM-DD string to standard Vietnamese DD/MM/YYYY."""
+    if isinstance(value, datetime):
+        base = value.strftime("%d/%m/%Y")
+        if value.hour or value.minute or value.second:
+            return f"{base} {value.strftime('%H:%M')}"
+        return base
+    if isinstance(value, date):
+        return value.strftime("%d/%m/%Y")
+    if isinstance(value, str):
+        m = _ISO_DATE_RE.match(value.strip())
+        if m:
+            yyyy, mm, dd, hm = m.groups()
+            base = f"{dd}/{mm}/{yyyy}"
+            if hm and hm != "00:00":
+                return f"{base} {hm}"
+            return base
+    return value
+
+
+def _format_date_range_vn(day_from, day_to) -> str:
+    """Format a date range naturally: full month -> 'tháng MM/YYYY', full year -> 'năm YYYY'."""
+    s_from = str(day_from or "").strip()
+    s_to = str(day_to or "").strip()
+    m1 = _ISO_DATE_RE.match(s_from)
+    m2 = _ISO_DATE_RE.match(s_to)
+    if m1 and m2:
+        y1, mo1, d1 = int(m1.group(1)), int(m1.group(2)), int(m1.group(3))
+        y2, mo2, d2 = int(m2.group(1)), int(m2.group(2)), int(m2.group(3))
+        if y1 == y2 and mo1 == mo2 and d1 == 1 and d2 == calendar.monthrange(y1, mo1)[1]:
+            return f"tháng {mo1:02d}/{y1}"
+        if y1 == y2 and mo1 == 1 and d1 == 1 and mo2 == 12 and d2 == 31:
+            return f"năm {y1}"
+    return f"từ {format_date_vn(s_from)} đến {format_date_vn(s_to)}"
+
+
+def _clean_display_title(title: str) -> str:
+    """Strip internal DB/table suffixes like '(mes_oi_confirm)' or '(HDA: ph81/ct81)' from user-facing titles."""
+    cleaned = str(title or "").strip()
+    while True:
+        updated = _TECH_TITLE_SUFFIX_RE.sub("", cleaned).strip()
+        if updated == cleaned:
+            break
+        cleaned = updated
+    return cleaned or str(title or "").strip()
+
+
 def _value(value):
     if isinstance(value, (date, datetime)):
         return value.isoformat()
@@ -445,7 +497,8 @@ def _cell(value):
         return "—"
     if isinstance(value, Decimal):
         return _format_decimal_clean(value)
-    return escape(str(_value(value)), quote=False).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+    formatted = format_date_vn(_value(value))
+    return escape(str(formatted), quote=False).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
 
 
 def _format_qty(qty):
@@ -492,7 +545,7 @@ def _scalar_inventory_blocks(item):
     result = item["result"]
     rows = result.get("rows", [])
     material = item["arguments"]["material"]
-    date_as_of = item["arguments"].get("date_as_of", "?")
+    date_as_of = format_date_vn(item["arguments"].get("date_as_of", "?"))
     if not rows:
         label = f"Không tìm thấy tồn kho sổ sách của mã {material} tính đến {date_as_of}."
     elif not result.get("has_more") and validate_inventory_balance_result(material, rows) is None:
@@ -571,7 +624,10 @@ def _configured_table_blocks(question, item, pres, report):
     summary = result.get("summary", {})
     source_ids = [s["id"] for s in result.get("sources", [])]
     filters = item.get("arguments", {})
-    safe_filters = _DefaultMissing({k: v if v not in (None, "") else "?" for k, v in filters.items()})
+    safe_filters = _DefaultMissing({
+        k: (format_date_vn(v) if v not in (None, "") else "?")
+        for k, v in filters.items()
+    })
     title = pres.get("title") or report.get("title") or LOOKUP_TITLES.get(item.get("tool") or "", "Kết quả tra cứu")
     scope = (pres.get("scope_template") or "").format_map(safe_filters) if pres.get("scope_template") else title
     total = summary.get("total_records")
@@ -654,8 +710,8 @@ def receipt_blocks(question, verified, status, *, config=None):
             blocks.extend(_configured_report_blocks(question, item, pres, report))
         elif tool_name in reports_by_tool or tool_name.startswith("query_"):
             blocks.extend(_generic_lookup_blocks(item, report=report, config=config))
-    if blocks and status != "answered" and any(b.get("type") == "table" for b in blocks):
-        blocks.append({"type": "warning", "text": f"Câu trả lời chưa hoàn tất ({status}); các dòng trên là kết quả đã xác minh.", "source_ids": []})
+    if blocks and status not in ("answered", "partial") and any(b.get("type") == "table" for b in blocks):
+        blocks.append({"type": "warning", "text": f"Truy vấn dừng sớm ({status}); các dòng trên là phần dữ liệu đã kịp xác minh.", "source_ids": []})
     return blocks
 
 
@@ -716,20 +772,28 @@ def _semantic_field_info(field_key, *, custom_labels=None, config=None, sample_v
 
 
 def _format_semantic_filter_term(f, *, config=None):
-    field, val = f.get("field"), f.get("value")
+    field, op, val = f.get("field"), f.get("op"), f.get("value")
     if not field or val in (None, ""):
         return ""
     label, _ = _semantic_field_info(field, config=config)
     if isinstance(val, (list, tuple)):
-        preview = ", ".join(str(x) for x in val[:5])
+        preview = ", ".join(str(format_date_vn(x)) for x in val[:5])
         val_str = f"{preview} (+{len(val) - 5})" if len(val) > 5 else preview
     else:
-        val_str = str(val)
-    return f"{label}={val_str}"
+        val_str = str(format_date_vn(val))
+    if op == "gte":
+        return f"{label} từ {val_str}"
+    if op == "lte":
+        return f"{label} đến {val_str}"
+    if op == "gt":
+        return f"{label} > {val_str}"
+    if op == "lt":
+        return f"{label} < {val_str}"
+    return f"{label}: {val_str}"
 
 
 def _semantic_scope_suffix(applied_filters, *, config=None):
-    """Format applied semantic filters concisely for display headers."""
+    """Format applied semantic filters naturally in Vietnamese for display headers."""
     day_from = day_to = day_eq = None
     extras = []
     for f in applied_filters or ():
@@ -757,17 +821,62 @@ def _semantic_scope_suffix(applied_filters, *, config=None):
             term = _format_semantic_filter_term(f, config=config)
             if term:
                 extras.append(term)
-    parts = []
+    time_part = ""
     if day_eq:
-        parts.append(f"ngày {day_eq}")
+        time_part = f"ngày {format_date_vn(day_eq)}"
     elif day_from and day_to:
-        parts.append(f"{day_from} đến {day_to}")
+        time_part = _format_date_range_vn(day_from, day_to)
     elif day_from:
-        parts.append(f"từ {day_from}")
+        time_part = f"từ {format_date_vn(day_from)}"
     elif day_to:
-        parts.append(f"đến {day_to}")
-    parts.extend(extras)
-    return f" ({', '.join(parts)})" if parts else ""
+        time_part = f"đến {format_date_vn(day_to)}"
+    if time_part and extras:
+        return f" {time_part} ({', '.join(extras)})"
+    if time_part:
+        return f" {time_part}"
+    if extras:
+        return f" ({', '.join(extras)})"
+    return ""
+
+
+def _format_single_row_highlights(row, plan, metric_defs, *, custom_labels=None, config=None) -> str:
+    """Format verified scalar highlights from a single-row result in natural Vietnamese."""
+    metric_keys = [
+        m for m in (plan.get("metrics") or ())
+        if m in row and isinstance(row.get(m), (int, float, Decimal)) and not isinstance(row.get(m), bool)
+    ]
+    if not metric_keys:
+        metric_keys = [
+            k for k, v in row.items()
+            if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool)
+            and k not in ("moq",)
+        ][:3]
+    parts = []
+    unit_val = str(row.get("unit") or "").strip()
+    curr_val = str(row.get("currency") or "").strip()
+    for m in metric_keys[:3]:
+        val = row.get(m)
+        if val is None:
+            continue
+        mdef = metric_defs.get(m) if isinstance(metric_defs.get(m), dict) else {}
+        lbl, _ = _semantic_field_info(m, custom_labels=custom_labels, config=config, sample_val=val)
+        dec = Decimal(str(val))
+        fmt = format(dec, ",f")
+        if "." in fmt:
+            fmt = fmt.rstrip("0").rstrip(".")
+        suffix = ""
+        if m.endswith("_vnd"):
+            suffix = " VND"
+        elif m.endswith("_pct") or m == "efficiency":
+            suffix = "%"
+        elif m.endswith("_orig") and curr_val:
+            suffix = f" {curr_val}"
+        elif unit_val and (mdef.get("unit_dimension") == "unit" or m in _UNIT_METRIC_KEYS):
+            suffix = f" {unit_val}"
+        parts.append(f"{lbl}: {fmt}{suffix}")
+    if row.get("valid_from") and row.get("valid_to"):
+        parts.append(f"hiệu lực từ {format_date_vn(row['valid_from'])} đến {format_date_vn(row['valid_to'])}")
+    return ", ".join(parts)
 
 
 _UNIT_METRIC_KEYS = frozenset({
@@ -946,8 +1055,7 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
             plan = {}
         title = contract.get("title") or SEMANTIC_DATASET_TITLES.get(contract_id, f"Tổng hợp {contract_id or 'dữ liệu'}")
     document_keys = contract.get("document_key_filters") if not is_join else None
-    if document_keys:
-        title = re.sub(r" [(][A-Z0-9]+(?:: [a-z0-9_/]+)?[)]$", "", title)
+    title = _clean_display_title(title)
     scope_suffix = _semantic_scope_suffix(result.get("applied_filters") or plan.get("filters"), config=config)
     total_rows = result.get("total_rows") if isinstance(result.get("total_rows"), int) else None
     ranked_top = is_intentional_ranked_request(
@@ -956,18 +1064,18 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
         plan=plan,
     )
     if not rows:
-        label = f"{title}{scope_suffix}: không tìm thấy dòng phù hợp với điều kiện và quyền truy cập."
+        label = f"Không tìm thấy dữ liệu phù hợp cho {title}{scope_suffix} trong phạm vi quyền hiện tại."
         if contract.get("notes"):
-            label += f" Lưu ý dữ liệu hệ thống: {contract['notes']}"
+            label += f" Lưu ý: {contract['notes']}"
     elif (res_status == "partial" or has_more) and ranked_top:
-        total_detail = f" (trên tổng {total_rows:,} nhóm dữ liệu)" if total_rows is not None else ""
+        total_detail = f" (trên tổng {total_rows:,} nhóm)" if total_rows is not None else ""
         label = f"{title}{scope_suffix}: Top {len(rows)} kết quả theo yêu cầu{total_detail}."
     elif res_status == "partial" or has_more:
         total_detail = f" trên tổng {total_rows:,} dòng" if total_rows is not None else ""
         label = (
-            f"{title}{scope_suffix}: chỉ hiển thị {len(rows)} dòng đầu{total_detail}; "
-            "kết quả chưa đầy đủ vì vượt giới hạn hiển thị. "
-            "Bạn có thể thu hẹp bộ lọc hoặc tải tệp để xem đầy đủ hơn."
+            f"{title}{scope_suffix}: chỉ hiển thị {len(rows)} dòng đầu{total_detail} "
+            "(kết quả chưa đầy đủ do vượt giới hạn hiển thị). "
+            "Bạn có thể thu hẹp thêm bộ lọc hoặc tải tệp để xem chi tiết hơn."
         )
     elif res_status == "missing":
         label = f"{title}{scope_suffix}: có {len(rows)} dòng nhưng chứa chỉ tiêu giá trị trống, chưa đủ căn cứ kết luận là số 0."
@@ -997,7 +1105,16 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
                 sum_parts.append(f"{lbl}: {fmt}{unit_lbl}")
             if sum_parts:
                 totals_note = " Tổng cộng: " + "; ".join(sum_parts) + "."
-        label = f"{title}{scope_suffix}: tổng hợp được {len(rows)} dòng dữ liệu đã xác minh.{totals_note}"
+        if len(rows) == 1:
+            highlights = _format_single_row_highlights(
+                rows[0], plan, metric_defs, custom_labels=custom_labels, config=config,
+            )
+            if highlights:
+                label = f"{title}{scope_suffix}: {highlights}."
+            else:
+                label = f"{title}{scope_suffix}: tìm thấy 1 dòng kết quả (chi tiết trong bảng trên)."
+        else:
+            label = f"{title}{scope_suffix}: có {len(rows)} dòng kết quả.{totals_note}"
         if document_keys and res_status == "complete":
             # Report visible identifiers, never infer a document count from grouped rows.
             key = document_keys[0]
@@ -1022,9 +1139,9 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
                         if 1 <= len(counts) <= 5:
                             parts = [f"{cnt} {st}" for st, cnt in counts.items()]
                             status_note = " Trạng thái: " + ", ".join(parts) + "."
-                label = f"{title}{scope_suffix}. Tìm thấy {len(distinct)} số chứng từ: {preview}.{status_note}{totals_note}"
+                label = f"{title}{scope_suffix}: tìm thấy {len(distinct)} số chứng từ: {preview}.{status_note}{totals_note}"
                 if len(distinct) <= 10 and "material" not in rows[0]:
-                    label += " Bạn có thể hỏi tiếp để xem chi tiết vật tư của các chứng từ trên."
+                    label += " Bạn có thể hỏi tiếp để xem chi tiết vật tư của các chứng từ này."
             if re.search(r"\b(gui|tai ve|tai file|in|xuat file|ban goc|file|pdf|xlsx|docx)\b", normalize_text(question)):
                 label += " Đây là bảng tra cứu. Chưa có bản in gốc từ ERP trong kết quả này."
     out = [{"type": "summary", "text": label, "source_ids": source_ids}] if include_summary else []
