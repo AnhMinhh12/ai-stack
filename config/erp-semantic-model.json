@@ -3960,6 +3960,10 @@
         "yeu cau mua",
         "phieu mua",
         "viet phieu mua",
+        "dnmh",
+        "phieu dnmh",
+        "ycmh",
+        "phieu ycmh",
         "pr0",
         "ph91"
       ],
@@ -4702,8 +4706,8 @@
     },
     "mes_oee_daily": {
       "version": "2026-11-25-v1",
-      "title": "Hiệu suất vận hành & OEE theo máy (theo logic mesbcoee)",
-      "notes": "Chỉ số OEE tính cho máy có khai báo cycle_time và cavity; máy lắp ráp không có cycle_time trả NULL (chưa đủ căn cứ tính OEE).",
+      "title": "Hiệu suất vận hành & OEE theo máy theo ngày (tỷ lệ theo phút phiên)",
+      "notes": "Chỉ số OEE tính cho máy có khai báo cycle_time và cavity; máy lắp ráp không có cycle_time trả NULL (chưa đủ căn cứ tính OEE). Hợp đồng này tính tỷ lệ theo ngày trên phút phiên và trung bình nhiều ngày; để đối chiếu đúng màn Báo cáo OEE trên MES (tính trên thời gian tiềm năng theo kỳ), dùng báo cáo chuyên biệt mes_oee_period.",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
@@ -9187,8 +9191,11 @@
       "require_bounded_date": false,
       "cues": [
         "leadtime",
+        "leadtime vat tu",
         "leadtime kfc",
         "ty le tai sinh",
+        "moq va leadtime",
+        "moq vat tu",
         "moq nhua",
         "moq linh kien",
         "khsx nhua",

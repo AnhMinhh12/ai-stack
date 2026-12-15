@@ -811,6 +811,7 @@ def explicit_named_filter_group(question: str, contract: dict) -> list[dict] | N
     subject_pattern = re.escape(normalize_text(subject))
     prefix = (
         r"(?:(?:liet ke|danh sach|cho xem) )?"
+        r"(?:(?:tat ca|toan bo) )?"
         rf"(?:(?:cac |nhung )?{subject_pattern} (?:nao )?la |(?:cac |nhung ))?"
     )
     atoms = "|".join(re.escape(phrase) for phrase in sorted(predicates, key=len, reverse=True))

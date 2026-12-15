@@ -2377,7 +2377,9 @@
         "bang ke len khuon",
         "bao cao len khuon"
       ],
-      "supersedes_semantic_datasets": ["mes_setup_and_mold_ops"],
+      "supersedes_semantic_datasets": [
+        "mes_setup_and_mold_ops"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -2467,7 +2469,9 @@
         "bao cao bo shot",
         "tong hop bo shot"
       ],
-      "supersedes_semantic_datasets": ["mes_shot_rejections"],
+      "supersedes_semantic_datasets": [
+        "mes_shot_rejections"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -2561,7 +2565,9 @@
         "bao cao bo sung shot",
         "so luong bo sung shot"
       ],
-      "supersedes_semantic_datasets": ["mes_material_ng_and_adjustments"],
+      "supersedes_semantic_datasets": [
+        "mes_material_ng_and_adjustments"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -2653,7 +2659,9 @@
         "bao cao thay doi cavity",
         "lich su thay doi cavity"
       ],
-      "supersedes_semantic_datasets": ["mes_machine_logs_and_cavity"],
+      "supersedes_semantic_datasets": [
+        "mes_machine_logs_and_cavity"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -2845,7 +2853,9 @@
         "bao cao dong thung theo phien",
         "dong thung theo ky phien"
       ],
-      "supersedes_semantic_datasets": ["mes_carton_packing"],
+      "supersedes_semantic_datasets": [
+        "mes_carton_packing"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -2935,7 +2945,9 @@
         "bang ke nhan vien dung may",
         "danh sach ma nhan vien dung may"
       ],
-      "supersedes_semantic_datasets": ["mes_operators_output"],
+      "supersedes_semantic_datasets": [
+        "mes_operators_output"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -3027,7 +3039,9 @@
         "bao cao work order theo ky",
         "bang ke wo"
       ],
-      "supersedes_semantic_datasets": ["mes_work_orders"],
+      "supersedes_semantic_datasets": [
+        "mes_work_orders"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -3133,7 +3147,9 @@
         "cap nguyen vat lieu giai doan chuan bi",
         "cap nvl khi chuan bi"
       ],
-      "supersedes_semantic_datasets": ["mes_material_usage"],
+      "supersedes_semantic_datasets": [
+        "mes_material_usage"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -3236,7 +3252,9 @@
         "thu hoi nvl theo phien",
         "bao cao thu hoi nguyen vat lieu"
       ],
-      "supersedes_semantic_datasets": ["mes_material_usage"],
+      "supersedes_semantic_datasets": [
+        "mes_material_usage"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -3340,7 +3358,9 @@
         "bang ke chuan bi san xuat",
         "ho so chuan bi san xuat"
       ],
-      "supersedes_semantic_datasets": ["mes_preproduction_prep"],
+      "supersedes_semantic_datasets": [
+        "mes_preproduction_prep"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -3534,7 +3554,9 @@
         "nvl theo ma lo khach hang",
         "su dung nguyen vat lieu theo lo"
       ],
-      "supersedes_semantic_datasets": ["mes_material_usage"],
+      "supersedes_semantic_datasets": [
+        "mes_material_usage"
+      ],
       "require_cue_match": true,
       "requires_explicit_grant": true,
       "direct_render": true,
@@ -6544,6 +6566,10 @@
         "yeu cau mua",
         "phieu mua",
         "viet phieu mua",
+        "dnmh",
+        "phieu dnmh",
+        "ycmh",
+        "phieu ycmh",
         "pr0",
         "ph91"
       ],
@@ -7476,8 +7502,8 @@
       "status": "approved",
       "scope": "curated_scoped_subquery",
       "version": "2026-11-25-v1",
-      "title": "Hiệu suất vận hành & OEE theo máy (theo logic mesbcoee)",
-      "notes": "Chỉ số OEE tính cho máy có khai báo cycle_time và cavity; máy lắp ráp không có cycle_time trả NULL (chưa đủ căn cứ tính OEE).",
+      "title": "Hiệu suất vận hành & OEE theo máy theo ngày (tỷ lệ theo phút phiên)",
+      "notes": "Chỉ số OEE tính cho máy có khai báo cycle_time và cavity; máy lắp ráp không có cycle_time trả NULL (chưa đủ căn cứ tính OEE). Hợp đồng này tính tỷ lệ theo ngày trên phút phiên và trung bình nhiều ngày; để đối chiếu đúng màn Báo cáo OEE trên MES (tính trên thời gian tiềm năng theo kỳ), dùng báo cáo chuyên biệt mes_oee_period.",
       "date_field": "day",
       "require_bounded_date": true,
       "cues": [
@@ -12631,8 +12657,11 @@
       "material_role": "component",
       "cues": [
         "leadtime",
+        "leadtime vat tu",
         "leadtime kfc",
         "ty le tai sinh",
+        "moq va leadtime",
+        "moq vat tu",
         "moq nhua",
         "moq linh kien",
         "khsx nhua",

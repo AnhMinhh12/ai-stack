@@ -17,11 +17,9 @@ from .semantic_model import load_erp_config
 from .semantic_normalizer import parse_plan_arguments
 from .semantic_query import excel_row_limit
 from .semantic_request import requests_full_grouping, requests_full_list
+from .session_store import SessionStateStore, session_identity
 
-_SESSION_LOCK = threading.Lock()
-_SESSION_STATE_CACHE: OrderedDict[tuple[str, str], tuple[float, dict, dict | None]] = OrderedDict()
-_SESSION_MAX_CHATS = 512
-_SESSION_TTL_SEC = 7200.0
+_SESSION_STORE = SessionStateStore.from_env()
 
 
 @dataclass(frozen=True)
@@ -31,48 +29,15 @@ class _ExcelQueryLimits:
 
 
 def _session_key(user, chat_id: str) -> tuple[str, str] | None:
-    cid = str(chat_id or "").strip()
-    if not cid or not isinstance(user, dict):
-        return None
-    uid = str(user.get("id") or user.get("email") or "").strip()
-    return (uid, cid) if uid else None
+    return session_identity(user, chat_id)
 
 
 def _get_session_state(user, chat_id: str, history, grant: dict) -> dict | None:
-    key = _session_key(user, chat_id)
-    if not key:
-        return None
-    now = time.monotonic()
-    with _SESSION_LOCK:
-        entry = _SESSION_STATE_CACHE.get(key)
-        if not entry:
-            return None
-        ts, cached_grant, state = entry
-        if now - ts > _SESSION_TTL_SEC:
-            _SESSION_STATE_CACHE.pop(key, None)
-            return None
-        previous_question = next(
-            (message.get("content") for message in reversed(history) if message.get("role") == "user"),
-            None,
-        )
-        if cached_grant != grant or not state or state.get("question") != previous_question:
-            return None
-        _SESSION_STATE_CACHE.move_to_end(key)
-        return state
+    return _SESSION_STORE.get(user, chat_id, history, grant)
 
 
-def _save_session_state(user, chat_id: str, grant: dict, state: dict | None, started: float) -> None:
-    key = _session_key(user, chat_id)
-    if not key:
-        return
-    with _SESSION_LOCK:
-        previous = _SESSION_STATE_CACHE.get(key)
-        if previous and previous[0] > started:
-            return
-        _SESSION_STATE_CACHE[key] = (started, grant, state)
-        _SESSION_STATE_CACHE.move_to_end(key)
-        while len(_SESSION_STATE_CACHE) > _SESSION_MAX_CHATS:
-            _SESSION_STATE_CACHE.popitem(last=False)
+def _save_session_state(user, chat_id: str, grant: dict, state: dict | None, started: float) -> str:
+    return _SESSION_STORE.save(user, chat_id, grant, state, started_epoch=started)
 
 
 def _extract_inline_tool_calls(message, tools):
@@ -279,7 +244,7 @@ async def answer(question, user, history=(), on_status=None, chat_id=""):
         result = await run_agent(question, user=user, model=QwenClient(client, model_name),
                                  backend=backend, limits=limits_obj, history=history, on_status=on_status, prior_state=prior_state)
     await _attach_complete_excel(result, question, user, backend, limits_obj)
-    _save_session_state(user, chat_id, grant, result.pop("session_state", None), started)
+    _save_session_state(user, chat_id, grant, result.pop("session_state", None), started_epoch)
     schedule_erp_trace(
         question=question,
         result=result,

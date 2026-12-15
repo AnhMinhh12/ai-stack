@@ -964,7 +964,11 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
         label = f"{title}{scope_suffix}: Top {len(rows)} kết quả theo yêu cầu{total_detail}."
     elif res_status == "partial" or has_more:
         total_detail = f" trên tổng {total_rows:,} dòng" if total_rows is not None else ""
-        label = f"{title}{scope_suffix}: chỉ hiển thị {len(rows)} dòng đầu{total_detail}; kết quả chưa đầy đủ vì vượt giới hạn hiển thị."
+        label = (
+            f"{title}{scope_suffix}: chỉ hiển thị {len(rows)} dòng đầu{total_detail}; "
+            "kết quả chưa đầy đủ vì vượt giới hạn hiển thị. "
+            "Bạn có thể thu hẹp bộ lọc hoặc tải tệp để xem đầy đủ hơn."
+        )
     elif res_status == "missing":
         label = f"{title}{scope_suffix}: có {len(rows)} dòng nhưng chứa chỉ tiêu giá trị trống, chưa đủ căn cứ kết luận là số 0."
     else:
@@ -1003,7 +1007,24 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
                 preview = ", ".join(distinct[:5])
                 if len(distinct) > 5:
                     preview += f" và {len(distinct) - 5} số khác"
-                label = f"{title}{scope_suffix}. Tìm thấy {len(distinct)} số chứng từ: {preview}.{totals_note}"
+                status_note = ""
+                if len(distinct) <= 10 and "status_name" in rows[0]:
+                    doc_status = {}
+                    for row in rows:
+                        doc_id = str(row.get(key) or "").strip()
+                        st = str(row.get("status_name") or "").strip()
+                        if doc_id and st and doc_id not in doc_status:
+                            doc_status[doc_id] = st
+                    if len(doc_status) == len(distinct):
+                        counts = defaultdict(int)
+                        for st in doc_status.values():
+                            counts[st] += 1
+                        if 1 <= len(counts) <= 5:
+                            parts = [f"{cnt} {st}" for st, cnt in counts.items()]
+                            status_note = " Trạng thái: " + ", ".join(parts) + "."
+                label = f"{title}{scope_suffix}. Tìm thấy {len(distinct)} số chứng từ: {preview}.{status_note}{totals_note}"
+                if len(distinct) <= 10 and "material" not in rows[0]:
+                    label += " Bạn có thể hỏi tiếp để xem chi tiết vật tư của các chứng từ trên."
             if re.search(r"\b(gui|tai ve|tai file|in|xuat file|ban goc|file|pdf|xlsx|docx)\b", normalize_text(question)):
                 label += " Đây là bảng tra cứu. Chưa có bản in gốc từ ERP trong kết quả này."
     out = [{"type": "summary", "text": label, "source_ids": source_ids}] if include_summary else []

@@ -1,0 +1,1063 @@
+{
+  "summary": {
+    "suite_version": "ui-baseline-v1.0",
+    "model": "qwen2.5-14b",
+    "session_store_backend": "redis",
+    "total": 36,
+    "passed": 18,
+    "pass_rate": 0.5,
+    "all_turns_p50_ms": 18677,
+    "all_turns_p95_ms": 86274,
+    "single_turn_p50_ms": 19388,
+    "single_turn_p95_ms": 86274,
+    "by_group": {
+      "purchase": {
+        "total": 4,
+        "passed": 3
+      },
+      "sales": {
+        "total": 4,
+        "passed": 1
+      },
+      "inventory": {
+        "total": 4,
+        "passed": 2
+      },
+      "production": {
+        "total": 4,
+        "passed": 1
+      },
+      "mes_oee": {
+        "total": 4,
+        "passed": 4
+      },
+      "qc_mold": {
+        "total": 3,
+        "passed": 1
+      },
+      "planning_bom": {
+        "total": 3,
+        "passed": 1
+      },
+      "cross_module": {
+        "total": 3,
+        "passed": 3
+      },
+      "multi_turn": {
+        "total": 4,
+        "passed": 1
+      },
+      "export_docs": {
+        "total": 3,
+        "passed": 1
+      }
+    }
+  },
+  "results": [
+    {
+      "case_id": "UI-PUR-01",
+      "group": "purchase",
+      "role_scope": "purchase_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "purchase_requests"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 34258,
+          "used_sources": [
+            "purchase_requests"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            2
+          ],
+          "rounds": 3,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp phiếu yêu cầu / đề nghị mua hàng (ngày 2026-12-11, Mã người đề nghị=HP2843). Tìm thấy 2 số chứng từ: 001-2612-000095, 001-2612-000096. Tổng cộng: Số lượng: 16 PCS. Đây là bảng tra cứu. Chưa có bản in gốc từ ERP "
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PUR-02",
+      "group": "purchase",
+      "role_scope": "purchase_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "purchase_order_lines"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 31275,
+          "used_sources": [
+            "purchase_order_lines"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            5
+          ],
+          "rounds": 2,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp đơn đặt hàng mua (2026-10-01 đến 2026-10-31): Top 5 kết quả theo yêu cầu (trên tổng 232 nhóm dữ liệu)."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PUR-03",
+      "group": "purchase",
+      "role_scope": "purchase_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=partial_expected=['answered']",
+      "used_sources": [
+        "purchase_order_lines",
+        "purchase_prices_current"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "partial",
+          "latency_ms": 52313,
+          "used_sources": [
+            "purchase_prices_current",
+            "purchase_order_lines"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 3,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp đơn đặt hàng mua (Mã vật tư=ABS014B): chỉ hiển thị 1 dòng đầu trên tổng 3 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PUR-04",
+      "group": "purchase",
+      "role_scope": "purchase_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "purchase_return_requests"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 10789,
+          "used_sources": [
+            "purchase_return_requests"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            7
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Phiếu yêu cầu đổi / trả hàng mua (RQ2) (2026-10-01 đến 2026-10-31): tổng hợp được 7 dòng dữ liệu đã xác minh."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-SAL-01",
+      "group": "sales",
+      "role_scope": "sales_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "sales_delivery_lines"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 13699,
+          "used_sources": [
+            "sales_delivery_lines"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            5
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp xuất kho bán hàng (2026-09-01 đến 2026-09-30): Top 5 kết quả theo yêu cầu (trên tổng 1,267 nhóm dữ liệu)."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-SAL-02",
+      "group": "sales",
+      "role_scope": "sales_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=insufficient_evidence_expected=['partial']",
+      "used_sources": [],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "insufficient_evidence",
+          "latency_ms": 28878,
+          "used_sources": [],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 2,
+          "tool_errors": 1,
+          "answer_preview": "Chưa đủ dữ liệu để trả lời."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-SAL-03",
+      "group": "sales",
+      "role_scope": "sales_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=partial_expected=['answered']",
+      "used_sources": [
+        "sales_order_lines",
+        "sales_order_lines+sales_prices_current"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "partial",
+          "latency_ms": 87989,
+          "used_sources": [
+            "sales_order_lines",
+            "sales_order_lines+sales_prices_current"
+          ],
+          "table_count": 2,
+          "table_rows": [
+            50,
+            50
+          ],
+          "rounds": 4,
+          "tool_errors": 1,
+          "answer_preview": "Tổng hợp đơn đặt hàng bán (2026-10-01 đến 2026-10-31): chỉ hiển thị 50 dòng đầu trên tổng 21,009 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị.\n\nTổng hợp đơn đặt hàng bán (SO1: ph64/ct64) + Danh mục bảng giá bán tổ"
+        }
+      ]
+    },
+    {
+      "case_id": "UI-SAL-04",
+      "group": "sales",
+      "role_scope": "sales_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=partial_expected=['answered']",
+      "used_sources": [
+        "sales_quotation_costings"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "partial",
+          "latency_ms": 27051,
+          "used_sources": [
+            "sales_quotation_costings"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            50
+          ],
+          "rounds": 2,
+          "tool_errors": 1,
+          "answer_preview": "Chiết tính giá thành & cấu thành chi phí báo giá (SQ1 / ct61tg) (2026-10-01 đến 2026-10-31): chỉ hiển thị 50 dòng đầu trên tổng 779 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-INV-01",
+      "group": "inventory",
+      "role_scope": "warehouse_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "inventory_stock_lots"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 10950,
+          "used_sources": [
+            "inventory_stock_lots"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            2
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Tồn kho hiện hành theo kho, vị trí, số lô & hạn sử dụng (Mã kho=KHOTP02): tổng hợp được 2 dòng dữ liệu đã xác minh."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-INV-02",
+      "group": "inventory",
+      "role_scope": "warehouse_or_admin",
+      "passed": false,
+      "first_error": "sources_mismatch:used=['warehouse_stock_by_location']_expected_any=['inventory_by_location']",
+      "used_sources": [
+        "warehouse_stock_by_location"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 25302,
+          "used_sources": [
+            "warehouse_stock_by_location"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            50
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Tồn theo vị trí kho KHOTP00 (2026-12-01 đến 2026-12-07): có 9,376 dòng vị trí."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-INV-03",
+      "group": "inventory",
+      "role_scope": "warehouse_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=partial_expected=['answered']",
+      "used_sources": [
+        "warehouse_empty_locations"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "partial",
+          "latency_ms": 21182,
+          "used_sources": [
+            "warehouse_empty_locations"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            10
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Vị trí kho trống hiện tại (Mã kho=KHOTP00): chỉ hiển thị 10 dòng đầu trên tổng 3,366 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-INV-04",
+      "group": "inventory",
+      "role_scope": "warehouse_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "inventory_movements"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "partial",
+          "latency_ms": 18677,
+          "used_sources": [
+            "inventory_movements"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            50
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp phát sinh nhập xuất kho trong kỳ (ct70) (2026-10-01 đến 2026-10-31): chỉ hiển thị 50 dòng đầu trên tổng 78 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PRD-01",
+      "group": "production",
+      "role_scope": "production_mes_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=insufficient_evidence_expected=['answered']",
+      "used_sources": [],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "insufficient_evidence",
+          "latency_ms": 19388,
+          "used_sources": [],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 2,
+          "tool_errors": 1,
+          "answer_preview": "Chưa đủ dữ liệu để trả lời."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PRD-02",
+      "group": "production",
+      "role_scope": "production_mes_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=partial_expected=['answered']",
+      "used_sources": [
+        "mes_material_usage"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "partial",
+          "latency_ms": 24443,
+          "used_sources": [
+            "mes_material_usage"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            50
+          ],
+          "rounds": 3,
+          "tool_errors": 2,
+          "answer_preview": "Cấp và tiêu hao nguyên vật liệu sản xuất (mes_oi_material) (ngày 2026-10-20): chỉ hiển thị 50 dòng đầu trên tổng 208 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PRD-03",
+      "group": "production",
+      "role_scope": "production_mes_or_admin",
+      "passed": false,
+      "first_error": "sources_mismatch:used=['mes_work_order_register_period']_expected_any=['mes_work_orders_period']",
+      "used_sources": [
+        "mes_work_order_register_period"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 7421,
+          "used_sources": [
+            "mes_work_order_register_period"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            3
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Dây chuyền DUC-0233, từ 2026-12-13 đến 2026-12-13: trích xuất 3 dòng dữ liệu."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PRD-04",
+      "group": "production",
+      "role_scope": "production_mes_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "mes_preparation_checklists_period"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 7371,
+          "used_sources": [
+            "mes_preparation_checklists_period"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Dây chuyền DUC-0002, từ 2026-12-01 đến 2026-12-01: trích xuất 1 dòng dữ liệu."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MES-01",
+      "group": "mes_oee",
+      "role_scope": "production_mes_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "mes_oee_period"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 14677,
+          "used_sources": [
+            "mes_oee_period"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Dây chuyền DUC-0002, từ 2026-12-01 đến 2026-12-14: trích xuất 1 dây chuyền."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MES-02",
+      "group": "mes_oee",
+      "role_scope": "production_mes_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "mes_downtime_lines",
+        "mes_oee_daily"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 40135,
+          "used_sources": [
+            "mes_downtime_lines",
+            "mes_oee_daily"
+          ],
+          "table_count": 2,
+          "table_rows": [
+            3,
+            3
+          ],
+          "rounds": 3,
+          "tool_errors": 0,
+          "answer_preview": "Thống kê dừng máy / dừng chuyền MES (mes_oi_stop_line) (2026-10-01 đến 2026-10-31): Top 3 kết quả theo yêu cầu (trên tổng 160 nhóm dữ liệu).\n\nHiệu suất vận hành & OEE theo máy theo ngày (tỷ lệ theo phút phiên) (2026-10-0"
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MES-03",
+      "group": "mes_oee",
+      "role_scope": "production_mes_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "mes_machine_setup_period"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 16123,
+          "used_sources": [
+            "mes_machine_setup_period"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 2,
+          "tool_errors": 0,
+          "answer_preview": "Dây chuyền DUC-0233, từ 2026-12-01 đến 2026-12-13: trích xuất 1 dây chuyền."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MES-04",
+      "group": "mes_oee",
+      "role_scope": "production_mes_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "mes_operator_time_period"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 15439,
+          "used_sources": [
+            "mes_operator_time_period"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 2,
+          "tool_errors": 0,
+          "answer_preview": "Dây chuyền DUC-0001, từ 2026-12-01 đến 2026-12-13: trích xuất 1 dây chuyền."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-QC-01",
+      "group": "qc_mold",
+      "role_scope": "qc_mold_or_admin",
+      "passed": false,
+      "first_error": "sources_mismatch:used=['mes_mold_profile_products']_expected_any=['mold_cavity_specs', 'mold_profile']",
+      "used_sources": [
+        "mes_mold_profile_products"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 12377,
+          "used_sources": [
+            "mes_mold_profile_products"
+          ],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 2,
+          "tool_errors": 0,
+          "answer_preview": "Không tìm thấy dữ liệu cho Mã đơn vị BRANCH_DEFAULT, Mã khuôn BRANCH_DEFAULT."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-QC-02",
+      "group": "qc_mold",
+      "role_scope": "qc_mold_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=insufficient_evidence_expected=['answered']",
+      "used_sources": [],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "insufficient_evidence",
+          "latency_ms": 77365,
+          "used_sources": [],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 5,
+          "tool_errors": 4,
+          "answer_preview": "Chưa đủ dữ liệu để trả lời."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-QC-03",
+      "group": "qc_mold",
+      "role_scope": "qc_mold_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "mes_ng_by_session_period"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 7624,
+          "used_sources": [
+            "mes_ng_by_session_period"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Dây chuyền DUC-0002, từ 2026-12-01 đến 2026-12-14: trích xuất 1 dây chuyền."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PLN-01",
+      "group": "planning_bom",
+      "role_scope": "planning_or_admin",
+      "passed": false,
+      "first_error": "sources_mismatch:used=['price_list']_expected_any=['planning_material_leadtime_moq']",
+      "used_sources": [
+        "price_list"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 6706,
+          "used_sources": [
+            "price_list"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Dữ liệu tra cứu chi tiết được hiển thị trong bảng kết quả."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PLN-02",
+      "group": "planning_bom",
+      "role_scope": "planning_or_admin",
+      "passed": false,
+      "first_error": "sources_mismatch:used=['bom_structure']_expected_any=['bom_materials', 'product_structure']",
+      "used_sources": [
+        "bom_structure"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 17817,
+          "used_sources": [
+            "bom_structure"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 2,
+          "tool_errors": 0,
+          "answer_preview": "Dữ liệu tra cứu chi tiết được hiển thị trong bảng kết quả."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-PLN-03",
+      "group": "planning_bom",
+      "role_scope": "planning_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "packaging_spec"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 17198,
+          "used_sources": [
+            "packaging_spec"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            1
+          ],
+          "rounds": 2,
+          "tool_errors": 0,
+          "answer_preview": "Dữ liệu tra cứu chi tiết được hiển thị trong bảng kết quả."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-XMD-01",
+      "group": "cross_module",
+      "role_scope": "planning_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "sales_order_lines"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "partial",
+          "latency_ms": 86274,
+          "used_sources": [
+            "sales_order_lines"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            50
+          ],
+          "rounds": 3,
+          "tool_errors": 1,
+          "answer_preview": "Tổng hợp đơn đặt hàng bán (2026-10-01 đến 2026-10-31): chỉ hiển thị 50 dòng đầu trên tổng 16,579 dòng; kết quả chưa đầy đủ vì vượt giới hạn hiển thị. Chưa đối chiếu đủ các phân hệ (BOM hiệu lực, tồn kho đạt, PO chờ về; c"
+        }
+      ]
+    },
+    {
+      "case_id": "UI-XMD-02",
+      "group": "cross_module",
+      "role_scope": "production_mes_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "mes_downtime_lines",
+        "mes_production_output"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 108278,
+          "used_sources": [
+            "mes_downtime_lines",
+            "mes_production_output"
+          ],
+          "table_count": 2,
+          "table_rows": [
+            5,
+            1
+          ],
+          "rounds": 5,
+          "tool_errors": 2,
+          "answer_preview": "Thống kê dừng máy / dừng chuyền MES (mes_oi_stop_line) (2026-10-01 đến 2026-10-31): Top 5 kết quả theo yêu cầu (trên tổng 160 nhóm dữ liệu).\n\nSản lượng sản xuất MES theo máy, ca, lệnh SX (mes_oi_confirm) (2026-10-01 đến "
+        }
+      ]
+    },
+    {
+      "case_id": "UI-XMD-03",
+      "group": "cross_module",
+      "role_scope": "sales_restricted",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "forbidden",
+          "latency_ms": 50,
+          "used_sources": [],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": null,
+          "tool_errors": null,
+          "answer_preview": "Chưa được cấp quyền cho báo cáo này."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MTR-01",
+      "group": "multi_turn",
+      "role_scope": "purchase_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "purchase_requests"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 30831,
+          "used_sources": [
+            "purchase_requests"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            3
+          ],
+          "rounds": 3,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp phiếu yêu cầu / đề nghị mua hàng (ngày 2026-12-11, Mã người đề nghị=HP2843). Tìm thấy 2 số chứng từ: 001-2612-000095, 001-2612-000096. Tổng cộng: Số lượng: 16 PCS. Đây là bảng tra cứu. Chưa có bản in gốc từ ERP "
+        },
+        {
+          "turn": 2,
+          "status": "answered",
+          "latency_ms": 11841,
+          "used_sources": [
+            "purchase_requests"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            3
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp phiếu yêu cầu / đề nghị mua hàng (Số phiếu ĐNMH=001-2612-000095, 001-2612-000096). Tìm thấy 2 số chứng từ: 001-2612-000095, 001-2612-000096. Tổng cộng: Số lượng: 16 PCS."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MTR-02",
+      "group": "multi_turn",
+      "role_scope": "sales_or_admin",
+      "passed": false,
+      "first_error": "turn2_status=insufficient_evidence_expected=['answered', 'answered']",
+      "used_sources": [
+        "sales_delivery_lines"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 13689,
+          "used_sources": [
+            "sales_delivery_lines"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            5
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp xuất kho bán hàng (2026-09-01 đến 2026-09-30): Top 5 kết quả theo yêu cầu (trên tổng 1,267 nhóm dữ liệu)."
+        },
+        {
+          "turn": 2,
+          "status": "insufficient_evidence",
+          "latency_ms": 9635,
+          "used_sources": [],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Chưa đủ dữ liệu để trả lời."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MTR-03",
+      "group": "multi_turn",
+      "role_scope": "warehouse_or_admin",
+      "passed": false,
+      "first_error": "turn2_status=empty_expected=['answered', 'answered']",
+      "used_sources": [
+        "inventory_stock_lots",
+        "warehouse_master"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 8737,
+          "used_sources": [
+            "inventory_stock_lots"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            2
+          ],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Tồn kho hiện hành theo kho, vị trí, số lô & hạn sử dụng (Mã kho=KHOTP02): tổng hợp được 2 dòng dữ liệu đã xác minh."
+        },
+        {
+          "turn": 2,
+          "status": "empty",
+          "latency_ms": 10239,
+          "used_sources": [
+            "warehouse_master"
+          ],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 1,
+          "tool_errors": 0,
+          "answer_preview": "Danh mục kho hàng (dmkho) (Kho chờ QC=Y, Kho hàng NG=Y): không tìm thấy dòng phù hợp với điều kiện và quyền truy cập. Lưu ý dữ liệu hệ thống: Danh mục kho ERP (dmkho). Tra tên kho tiếng Việt/Anh (warehouse_name, warehous"
+        }
+      ]
+    },
+    {
+      "case_id": "UI-MTR-04",
+      "group": "multi_turn",
+      "role_scope": "purchase_or_admin",
+      "passed": false,
+      "first_error": "turn2_status=partial_expected=['answered', 'insufficient_evidence']",
+      "used_sources": [
+        "employee_info",
+        "purchase_requests"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 26189,
+          "used_sources": [
+            "purchase_requests"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            3
+          ],
+          "rounds": 3,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp phiếu yêu cầu / đề nghị mua hàng (ngày 2026-12-11, Mã người đề nghị=HP2843). Tìm thấy 2 số chứng từ: 001-2612-000095, 001-2612-000096. Tổng cộng: Số lượng: 16 PCS. Đây là bảng tra cứu. Chưa có bản in gốc từ ERP "
+        },
+        {
+          "turn": 2,
+          "status": "partial",
+          "latency_ms": 20231,
+          "used_sources": [
+            "employee_info"
+          ],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 3,
+          "tool_errors": 1,
+          "answer_preview": "Dữ liệu tra cứu chi tiết được hiển thị trong bảng kết quả. Hãy chỉ định khoảng thời gian cần xem phiếu yêu cầu mua hàng đang chờ duyệt."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-EXP-01",
+      "group": "export_docs",
+      "role_scope": "purchase_or_admin",
+      "passed": true,
+      "first_error": "",
+      "used_sources": [
+        "purchase_requests"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 30182,
+          "used_sources": [
+            "purchase_requests"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            3
+          ],
+          "rounds": 3,
+          "tool_errors": 0,
+          "answer_preview": "Tổng hợp phiếu yêu cầu / đề nghị mua hàng (ngày 2026-12-11, Mã người đề nghị=HP2843). Tìm thấy 2 số chứng từ: 001-2612-000095, 001-2612-000096. Tổng cộng: Số lượng: 16 PCS. Đây là bảng tra cứu. Chưa có bản in gốc từ ERP "
+        }
+      ]
+    },
+    {
+      "case_id": "UI-EXP-02",
+      "group": "export_docs",
+      "role_scope": "purchase_or_admin",
+      "passed": false,
+      "first_error": "sources_mismatch:used=['sales_delivery_lines']_expected_any=['purchase_requests']",
+      "used_sources": [
+        "sales_delivery_lines"
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "answered",
+          "latency_ms": 52269,
+          "used_sources": [
+            "sales_delivery_lines"
+          ],
+          "table_count": 1,
+          "table_rows": [
+            36
+          ],
+          "rounds": 4,
+          "tool_errors": 2,
+          "answer_preview": "Tổng hợp xuất kho bán hàng (Số chứng từ=001-2612-000095). Tìm thấy 1 số chứng từ: 001-2612-000095. Tổng cộng: Số lượng: 4,484 PCS. Đây là bảng tra cứu. Chưa có bản in gốc từ ERP trong kết quả này."
+        }
+      ]
+    },
+    {
+      "case_id": "UI-EXP-03",
+      "group": "export_docs",
+      "role_scope": "warehouse_or_admin",
+      "passed": false,
+      "first_error": "turn1_status=insufficient_evidence_expected=['answered']",
+      "used_sources": [],
+      "turns": [
+        {
+          "turn": 1,
+          "status": "insufficient_evidence",
+          "latency_ms": 16674,
+          "used_sources": [],
+          "table_count": 0,
+          "table_rows": [],
+          "rounds": 2,
+          "tool_errors": 1,
+          "answer_preview": "Chưa đủ dữ liệu để trả lời."
+        }
+      ]
+    }
+  ]
+}
