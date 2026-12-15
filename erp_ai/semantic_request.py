@@ -11,9 +11,9 @@ from .semantic_retriever import has_word_cue, normalize_text
 _MONTH = re.compile(r'\b(?:tháng|thang)\s*(\d{1,2})\s*(?:/|[-.]|\s+(?:năm|nam)\s+|\s+)(\d{4})\b', re.I)
 _LIST_REQUEST = re.compile(r"\b(?:liet ke|danh sach|toan bo|tat ca)\b")
 _RANKED_LIST = re.compile(r"\b(?:top\s+\d+|(?:\d{1,3}|mot)\s+\w+(?:\s+\w+){0,4}\s+(?:cao|thap|nhieu|it|gan|moi)\s+nhat)\b")
-_FIRST_RANK = re.compile(r"\b(?:dung dau do|xep hang nhat do|xep hang dau do)\b")
+_FIRST_RANK = re.compile(r"\b(?:dung dau(?:\s+do)?|xep hang nhat(?:\s+do)?|xep hang dau(?:\s+do)?)\b")
 _SINGULAR_RANK = re.compile(r"\bnao(?:\s+\w+){0,5}\s+(cao|thap|nhieu|it|gan|moi)\s+nhat\b")
-_EXPLICIT_ROW_COUNT = re.compile(r"\b(?:top\s*\d+|(?:liet ke|danh sach)\s+\d+\b|\d+\s+(?:dong|nhom|muc|ban ghi|ket qua)\b|(?:cao|thap|nhieu|it|gan|moi)\s+nhat\b)")
+_EXPLICIT_ROW_COUNT = re.compile(r"\b(?:top\s*\d+|(?:liet ke|danh sach)\s+\d+\b|\d+\s+(?:dong|nhom|muc|ban ghi|ket qua|ma\s+dau|dong\s+dau)\b|(?:cao|thap|nhieu|it|gan|moi)\s+nhat\b)")
 _LATEST_CUE = re.compile(r"\b(?:gan nhat|moi nhat|sau cung|lan cuoi|moi day|cuoi cung|latest)\b")
 _RELATIVE_PERIOD_CUE = re.compile(
     r"\b(?:hom nay|hom qua|ngay nay|tuan nay|tuan truoc|thang nay|thang truoc|nam nay|nam ngoai|quy\s*[1-4]|hien tai|hien hanh|gan day)\b"
@@ -713,6 +713,8 @@ def is_intentional_ranked_request(question: str, returned_rows: int | None, plan
         if order.get("field") not in (plan.get("metrics") or ()) or order.get("direction") != direction:
             return False
         requested = 1
+    elif (head_match := re.search(r"\b(?:liet ke\s+)?(\d{1,3})\s+(?:ma|dong|phieu|don|kho|may|ket qua)\s+dau\b", text)):
+        requested = int(head_match.group(1))
     else:
         return False
     return requested == returned_rows == plan.get("limit")

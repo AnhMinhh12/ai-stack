@@ -552,6 +552,16 @@ summary = f"Tổng số lượng {total:,} PCS; mã dẫn đầu là {rows[0]['m
         self.assertFalse(ctx_fresh["inherits_prior_topic"])
         self.assertNotIn("ma_vt", ctx_fresh["detected_entities"])
 
+    def test_explicit_rank_and_head_list_expressions_preserve_row_limit(self):
+        from erp_ai.semantic_request import has_explicit_row_limit, is_intentional_ranked_request
+
+        self.assertTrue(has_explicit_row_limit("vậy mã đứng đầu là mã nào?"))
+        self.assertTrue(has_explicit_row_limit("Đếm số vị trí kho trống hiện tại tại KHOTP00 và liệt kê 10 mã đầu"))
+        plan_top1 = {"order_by": [{"field": "revenue_vnd", "direction": "desc"}], "limit": 1}
+        plan_head10 = {"order_by": [{"field": "location", "direction": "asc"}], "limit": 10}
+        self.assertTrue(is_intentional_ranked_request("vậy mã đứng đầu là mã nào?", returned_rows=1, plan=plan_top1))
+        self.assertTrue(is_intentional_ranked_request("Đếm số vị trí kho trống hiện tại tại KHOTP00 và liệt kê 10 mã đầu", returned_rows=10, plan=plan_head10))
+
 
 if __name__ == "__main__":
     unittest.main()

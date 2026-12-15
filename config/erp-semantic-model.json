@@ -11497,7 +11497,7 @@
     "warehouse_stocktake_lines": {
       "version": "2026-12-05-v1",
       "title": "Dòng phiếu kiểm kê hàng hóa KK0",
-      "notes": "Số lượng kiểm đếm đã ghi trên phiếu KK0 theo ngày chứng từ, kỳ kiểm kê, kho, vật tư, lô, vị trí và đơn vị tính. Kết quả đọc dòng phiếu đã lưu. Số tồn sổ và chênh lệch kiểm kê KK1 cần nguồn và công thức riêng.",
+      "notes": "Số lượng kiểm đếm đã ghi trên phiếu KK0 theo ngày chứng từ, kỳ kiểm kê, kho, vật tư, lô, vị trí và đơn vị tính. Kết quả đọc dòng phiếu đã lưu. Số tồn sổ và chênh lệch kiểm kê KK1 cần nguồn và công thức riêng. Lưu ý: KK0 là mã loại chứng từ kiểm kê, không phải mã kho — chỉ lọc warehouse khi câu hỏi nêu mã kho cụ thể.",
       "requires_explicit_grant": true,
       "date_field": "day",
       "require_bounded_date": true,
