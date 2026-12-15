@@ -11,6 +11,7 @@ from pathlib import Path
 from .agent import Limits, run_agent
 from .agent_backend import ReportBackend
 from .export_files import requests_complete_excel
+from .observability import schedule_erp_trace
 from .semantic_executor import execute_plan
 from .semantic_model import load_erp_config
 from .semantic_normalizer import parse_plan_arguments
@@ -270,11 +271,23 @@ async def answer(question, user, history=(), on_status=None, chat_id=""):
     limits_obj = Limits(**config["limits"])
     grant = backend.grant(user)
     started = time.monotonic()
+    started_epoch = time.time()
+    model_name = os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b")
     prior_state = _get_session_state(user, chat_id, history, grant)
     async with httpx.AsyncClient(base_url=base, headers={"Authorization": "Bearer " + key},
                                 timeout=float(limits_obj.seconds), follow_redirects=False, trust_env=False) as client:
-        result = await run_agent(question, user=user, model=QwenClient(client, os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b")),
+        result = await run_agent(question, user=user, model=QwenClient(client, model_name),
                                  backend=backend, limits=limits_obj, history=history, on_status=on_status, prior_state=prior_state)
     await _attach_complete_excel(result, question, user, backend, limits_obj)
     _save_session_state(user, chat_id, grant, result.pop("session_state", None), started)
+    schedule_erp_trace(
+        question=question,
+        result=result,
+        user=user,
+        chat_id=chat_id,
+        model=model_name,
+        started_epoch=started_epoch,
+        ended_epoch=time.time(),
+        history_turns=len(history or ()),
+    )
     return result

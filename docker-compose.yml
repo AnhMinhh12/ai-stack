@@ -62,6 +62,7 @@ services:
       - inference
       - ingestion
       - data
+      - observability
     restart: always
     environment:
       - OPENAI_API_BASE_URLS=${OPENAI_API_BASE_URLS:-http://vllm:8000/v1}
@@ -113,6 +114,9 @@ services:
       - HTMP_AGENT_MODEL_URL=http://vllm:8000/v1/
       - HTMP_AGENT_MODEL=qwen2.5-14b
       - HTMP_AGENT_GRANTS=${HTMP_AGENT_GRANTS:-{}}
+      - LANGFUSE_HOST=${LANGFUSE_HOST:-http://langfuse-web:3000}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY:-}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY:-}
     volumes:
       - open-webui-data:/app/backend/data
       # Hotfix for the deployed image that predates the bundled ERP semantic
