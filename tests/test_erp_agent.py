@@ -24,6 +24,25 @@ def call(name='query_allowed_records', args=None, ident='c1'):
 
 
 class AgentTests(unittest.IsolatedAsyncioTestCase):
+    def test_person_lookup_requires_verified_downstream_code(self):
+        from erp_ai.agent import _consumed_person_lookups
+        lookup = dict(tool="query_employee_info", result={"rows": [{"ma_nv": "NV01"}]})
+        field = dict(field="requester", op="eq", value="NV01")
+        plan = dict(tool="query_semantic_plan", result=dict(status="complete", applied_filters=[field]))
+        def omitted(question, items=None):
+            return _consumed_person_lookups(question, items or [lookup, plan], CONFIG)
+        for role in ("requester", "employee_code", "in_charge"):
+            field["field"] = role
+            self.assertEqual(omitted("Phiếu của An"), {0})
+        self.assertFalse(omitted("Hồ sơ An kèm phiếu"))
+        self.assertFalse(omitted("Nhân viên An và đơn mua"))
+        self.assertFalse(omitted("Phiếu", [plan, lookup]))
+        field["value"] = "NV02"
+        self.assertFalse(omitted("Phiếu"))
+        field["value"] = "NV01"
+        lookup["result"]["rows"].append({"ma_nv": "NV02"})
+        self.assertFalse(omitted("Phiếu"))
+
     def setUp(self):
         self.db_calls = []
         self.model_calls = []
@@ -532,5 +551,133 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
     def test_invalid_limits(self):
         for kwargs in [dict(rounds=0),dict(rows=201),dict(tools=1.5),dict(seconds=float('nan'))]:
             with self.assertRaises(ValueError): Limits(**kwargs)
+
+    async def test_followup_plural_document_coreference_preserves_keys_and_filters_with_in(self):
+        from erp_ai.context_hints import resolve_turn_context
+
+        config = json.loads((ROOT / 'config/erp-agent.json').read_text())
+        self.backend.config['semantic_contracts']['purchase_requests'] = config['semantic_contracts']['purchase_requests']
+        self.backend.config['field_catalog'] = config.get('field_catalog', {})
+        self.backend.grants = {USER['id']: {'erp_user_id': 12, 'reports': [], 'semantic_datasets': ['purchase_requests']}}
+
+        turn1_rows = [
+            {'pr_no': 'PR-2026-001', 'day': '2026-12-11', 'requester': 'NV001', 'unit': 'PCS', 'quantity': 5, 'pr_count': 1},
+            {'pr_no': 'PR-2026-002', 'day': '2026-12-11', 'requester': 'NV001', 'unit': 'PCS', 'quantity': 11, 'pr_count': 1},
+        ]
+        turn2_rows = [
+            {'pr_no': 'PR-2026-001', 'material': 'VT-01', 'unit': 'PCS', 'quantity': 5},
+            {'pr_no': 'PR-2026-002', 'material': 'VT-02', 'unit': 'PCS', 'quantity': 4},
+            {'pr_no': 'PR-2026-002', 'material': 'VT-03', 'unit': 'PCS', 'quantity': 7},
+        ]
+        call_idx = {'n': 0}
+
+        async def db(sql, params, limits):
+            call_idx['n'] += 1
+            return turn1_rows if call_idx['n'] == 1 else turn2_rows
+
+        self.backend.db = db
+        q1 = 'gửi cho t phiếu yêu cầu mua hàng ngày 11/12/2026'
+        q2 = 'cho xem chi tiết vật tư của cả hai phiếu trên'
+        plan1 = {
+            'dataset': 'purchase_requests',
+            'dimensions': ['pr_no', 'day', 'requester', 'unit'],
+            'metrics': ['quantity', 'pr_count'],
+            'filters': [{'field': 'day', 'op': 'eq', 'value': '2026-12-11'}],
+            'order_by': [{'field': 'pr_no', 'direction': 'asc'}],
+            'limit': 50,
+        }
+        plan2 = {
+            'dataset': 'purchase_requests',
+            'dimensions': ['pr_no', 'material', 'unit'],
+            'metrics': ['quantity'],
+            'filters': [{'field': 'pr_no', 'op': 'in', 'value': ['PR-2026-001', 'PR-2026-002']}],
+            'order_by': [{'field': 'pr_no', 'direction': 'asc'}],
+            'limit': 50,
+        }
+        seen_turn2_messages = []
+
+        def turn2_model(messages):
+            seen_turn2_messages.extend(messages)
+            return {'tool_calls': [call('query_semantic_plan', {'plan_json': plan2}, ident='c2')]}
+
+        script = [
+            {'tool_calls': [call('query_semantic_plan', {'plan_json': plan1}, ident='c1')]},
+            turn2_model,
+        ]
+
+        async def model(messages, specs):
+            item = script.pop(0)
+            return item(messages) if callable(item) else item
+
+        first = await run_agent(q1, user=USER, model=model, backend=self.backend)
+        self.assertEqual(first['status'], 'answered')
+        self.assertEqual(first['session_state']['result_entities']['pr_no'], ['PR-2026-001', 'PR-2026-002'])
+        self.assertNotIn('result_truncated', first['session_state'])
+
+        second = await run_agent(
+            q2,
+            user=USER,
+            model=model,
+            backend=self.backend,
+            prior_state=first['session_state'],
+            history=[{'role': 'user', 'content': q1}, {'role': 'assistant', 'content': first['answer']}],
+        )
+        self.assertEqual(second['status'], 'answered')
+        self.assertEqual(len(second['verified_results']), 1)
+        self.assertEqual(second['verified_results'][0]['result']['rows'], turn2_rows)
+        self.assertTrue(any(m.get('role') == 'user' and q1 in m.get('content', '') for m in seen_turn2_messages))
+        seed_msg = next(
+            m['content'] for m in seen_turn2_messages
+            if m.get('role') == 'user' and m.get('content', '').startswith('Dữ liệu truy hồi')
+        )
+        self.assertIn('PR-2026-001', seed_msg)
+        self.assertIn('PR-2026-002', seed_msg)
+
+        # False-positive guard: "trên hệ thống" / "trên 100 triệu" must remain fresh standalone topics.
+        hist = [{'role': 'user', 'content': q1}, {'role': 'assistant', 'content': first['answer']}]
+        for fresh_q in ('tồn kho trên hệ thống', 'đơn hàng trên 100 triệu'):
+            ctx = resolve_turn_context(fresh_q, hist, prior_state=first['session_state'])
+            self.assertFalse(ctx['inherits_prior_topic'], fresh_q)
+
+    async def test_truncated_prior_table_does_not_leak_partial_result_entities(self):
+        config = json.loads((ROOT / 'config/erp-agent.json').read_text())
+        self.backend.config['semantic_contracts']['purchase_requests'] = config['semantic_contracts']['purchase_requests']
+        self.backend.config['field_catalog'] = config.get('field_catalog', {})
+        self.backend.grants = {USER['id']: {'erp_user_id': 12, 'reports': [], 'semantic_datasets': ['purchase_requests']}}
+
+        async def db(sql, params, limits):
+            return [
+                {'pr_no': f'PR-{i:03d}', 'unit': 'PCS', 'quantity': 1, '__total_rows': 60}
+                for i in range(1, 5)
+            ]
+
+        self.backend.db = db
+        plan = {
+            'dataset': 'purchase_requests',
+            'dimensions': ['pr_no', 'unit'],
+            'metrics': ['quantity'],
+            'filters': [{'field': 'day', 'op': 'eq', 'value': '2026-12-11'}],
+            'order_by': [{'field': 'pr_no', 'direction': 'asc'}],
+            'limit': 50,
+        }
+        script = [
+            {'tool_calls': [call('query_semantic_plan', {'plan_json': plan}, ident='c1')]},
+            self.final,
+        ]
+
+        async def model(messages, specs):
+            item = script.pop(0)
+            return item(messages) if callable(item) else item
+
+        res = await run_agent(
+            'danh sách phiếu yêu cầu mua hàng ngày 11/12/2026',
+            user=USER,
+            model=model,
+            backend=self.backend,
+            limits=Limits(rows=2),
+        )
+        self.assertEqual(res['status'], 'partial')
+        self.assertTrue(res['session_state'].get('result_truncated'))
+        self.assertNotIn('result_entities', res['session_state'])
 
 if __name__ == '__main__': unittest.main()

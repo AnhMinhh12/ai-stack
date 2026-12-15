@@ -12,7 +12,9 @@ import re
 from typing import Any
 
 from erp_ai.agent_runtime import answer
-from erp_ai.export_files import build_downloads, requested_formats
+from erp_ai.export_files import build_downloads, build_downloads_with_report, requested_formats
+
+_DEFAULT_BUILD_DOWNLOADS = build_downloads
 from erp_ai.rich_ui import render_erp_embed
 
 
@@ -155,18 +157,31 @@ class Pipe:
             result = await answer(question, __user__, history, on_status=on_status, chat_id=chat_id)
         else:
             result = await answer(question, __user__, history, on_status=on_status)
-        await on_status(f"Hoàn tất ({result.get('status', 'answered')})", done=True)
-
+        query_status = result.get("status", "answered")
         downloads = []
-        if result.get("status") in ("answered", "partial") and any(
+        failed_formats: list[str] = []
+        if query_status in ("answered", "partial") and any(
             block.get("type") == "table" for block in result.get("blocks", [])
         ):
+            req_formats = list(requested_formats(question))
+            await on_status("Đang tạo file tải xuống...")
             try:
-                downloads = build_downloads(result["blocks"], requested_formats(question))
+                if build_downloads is _DEFAULT_BUILD_DOWNLOADS:
+                    downloads, failed_formats = build_downloads_with_report(result["blocks"], req_formats)
+                else:
+                    downloads = build_downloads(result["blocks"], req_formats)
             except Exception:
+                failed_formats = req_formats
+            result["export_delivery"] = {
+                "requested": req_formats,
+                "created": [item["name"] for item in downloads],
+                "failed": list(failed_formats),
+            }
+            if failed_formats:
+                failed_label = ", ".join(fmt.upper() for fmt in failed_formats)
                 result.setdefault("blocks", []).append({
                     "type": "warning",
-                    "text": "Không thể tạo file tải xuống cho kết quả này.",
+                    "text": f"Không thể tạo file tải xuống cho định dạng: {failed_label}.",
                     "source_ids": [],
                 })
 
@@ -177,5 +192,11 @@ class Pipe:
                 "type": "embeds",
                 "data": {"embeds": [html]},
             })
+
+        if failed_formats:
+            failed_label = ", ".join(fmt.upper() for fmt in failed_formats)
+            await on_status(f"Hoàn tất tra cứu ({query_status}); lỗi tạo file: {failed_label}", done=True)
+        else:
+            await on_status(f"Hoàn tất ({query_status})", done=True)
 
         return format_pipe_reply(result, has_embed=emitted_embed)

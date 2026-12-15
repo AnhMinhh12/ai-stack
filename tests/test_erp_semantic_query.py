@@ -12,6 +12,28 @@ CONTRACTS = {'sales': {'status': 'approved', 'scope': 'erp_user_view', 'version'
 
 
 class SemanticQueryTests(unittest.TestCase):
+    def test_document_numbers_are_not_line_counts(self):
+        from erp_ai.presentation import receipt_blocks
+        from erp_ai.agent_backend import load_erp_config
+        from pathlib import Path
+        cfg = load_erp_config(Path(__file__).resolve().parents[1])
+        for dataset, key in [('purchase_requests', 'pr_no'), ('purchase_order_lines', 'po_no')]:
+            result = dict(contract_id=dataset, status='complete', has_more=False,
+                          rows=[{key: n} for n in ('001', '001', '002')], sources=[])
+            item = dict(tool='query_semantic_plan', arguments={'dataset': dataset}, result=result)
+            def summary():
+                return receipt_blocks('Gửi cho tôi bản gốc', [item], 'answered', config=cfg)[0]['text']
+            self.assertIn('2 số chứng từ: 001, 002', summary())
+            self.assertIn('Chưa có bản in gốc', summary())
+            self.assertNotIn('/ct', summary())
+            lookup = receipt_blocks('Phiếu xuất kho tại kho A', [item], 'answered', config=cfg)
+            self.assertNotIn('bản in gốc', lookup[0]['text'])
+            result['rows'][0][key] = None
+            self.assertNotIn('2 số chứng từ', summary())
+            result.update(status='partial', has_more=True)
+            self.assertIn('chưa đầy đủ', summary())
+            self.assertNotIn('Tìm thấy', summary())
+
     def test_compiles_bound_scoped_aggregate_and_fetches_extra_row(self):
         plan = {'dataset': 'sales', 'dimensions': ['customer', 'unit'], 'metrics': ['quantity'],
                 'filters': [{'field': 'customer', 'op': 'eq', 'value': "x' OR 1=1 --"}], 'order_by': [{'field': 'customer', 'direction': 'asc'}], 'limit': 4}
@@ -590,3 +612,33 @@ class CuratedSubqueryAndPresentationTests(unittest.TestCase):
         cleaned = mod.sanitize_reply_text(dirty)
         self.assertNotIn('瞬间', cleaned)
         self.assertIn('Không có dữ liệu ngày 13/8/2026.', cleaned)
+
+    def test_document_key_in_filter_satisfies_bounded_date_and_request_validation(self):
+        import json
+        from pathlib import Path
+        from erp_ai.semantic_query import compile_query
+        from erp_ai.semantic_request import require_semantic_request
+
+        cfg = json.loads((Path(__file__).resolve().parents[1] / 'config/erp-agent.json').read_text())
+        for dataset, key_field, codes in (
+            ('purchase_order_lines', 'po_no', ['PO-2026-01', 'PO-2026-02']),
+            ('sales_order_lines', 'doc_no', ['SO-2026-01', 'SO-2026-02']),
+        ):
+            plan = {
+                'dataset': dataset,
+                'dimensions': [key_field, 'material', 'unit'],
+                'metrics': ['quantity'],
+                'filters': [{'field': key_field, 'op': 'in', 'value': codes}],
+                'order_by': [{'field': key_field, 'direction': 'asc'}],
+                'limit': 50,
+            }
+            compiled = compile_query(plan, cfg['semantic_contracts'], [dataset], erp_user_id=78, max_rows=50)
+            self.assertIn('= ANY(%s)', compiled.sql)
+            self.assertIn(codes, compiled.parameters)
+            require_semantic_request(
+                'chi tiết vật tư của cả hai đơn trên',
+                [plan],
+                cfg,
+                inherited_codes=set(codes),
+                require_question_period=True,
+            )

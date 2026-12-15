@@ -43,6 +43,18 @@ _ANAPHORA_RANK_RE = re.compile(
     r"\b(?:(?:dung dau|top\s*1|cao nhat|thap nhat|nhieu nhat|it nhat)\s+(?:do|nay|vua neu|o tren)|khach hang do|nha cung cap do|ma hang do|san pham do|vat tu do|may do|khuon do|don hang do|lenh do)\b",
     re.I,
 )
+_ANAPHORA_NOUNS = (
+    r"(?:phieu|chung tu|don hang|don mua|don ban|don|lenh|ma hang|ma vat tu|ma sp|ma vt|ma|"
+    r"san pham|vat tu|khach hang|khach|nha cung cap|ncc|kho|may|chuyen|line|khuon|lo|dong|ket qua)"
+)
+_ANAPHORA_QUANTIFIER = r"(?:ca\s+(?:\d+|hai|ba|bon|nam|sau|bay|tam|chin|muoi)|cac|nhung|\d+|hai|ba|bon|nam)"
+_ANAPHORA_PRIOR_RESULT_RE = re.compile(
+    rf"\b(?:(?:{_ANAPHORA_QUANTIFIER}\s+)?{_ANAPHORA_NOUNS}\s+"
+    r"(?:o tren|ben tren|vua roi|vua neu|vua tra|vua tim|ke tren|neu tren|truoc do|do|nay|ay|kia)"
+    rf"|(?:{_ANAPHORA_QUANTIFIER}\s+)?{_ANAPHORA_NOUNS}\s+tren"
+    r"(?=\s*(?:$|[?.!,;:]|(?:gom|co|la|thi|dang|da|con|khong|nhu|cua|trong|theo|va|hoac|ra|thanh|duoc|bi)\b)))\b",
+    re.I,
+)
 _PRIOR_ROW_ENTITY_MAP = (
     ("customer", "ma_kh", ("khach",)),
     ("supplier", "ma_ncc", ("nha cung cap", "ncc")),
@@ -52,9 +64,72 @@ _PRIOR_ROW_ENTITY_MAP = (
     ("machine", "ma_may", ("may", "chuyen", "line")),
     ("mold", "ma_khuon", ("khuon",)),
     ("doc_no", "so_ct", ("chung tu", "phieu", "don", "lenh")),
+    ("pr_no", "so_ct", ("phieu", "yeu cau mua", "pr")),
     ("so_no", "so_ct", ("don hang", "so1")),
     ("po_no", "so_ct", ("don mua", "po")),
 )
+
+
+def extract_prior_result_entities(
+    rows: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None,
+    *,
+    document_key_filters: list[str] | tuple[str, ...] = (),
+    max_values: int = 20,
+) -> dict[str, list[str]]:
+    """Collect distinct non-empty key/entity codes from a complete prior result set."""
+    if not isinstance(rows, (list, tuple)) or not rows:
+        return {}
+    candidate_cols: list[str] = []
+    for col in (*(document_key_filters or ()), *(c for c, _, _ in _PRIOR_ROW_ENTITY_MAP)):
+        if isinstance(col, str) and col and col not in candidate_cols:
+            candidate_cols.append(col)
+    collected: dict[str, list[str]] = {}
+    for col in candidate_cols:
+        seen: list[str] = []
+        seen_set: set[str] = set()
+        overflow = False
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            val = row.get(col)
+            if isinstance(val, str):
+                cleaned = val.strip()
+                if cleaned and cleaned not in seen_set:
+                    if len(seen) >= max_values:
+                        overflow = True
+                        break
+                    seen_set.add(cleaned)
+                    seen.append(cleaned)
+        if seen and not overflow:
+            collected[col] = seen
+    return collected
+
+
+def _select_prior_result_entities(prior_state: dict[str, Any] | None, question_norm: str) -> dict[str, list[str]]:
+    if not isinstance(prior_state, dict) or prior_state.get("result_truncated"):
+        return {}
+    raw = prior_state.get("result_entities")
+    if not isinstance(raw, dict) or not raw:
+        return {}
+    cleaned: dict[str, list[str]] = {}
+    for col, vals in raw.items():
+        if isinstance(col, str) and isinstance(vals, (list, tuple)):
+            items = [str(v).strip() for v in vals if isinstance(v, str) and v.strip()]
+            if items:
+                cleaned[col] = items
+    if not cleaned:
+        return {}
+    matched: dict[str, list[str]] = {}
+    for col, _, hints in _PRIOR_ROW_ENTITY_MAP:
+        if col in cleaned and any(has_word_cue(question_norm, h) for h in hints):
+            matched[col] = cleaned[col]
+    if not matched:
+        doc_keys = prior_state.get("document_key_filters") or ()
+        if any(has_word_cue(question_norm, h) for h in ("phieu", "chung tu", "don", "lenh")):
+            for col in doc_keys:
+                if col in cleaned:
+                    matched[col] = cleaned[col]
+    return matched or cleaned
 
 
 def _extract_prior_top_entities(prior_state: dict[str, Any] | None, question_norm: str) -> dict[str, str]:
@@ -196,7 +271,8 @@ def resolve_turn_context(
     q_norm = normalize_text(q_str)
     prev_user = user_history[-1] if user_history else ""
     cur_entities_all, cur_non_date, starts_fresh = _analyze_turn_signal(q_str, prev_user_text=prev_user)
-    if starts_fresh and prior_state and not cur_non_date and _ANAPHORA_RANK_RE.search(q_norm):
+    has_prior_anaphora = bool(_ANAPHORA_RANK_RE.search(q_norm) or _ANAPHORA_PRIOR_RESULT_RE.search(q_norm))
+    if starts_fresh and (prior_state or user_history) and not cur_non_date and has_prior_anaphora:
         starts_fresh = False
     q_dates, q_months = _extract_dates_from_text(q_str)
 
@@ -269,6 +345,7 @@ def select_active_history(
     history: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
     *,
     max_messages: int = 6,
+    prior_state: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     """Slice chat history to the active topic resolved by resolve_turn_context()."""
     clean_history = [
@@ -280,7 +357,7 @@ def select_active_history(
     ]
     if not clean_history:
         return []
-    ctx = resolve_turn_context(question, clean_history)
+    ctx = resolve_turn_context(question, clean_history, prior_state=prior_state)
     all_user_indices = [i for i, item in enumerate(clean_history) if item["role"] == "user"]
     if ctx["topic_history"]:
         if len(all_user_indices) < len(ctx["topic_history"]):
@@ -350,6 +427,13 @@ def extract_context_hints(
         top_ents = _extract_prior_top_entities(prior_state, _norm(question or "")) if _ANAPHORA_RANK_RE.search(_norm(question or "")) else {}
         if top_ents:
             prior_compact["top_entities"] = top_ents
+        q_norm = _norm(question or "")
+        if not _ALL_SCOPE_RESET_RE.search(q_norm):
+            res_ents = _select_prior_result_entities(prior_state, q_norm)
+            if res_ents:
+                prior_compact["result_entities"] = res_ents
+            elif prior_state.get("result_truncated"):
+                prior_compact["result_truncated"] = True
         if prior_compact:
             hints["prior_turn"] = prior_compact
     if any(_has_cue(combined_norm, cue) for cue in active_person_cues):

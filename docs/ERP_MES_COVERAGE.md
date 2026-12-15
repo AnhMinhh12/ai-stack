@@ -1,5 +1,31 @@
 # Ma trận độ phủ và Bản đồ dữ liệu trợ lý ERP/MES
 
+## 15/12/2026 — Phiếu yêu cầu mua hàng theo người đề nghị và ngày lập
+
+Ca PR-01 dùng câu gốc ngày 11/12 trong lịch sử admin của profile `htmp-erp-agent-staging`. Chạy lại trực tiếp qua agent_runtime với lịch sử rỗng trên HEAD e1b04a7 kèm diff chưa commit. API vLLM phục vụ qwen2.5-14b. Runtime không có grants riêng, dùng quyền chung. Không suy ra người dùng thực có cùng quyền.
+
+| Lượt backend | Thời gian | Kết quả |
+| --- | --- | --- |
+| Trước sửa chọn bảng | 31,957 s | Đúng số phiếu và số lượng theo phiếu. DOCX chứa danh mục nhân viên. |
+| Sau restart lần 1 | 32,030 s | 1 bảng PR, 2 dòng nhóm. Ba tệp có cả hai số phiếu. |
+| Sau restart lần 2 | 27,138 s | Cùng bộ trường và kết quả kiểm tra như lần 1. |
+
+Mỗi lượt 3 vòng, 2 tool, 2 truy vấn. Hai lần sau lọc day và requester, giới hạn 50, không cắt. Nhóm theo số phiếu, ngày lập, người đề nghị, ngày nhận yêu cầu, trạng thái, đơn vị và kho. Chỉ tiêu pr_count và quantity. SELECT độc lập trong transaction chỉ đọc ghép ph91 với ct91 bằng stt_rec, lọc tên người đề nghị qua dmkh, ngày lập, loại trạng thái 0/14/15 và giữ điều kiện chi nhánh theo userinfo cùng quyền. Một mã người đề nghị, 2 số phiếu, 3 dòng, 16 PCS. Cả hai lượt khớp số phiếu trong tóm tắt, lượng theo phiếu và tập giá trị theo số phiếu của ngày lập, ngày nhận yêu cầu, mã người đề nghị, trạng thái và đơn vị. Thiếu mã vật tư trong bảng nhóm.
+
+Đọc XML XLSX/DOCX và văn bản PDF từ bytes backend, thấy hai số phiếu, chữ “Số”, không thấy cụm “nhân viên và tài khoản”. Chưa kiểm từng ô, bố cục, tải qua UI hoặc bản in gốc. Tại bước backend, CDP 19223 từ chối kết nối. Xem kết quả UI bổ sung bên dưới. Trạng thái một phần.
+
+### Bổ sung UI thật ngày 15/12/2026
+
+Tunnel 19224, 3SERP chính cổng 1002, PR0 và Xem nhanh ct91. Hai phiếu trong lưới hiện có khớp hai số trong câu trả lời mới của profile ERP. Một phiếu GĐ duyệt 5 PCS, một phiếu Chờ duyệt 11 PCS. Đối chiếu 1 + 2 dòng chi tiết theo số phiếu, mã vật tư, đơn vị, lượng, ngày nhận yêu cầu với SELECT độc lập khớp 3/3. Chưa xác minh hai phiên có cùng ánh xạ quyền.
+
+Lần đầu các cột trạng thái và số phiếu trùng nhãn, PDF chia nhỏ mã, ngày và chữ. Sau sửa và restart, chat mới hiển thị 12 cột, 2 dòng, tách mã trạng thái và số lượng phiếu. Bấm cả ba nút, bắt sự kiện download và kiểm bytes Blob trình duyệt, chưa kiểm bản lưu trên ổ đĩa máy người dùng. XLSX 1 sheet và DOCX 1 bảng khớp số, trạng thái và lượng từng phiếu. Văn bản PDF sau sửa có đủ số, trạng thái và lượng trên từng dòng. Chỉ là bảng tra cứu, chưa có bản in gốc.
+
+PR-02 hỏi tiếp chi tiết vật tư của “cả hai phiếu trên” trả insufficient_evidence. Trạng thái phiên hiện chỉ giữ top_rows cho dòng đầu khi có sắp xếp, chưa giữ tập số chứng từ của bảng đầy đủ. Cần kiểm riêng cơ chế hồi chỉ nhiều khóa và lọc theo tập. Đã sửa cơ chế dùng chung ngày 15/12/2026 (`context_hints.py`, `agent.py`, `semantic_query.py`, `semantic_request.py`: lưu `result_entities` khi bảng không bị cắt, nhận diện hồi chỉ nhiều khóa có rào tránh bắt nhầm, nạp `context_codes` và cho phép `op="in"` trên `document_key_filters`); offline đạt **161/161 unit**, **219/219 dry-run**, **7 role** hợp lệ; đã restart `open-webui` (`healthy`) và kiểm **live backend 2 lượt `PR-01 → PR-02`** (quyền dùng chung): Turn 1 trả 2 phiếu và lưu đủ 2 mã trong `session_state.result_entities`, Turn 2 trả **`answered` sau 1 vòng (`12,0 s`) với đủ 3 dòng vật tư của cả 2 phiếu, tổng `16 PCS`** khớp SELECT độc lập. Chưa kiểm lại trên trình duyệt Open WebUI.
+
+PR-03 trong chat mới nêu rõ hai số phiếu, loại phiếu và ngày lập. Bảng 3 dòng khớp toàn bộ tập 5 trường với SELECT độc lập (số phiếu, mã vật tư, đơn vị, lượng, ngày nhận). Biến thể này thay đổi cả ngày và loại phiếu nên chưa cô lập hoàn toàn nguyên nhân PR-02.
+
+Bước tiếp theo về giao tài liệu: ngày 15/12/2026 đã tách trạng thái truy vấn khỏi trạng thái xuất file trên Pipe (`export_files.build_downloads_with_report`, `htmp_erp_agent_pipe.py` chỉ phát `done=True` sau khi dựng tệp/embed, ghi `export_delivery` và cảnh báo định dạng lỗi; `162/162` unit, `219/219` dry-run, `bootstrap apply/check: PASS`, `open-webui` `healthy`). Còn mở kiểm nguồn bản in gốc từ 3SERP theo quyền và chạy bộ 200 câu UI. Bảy hợp đồng có document_key_filters, ba hợp đồng có nhiều khóa (sales_order_lines, purchase_receipt_lines, sales_delivery_orders). Chưa dùng khóa lọc để khẳng định duy nhất chứng từ.
+
 ## Đợt 4 màn đóng thùng/tem còn lại và chốt màn số shot bất thường
 
 Bổ sung 4 báo cáo chỉ đọc cho `MESBKDTDG` (đóng thùng theo serial sản phẩm), `MESBKGopTachThung` (gộp/tách thùng), `MESBKDongThung` (đóng thùng theo mã nhân viên đứng máy, có cờ thùng đứng chung ca và không xuất họ tên) và `QCBKTemTheoPhieuTCHH` (tem theo tình trạng phiếu tuyển chọn), nâng catalog staging lên **69 hợp đồng semantic và 65 báo cáo** (**44/45** màn MES mở được bằng IT.ERP). Riêng `MESBCSoShotBatThuong` bị chặn do hàm gốc `bcsoshotbatthuong` đọc DB riêng `HTMP_3SIOTHUB_DATA` qua `lib.dblink` (bảng `iot_data_production` cục bộ dừng cập nhật từ `2023-07-17`). SQL và Qwen backend khớp **4/4 mẫu (9/9 dòng)**, Golden dry-run đạt **219/219**, kiểm cấu hình **7 vai trò** đạt, đã restart `open-webui` (`healthy`). Qua tunnel CDP, đã đối chiếu trực tiếp lưới 3SERP cho thêm **20 màn** hàm an toàn, nâng lên **21/44** màn khớp lưới 3SERP trực tiếp (cùng OEE), và đồng bộ toàn bộ **153/153 unit test** (`8` bộ test chuẩn) + **219/219 Golden dry-run** đạt 100%. Giữ nguyên quyền mặc định; nghiệm thu tài khoản Open WebUI thật còn mở. [Bằng chứng từng ca](evidence/ERP-MES-GL-COVERAGE-20261214/mes-qc-batch-4-final-live.json) · [Đối chiếu lưới 3SERP](evidence/ERP-MES-GL-COVERAGE-20261214/3serp-ui-grid-reconciliation-20261214.json)

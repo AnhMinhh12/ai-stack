@@ -353,7 +353,17 @@ def _xlsx(blocks):
 def _docx(blocks):
     from docx import Document
 
+    from docx.enum.section import WD_ORIENT
+    from docx.shared import Mm, Pt
+
     document = Document()
+    width = max((len(b["columns"]) for b in _tables(blocks)), default=0)
+    if width >= 7:
+        section = document.sections[0]
+        section.orientation = WD_ORIENT.LANDSCAPE
+        section.page_width, section.page_height = (Mm(420), Mm(297)) if width >= 10 else (Mm(297), Mm(210))
+        section.left_margin = section.right_margin = Mm(12)
+        document.styles["Normal"].font.size = Pt(9)
     document.add_heading("Kết quả tra cứu ERP", 0)
     for block in blocks:
         if block.get("type") in ("summary", "warning"):
@@ -390,11 +400,12 @@ def _pdf(docx_data):
         return output.read_bytes()
 
 
-def build_downloads(blocks, formats):
-    """Return filename, MIME type and bytes; never use model prose as source data."""
+def build_downloads_with_report(blocks, formats):
+    """Return (downloads, failed_formats); never use model prose as source data."""
     if not _tables(blocks):
-        return []
+        return [], []
     output = []
+    failed = []
     docx_data = None
     for format_name in formats:
         if format_name not in FILE_TYPES:
@@ -408,5 +419,12 @@ def build_downloads(blocks, formats):
                 data = docx_data if format_name == "docx" else _pdf(docx_data)
             output.append({"name": f"bao-cao-erp.{format_name}", "mime": FILE_TYPES[format_name], "data": data})
         except Exception:
+            failed.append(format_name)
             continue
-    return output
+    return output, failed
+
+
+def build_downloads(blocks, formats):
+    """Return filename, MIME type and bytes; never use model prose as source data."""
+    downloads, _ = build_downloads_with_report(blocks, formats)
+    return downloads

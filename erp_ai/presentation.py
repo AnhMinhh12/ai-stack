@@ -6,6 +6,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from html import escape
 import json
+import re
+from .semantic_retriever import normalize_text
 from .semantic_query import build_join_output_layout
 from .semantic_request import is_intentional_ranked_request
 from .system_dictionary import get_column_caption
@@ -943,6 +945,9 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
         if not isinstance(plan, dict):
             plan = {}
         title = contract.get("title") or SEMANTIC_DATASET_TITLES.get(contract_id, f"Tổng hợp {contract_id or 'dữ liệu'}")
+    document_keys = contract.get("document_key_filters") if not is_join else None
+    if document_keys:
+        title = re.sub(r" [(][A-Z0-9]+(?:: [a-z0-9_/]+)?[)]$", "", title)
     scope_suffix = _semantic_scope_suffix(result.get("applied_filters") or plan.get("filters"), config=config)
     total_rows = result.get("total_rows") if isinstance(result.get("total_rows"), int) else None
     ranked_top = is_intentional_ranked_request(
@@ -989,6 +994,18 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
             if sum_parts:
                 totals_note = " Tổng cộng: " + "; ".join(sum_parts) + "."
         label = f"{title}{scope_suffix}: tổng hợp được {len(rows)} dòng dữ liệu đã xác minh.{totals_note}"
+        if document_keys and res_status == "complete":
+            # Report visible identifiers, never infer a document count from grouped rows.
+            key = document_keys[0]
+            numbers = [str(row.get(key) or "").strip() for row in rows]
+            if all(numbers):
+                distinct = list(dict.fromkeys(numbers))
+                preview = ", ".join(distinct[:5])
+                if len(distinct) > 5:
+                    preview += f" và {len(distinct) - 5} số khác"
+                label = f"{title}{scope_suffix}. Tìm thấy {len(distinct)} số chứng từ: {preview}.{totals_note}"
+            if re.search(r"\b(gui|tai ve|tai file|in|xuat file|ban goc|file|pdf|xlsx|docx)\b", normalize_text(question)):
+                label += " Đây là bảng tra cứu. Chưa có bản in gốc từ ERP trong kết quả này."
     out = [{"type": "summary", "text": label, "source_ids": source_ids}] if include_summary else []
     if not rows:
         return out
@@ -1003,6 +1020,14 @@ def _semantic_blocks(question, item, *, include_summary=True, config=None):
     for key in ordered_keys:
         lbl, col_type = _semantic_field_info(key, custom_labels=custom_labels, config=config, sample_val=rows[0].get(key))
         columns.append({"key": key, "label": lbl, "type": col_type})
+    # Distinguish identifiers from counts and codes from captions in every output.
+    labels = {c["key"]: c["label"] for c in columns}
+    for col in columns:
+        key, label = col["key"], col["label"]
+        if key.endswith("_count") and list(labels.values()).count(label) > 1:
+            col["label"] = f"{label} (số lượng)"
+        elif labels.get(key + "_name") == label:
+            col["label"] = f"Mã {label[:1].lower()}{label[1:]}"
     effective_has_more = bool(has_more and not ranked_top)
     out.append({
         "type": "table",

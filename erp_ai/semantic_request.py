@@ -505,9 +505,18 @@ def _question_has_period_or_key(question: str, plan: dict, contract: dict, inher
         return True
     plan_filters = plan.get("filters") or ()
     eq_fields = {f.get("field") for f in plan_filters if isinstance(f, dict) and f.get("op") == "eq"}
+    doc_key_fields = {
+        f.get("field")
+        for f in plan_filters
+        if isinstance(f, dict)
+        and (
+            f.get("op") == "eq"
+            or (f.get("op") == "in" and isinstance(f.get("value"), (list, tuple)) and 1 <= len(f["value"]) <= 50)
+        )
+    }
     doc_keys = set(contract.get("document_key_filters") or ())
     latest_keys = set(contract.get("latest_lookup_filters") or ())
-    if eq_fields & doc_keys:
+    if doc_key_fields & doc_keys:
         return True
     if (eq_fields & latest_keys) and _LATEST_CUE.search(norm_q):
         return True
@@ -541,9 +550,18 @@ def require_semantic_request(
         )
         if not has_date_bound:
             eq_fields = {f.get("field") for f in plan_filters if isinstance(f, dict) and f.get("op") == "eq"}
+            doc_key_fields = {
+                f.get("field")
+                for f in plan_filters
+                if isinstance(f, dict)
+                and (
+                    f.get("op") == "eq"
+                    or (f.get("op") == "in" and isinstance(f.get("value"), (list, tuple)) and 1 <= len(f["value"]) <= 50)
+                )
+            }
             doc_keys = set(c0.get("document_key_filters") or ())
             latest_keys = set(c0.get("latest_lookup_filters") or ())
-            if not (eq_fields & doc_keys) and (eq_fields & latest_keys) and not _LATEST_CUE.search(normalize_text(question)):
+            if not (doc_key_fields & doc_keys) and (eq_fields & latest_keys) and not _LATEST_CUE.search(normalize_text(question)):
                 raise RequestPlanError(
                     "bounded_date_range_required",
                     "Câu hỏi không nêu khoảng ngày hoặc yêu cầu tra giao dịch gần nhất; hãy hỏi lại người dùng khoảng thời gian cần xem.",

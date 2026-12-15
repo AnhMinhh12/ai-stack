@@ -232,6 +232,16 @@ class ExportTests(unittest.TestCase):
         self.assertIn("Tổng số lượng: 9", html)
 
     @unittest.skipUnless(importlib.util.find_spec("openpyxl") and importlib.util.find_spec("docx"), "Office libraries unavailable")
+    def test_wide_office_layout(self):
+        from docx import Document
+        from docx.shared import Mm
+        columns = [dict(key=str(i), label=f"Cột {i}") for i in range(12)]
+        block = dict(type="table", columns=columns, rows=[{"0": "ABC-1234-123456"}])
+        document = Document(BytesIO(build_downloads([block], ("docx",))[0]["data"]))
+        self.assertAlmostEqual(document.sections[0].page_width.mm, Mm(420).mm, places=1)
+        self.assertEqual(document.tables[0].cell(1, 0).text, "ABC-1234-123456")
+
+    @unittest.skipUnless(importlib.util.find_spec("openpyxl") and importlib.util.find_spec("docx"), "Office libraries unavailable")
     def test_office_files_and_embed(self):
         from openpyxl import load_workbook
         from docx import Document
@@ -302,6 +312,68 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(len(embeds), 1)
         self.assertIn("Tải XLSX", embeds[0])
         self.assertIn("PN-1", embeds[0])
+        embed_idx = next(i for i, ev in enumerate(emitted) if ev.get("type") == "embeds")
+        done_indices = [
+            i for i, ev in enumerate(emitted)
+            if ev.get("type") == "status" and ev.get("data", {}).get("done") is True
+        ]
+        self.assertEqual(len(done_indices), 1)
+        self.assertGreater(done_indices[0], embed_idx)
+
+    def test_pipe_reports_partial_file_export_failures_without_hiding_them(self):
+        import sys
+        import types
+        from unittest.mock import patch
+        from erp_ai import export_files
+
+        if "fastapi" not in sys.modules:
+            fastapi_mod = types.ModuleType("fastapi")
+            responses_mod = types.ModuleType("fastapi.responses")
+            responses_mod.HTMLResponse = object
+            fastapi_mod.responses = responses_mod
+            sys.modules["fastapi"] = fastapi_mod
+            sys.modules["fastapi.responses"] = responses_mod
+
+        source = Path(__file__).resolve().parents[1] / "functions" / "htmp_erp_agent_pipe.py"
+        spec = importlib.util.spec_from_file_location("erp_pipe_export_fail_test", source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        pipe = module.Pipe()
+        emitted = []
+
+        async def emitter(event):
+            emitted.append(event)
+
+        fake_result = {
+            "status": "answered",
+            "answer": "Có 1 dòng nhập kho.",
+            "blocks": [
+                {"type": "summary", "text": "Có 1 dòng nhập kho.", "source_ids": ["records:1"]},
+                {"type": "table", "title": "Nhập kho", "columns": [
+                    {"key": "so_ct", "label": "Số chứng từ", "type": "text"},
+                    {"key": "sl_nhap", "label": "Số lượng", "type": "number"},
+                ], "rows": [{"so_ct": "PN-1", "sl_nhap": 2}], "total_rows": 1, "has_more": False, "source_ids": ["records:1"]},
+            ],
+        }
+        with patch.object(module, "answer", AsyncMock(return_value=fake_result)), \
+             patch.object(export_files, "_pdf", side_effect=RuntimeError("libreoffice crashed")):
+            asyncio.run(pipe.pipe(
+                {"messages": [{"role": "user", "content": "liệt kê nhập kho"}]},
+                __user__={"id": "u1"},
+                __event_emitter__=emitter,
+            ))
+        self.assertEqual(fake_result["export_delivery"]["failed"], ["pdf"])
+        self.assertIn("bao-cao-erp.xlsx", fake_result["export_delivery"]["created"])
+        self.assertTrue(any(
+            b.get("type") == "warning" and "PDF" in b.get("text", "")
+            for b in fake_result["blocks"]
+        ))
+        done_status = [
+            ev["data"]["description"] for ev in emitted
+            if ev.get("type") == "status" and ev.get("data", {}).get("done") is True
+        ]
+        self.assertEqual(len(done_status), 1)
+        self.assertIn("PDF", done_status[0])
 
 
 if __name__ == "__main__":

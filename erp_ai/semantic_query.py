@@ -253,11 +253,20 @@ def _compile_subplan(
         if not has_bounded:
             if not contract.get('max_date_span_days'):
                 eq_fields = {x.get('field') for x in filters if isinstance(x, dict) and x.get('op') == 'eq'}
+                doc_key_fields = {
+                    x.get('field')
+                    for x in filters
+                    if isinstance(x, dict)
+                    and (
+                        x.get('op') == 'eq'
+                        or (x.get('op') == 'in' and isinstance(x.get('value'), (list, tuple)) and 1 <= len(x['value']) <= 50)
+                    )
+                }
                 doc_keys = set(contract.get('document_key_filters') or ())
                 latest_keys = set(contract.get('latest_lookup_filters') or ())
                 ordering = plan.get('order_by') or []
                 limit_val = plan.get('limit', 50)
-                has_doc_key = bool(eq_fields & doc_keys)
+                has_doc_key = bool(doc_key_fields & doc_keys)
                 has_latest_key = (
                     enforce_limit_clause
                     and bool(eq_fields & latest_keys)
