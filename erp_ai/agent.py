@@ -17,7 +17,7 @@ from .presentation import receipt_blocks, render_markdown
 from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan, parse_plan_arguments
 from .semantic_query import PlanError
 from .semantic_request import (
-    RequestPlanError, is_intentional_ranked_request, missing_turn_metrics,
+    RequestPlanError, has_explicit_row_limit, is_intentional_ranked_request, missing_turn_metrics,
     preserve_ranked_enrichment, requests_full_grouping, require_grouped_metric_source, require_ranked_anchor,
     require_semantic_request,
 )
@@ -733,8 +733,12 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             inherited_dates=inherited_dates,
                             require_question_period=not has_cross_module_guard,
                         )
-                        if semantic_plan.get("metrics") and requests_full_grouping(
-                            question, [contracts.get(semantic_plan.get("dataset"), {})], backend.config.get("field_catalog") or {},
+                        if (
+                            semantic_plan.get("filters") and not has_explicit_row_limit(question)
+                        ) or (
+                            semantic_plan.get("metrics") and requests_full_grouping(
+                                question, [contracts.get(semantic_plan.get("dataset"), {})], backend.config.get("field_catalog") or {},
+                            )
                         ):
                             semantic_plan["limit"] = limits.rows
                         args = {"plan_json": json.dumps(semantic_plan, ensure_ascii=False)}

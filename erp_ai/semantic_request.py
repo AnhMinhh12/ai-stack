@@ -751,6 +751,18 @@ def is_intentional_ranked_request(question: str, returned_rows: int | None, plan
     return requested == returned_rows == plan.get("limit")
 
 
+def has_explicit_row_limit(question: str) -> bool:
+    """Return True only when the user explicitly asks for a capped/top/latest subset."""
+    text = normalize_text(question)
+    return bool(
+        _EXPLICIT_ROW_COUNT.search(text)
+        or _RANKED_LIST.search(text)
+        or _FIRST_RANK.search(text)
+        or _SINGULAR_RANK.search(text)
+        or _LATEST_CUE.search(text)
+    )
+
+
 def requests_full_list(question: str) -> bool:
     text = normalize_text(question)
     return bool(_LIST_REQUEST.search(text) and not _EXPLICIT_ROW_COUNT.search(text))

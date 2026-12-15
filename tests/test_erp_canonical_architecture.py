@@ -2032,6 +2032,66 @@ class CanonicalArchitectureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(guard)
         self.assertIn("query_mes_packing_by_operator_period", guard["hint"])
 
+    async def test_unrequested_small_limit_is_expanded_to_full_preview_cap(self):
+        from erp_ai.semantic_request import has_explicit_row_limit
+
+        # Non-ranked questions must expand unrequested small limits (e.g., limit=1).
+        self.assertFalse(has_explicit_row_limit("gửi cho t phiếu yêu cầu mua hàng của Nguyễn Bá Thành ngày 11/12/2026"))
+        self.assertFalse(has_explicit_row_limit("xem các đơn hàng bán của khách KH0015 ngày 11/12/2026"))
+        # Ranked / capped / latest questions must preserve their explicit limit.
+        self.assertTrue(has_explicit_row_limit("Top 5 máy dừng lâu nhất tháng 10/2026"))
+        self.assertTrue(has_explicit_row_limit("Máy nào có OEE cao nhất tháng 10/2026?"))
+        self.assertTrue(has_explicit_row_limit("Đơn hàng mua gần nhất của mã ABS014B"))
+
+        loaded = load_erp_config(ROOT)
+        seen_limits = []
+
+        async def pr_db(sql, params, limits):
+            seen_limits.append(params[-1])
+            return [
+                {"pr_no": "001-2612-000095", "day": "2026-12-11", "requester_name": "Nguyễn Bá Thành", "status_name": "Chờ duyệt", "pr_count": 1, "__total_rows": 2},
+                {"pr_no": "001-2612-000096", "day": "2026-12-11", "requester_name": "Nguyễn Bá Thành", "status_name": "Đã duyệt", "pr_count": 1, "__total_rows": 2},
+            ]
+
+        backend = ReportBackend(
+            ROOT,
+            loaded,
+            {"u": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["purchase_requests"]}},
+            pr_db,
+        )
+
+        async def model_with_limit_1(messages, specs):
+            return {
+                "tool_calls": [{
+                    "id": "pr1",
+                    "type": "function",
+                    "function": {
+                        "name": "query_semantic_plan",
+                        "arguments": json.dumps({
+                            "dataset": "purchase_requests",
+                            "dimensions": ["pr_no", "day", "requester_name", "status_name"],
+                            "metrics": ["pr_count"],
+                            "filters": [
+                                {"field": "day", "op": "eq", "value": "2026-12-11"},
+                                {"field": "requester", "op": "eq", "value": "HP2843"},
+                            ],
+                            "limit": 1,
+                        }),
+                    },
+                }]
+            }
+
+        res = await run_agent(
+            "gửi cho t phiếu yêu cầu mua hàng của HP2843 ngày 11/12/2026",
+            user={"id": "u"},
+            model=model_with_limit_1,
+            backend=backend,
+        )
+        self.assertEqual(res["status"], "answered")
+        self.assertEqual(seen_limits, [51])  # limits.rows (50) + 1 probe row, NOT limit=1 (2)
+        self.assertEqual(len(res["verified_results"]), 1)
+        self.assertEqual(len(res["verified_results"][0]["result"]["rows"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
