@@ -12,6 +12,7 @@ from typing import Any
 from .doc_rag_skill import OpenWebUIKnowledgeRAGSkill
 from .python_sandbox_skill import PythonAnalysisSandboxSkill
 from .validator import validate_inventory_balance_result
+from .web_search_skill import WebSearchSkill
 from .context_hints import _norm as _norm_hint_text, extract_context_hints, resolve_turn_context, score_datasets
 from .semantic_catalog import CANONICAL_JOIN_ENTITIES
 from .semantic_executor import execute_joined_plan, execute_plan
@@ -190,6 +191,7 @@ BASE_SPECS = [
     spec("search_knowledge", "Tìm tri thức nghiệp vụ có nguồn và trạng thái hiệu lực", ["query"]),
     spec("search_internal_docs", "Tra cứu tài liệu nội bộ HTMP (quy trình ISO, SOP, hướng dẫn công việc, quy định phòng ban) trong kho Kiến thức theo phân quyền người dùng", ["query"]),
     spec("run_python_analysis", "Chạy phép tính phân tích định lượng xác định (tỷ lệ %, Pareto, so sánh kỳ, thống kê) bằng Python cô lập trên dữ liệu bảng ERP/MES đã truy vấn trong lượt này. Biến `tables` chứa sẵn các bảng đã xác minh (khóa `t0`, `t1`, ... và tên dataset/report); gán kết quả vào `summary`, `result` và tùy chọn `rows` (list dict).", ["code"]),
+    spec("web_search", "Tìm kiếm thông tin mới nhất trên Internet (kiến thức sau 2024, tỷ giá, quy định pháp luật, kỹ thuật bên ngoài) qua SearXNG tự host. Không truyền dữ liệu mật hay mã chứng từ nội bộ vào query.", ["query"]),
 ]
 
 _DEFAULT_STATUS_MESSAGES = {
@@ -199,6 +201,7 @@ _DEFAULT_STATUS_MESSAGES = {
     "search_knowledge": "Đang tra cứu tài liệu nghiệp vụ...",
     "search_internal_docs": "Đang tra cứu tài liệu nội bộ HTMP...",
     "run_python_analysis": "Đang chạy phân tích định lượng trong sandbox Python cô lập...",
+    "web_search": "Đang tìm kiếm thông tin trên Internet qua SearXNG...",
 }
 
 
@@ -217,11 +220,12 @@ class ReportBackend:
     specs = list(BASE_SPECS)
     names = {s["function"]["name"] for s in BASE_SPECS}
 
-    def __init__(self, root, config, grants, db, *, doc_rag=None, python_sandbox=None):
+    def __init__(self, root, config, grants, db, *, doc_rag=None, python_sandbox=None, web_search=None):
         self.root = Path(root).resolve()
         self.config, self.grants, self.db = config, grants, db
         self.doc_rag = doc_rag if doc_rag is not None else OpenWebUIKnowledgeRAGSkill.from_env()
         self.python_sandbox = python_sandbox if python_sandbox is not None else PythonAnalysisSandboxSkill()
+        self.web_search = web_search if web_search is not None else WebSearchSkill.from_env()
         explicit_grant_datasets = {
             dataset for dataset, contract in config.get("semantic_contracts", {}).items()
             if isinstance(contract, dict) and contract.get("requires_explicit_grant") is True
@@ -651,6 +655,7 @@ class ReportBackend:
         allow_semantic = has_semantic if user is not None else True
         allow_internal_docs = bool(user is not None and self.doc_rag is not None and self.doc_rag.acl_check(user))
         allow_python = bool(user is not None and self.python_sandbox is not None and self.python_sandbox.acl_check(user))
+        allow_web = bool(user is not None and self.web_search is not None and self.web_search.acl_check(user))
         include_join = has_semantic and self._wants_cross_dataset_join(question, history=history, user=user, seed=seed)
         if has_semantic and not has_reports:
             base = [s for s in self.specs if s["function"]["name"] == "search_semantic_datasets"] + [STRUCTURED_SEMANTIC_SPEC]
@@ -660,6 +665,8 @@ class ReportBackend:
                 base.extend(s for s in self.specs if s["function"]["name"] == "search_internal_docs")
             if allow_python:
                 base.extend(s for s in self.specs if s["function"]["name"] == "run_python_analysis")
+            if allow_web:
+                base.extend(s for s in self.specs if s["function"]["name"] == "web_search")
             return base
 
         active_reports = self.allowed(user).values() if user is not None else self.reports.values()
@@ -674,6 +681,8 @@ class ReportBackend:
             core_names.add("search_internal_docs")
         if allow_python:
             core_names.add("run_python_analysis")
+        if allow_web:
+            core_names.add("web_search")
         retired_when_semantic = retired_reports
 
         out = []
@@ -1109,6 +1118,13 @@ class ReportBackend:
                     "error": res.get("error") or res.get("status") or "sandbox_error",
                     "hint": "Kiểm tra lại mã Python (chỉ dùng biến `tables` và các module toán/thống kê chuẩn) rồi gọi lại run_python_analysis.",
                 }
+            return res
+        if name == "web_search":
+            if self.web_search is None or not self.web_search.acl_check(user):
+                return {"error": "forbidden"}
+            res = await asyncio.to_thread(self.web_search.execute, str(args.get("query") or ""), user)
+            if res.get("status") in ("forbidden", "rejected", "backend_error"):
+                return {"error": res.get("error") or res.get("status")}
             return res
         if name == "search_internal_docs":
             if self.doc_rag is None or not self.doc_rag.acl_check(user):

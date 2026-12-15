@@ -78,7 +78,9 @@ services:
       - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY:?WEBUI_SECRET_KEY must be set}
       - ENABLE_RAG_WEB_SEARCH=True
       - ENABLE_WEB_SEARCH=True
-      - WEB_SEARCH_ENGINE=duckduckgo
+      - WEB_SEARCH_ENGINE=searxng
+      - SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>&format=json
+      - HTMP_SEARXNG_URL=http://searxng:8080
       - WEB_SEARCH_RESULT_COUNT=5
       - VECTOR_DB=qdrant
       - QDRANT_URI=http://qdrant:6333
@@ -268,6 +270,31 @@ services:
       timeout: 5s
       retries: 5
       start_period: 45s
+
+  # 2C. SearXNG - Tim kiem Web tu host mien phi (JSON API cho Open WebUI & Skill #4)
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    networks:
+      - frontend
+    restart: always
+    volumes:
+      - ./config/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- 'http://127.0.0.1:8080/healthz' >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   # 7. Nginx Gateway (TLS/SSL Reverse Proxy & SSE Streaming)
   nginx:

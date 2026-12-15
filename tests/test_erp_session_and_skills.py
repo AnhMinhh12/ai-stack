@@ -310,12 +310,12 @@ summary = f"Tổng số lượng {total:,} PCS; mã dẫn đầu là {rows[0]['m
 
         backend = _FakeBackend({"u-admin": {"datasets": ["purchase_requests"], "reports": []}})
         reg = build_platform_skill_registry(backend=backend, doc_rag=InternalDocRAGSkill())
-        self.assertEqual(reg.names(), ("erp_mes_readonly", "internal_doc_rag", "python_analysis_sandbox"))
+        self.assertEqual(reg.names(), ("erp_mes_readonly", "internal_doc_rag", "python_analysis_sandbox", "web_search"))
 
         admin_user = {"id": "u-admin", "role": "admin"}
         self.assertEqual(
             [s.name for s in reg.list_for_user(admin_user)],
-            ["erp_mes_readonly", "internal_doc_rag", "python_analysis_sandbox"],
+            ["erp_mes_readonly", "internal_doc_rag", "python_analysis_sandbox", "web_search"],
         )
         regular_user = {"id": "u-reg", "role": "user"}
         self.assertEqual(
@@ -561,6 +561,69 @@ summary = f"Tổng số lượng {total:,} PCS; mã dẫn đầu là {rows[0]['m
         plan_head10 = {"order_by": [{"field": "location", "direction": "asc"}], "limit": 10}
         self.assertTrue(is_intentional_ranked_request("vậy mã đứng đầu là mã nào?", returned_rows=1, plan=plan_top1))
         self.assertTrue(is_intentional_ranked_request("Đếm số vị trí kho trống hiện tại tại KHOTP00 và liệt kê 10 mã đầu", returned_rows=10, plan=plan_head10))
+
+    def test_web_search_skill_acl_sanitization_and_verified_links(self):
+        import asyncio
+        import json
+        import os
+        from pathlib import Path
+        from unittest.mock import patch
+        from erp_ai.agent import run_agent
+        from erp_ai.agent_backend import ReportBackend
+        from erp_ai.semantic_model import load_erp_config
+        from erp_ai.web_search_skill import WebSearchSkill
+
+        fake_results = [
+            {
+                "title": "Python 3.13 Release Notes",
+                "url": "https://docs.python.org/3.13/whatsnew/3.13.html",
+                "content": "Python 3.13 introduces free-threaded mode and an improved interactive interpreter.",
+                "engine": "duckduckgo",
+            },
+            {
+                "title": "Bad JS URL",
+                "url": "javascript:alert(1)",
+                "content": "should be dropped",
+            },
+        ]
+        skill = WebSearchSkill(search_fn=lambda q, k, lang: list(fake_results))
+        admin = {"id": "u-admin", "role": "admin"}
+        regular = {"id": "u-reg", "email": "reg@htmp.local", "role": "user"}
+
+        with patch.dict(os.environ, {"HTMP_PILOT_OPEN_SKILLS": "0"}):
+            self.assertTrue(skill.acl_check(admin))
+            self.assertFalse(skill.acl_check(regular))
+        with patch.dict(os.environ, {"HTMP_PILOT_OPEN_SKILLS": "1"}):
+            self.assertTrue(skill.acl_check(regular))
+            self.assertFalse(skill.acl_check(None))
+
+        # Sensitive queries must be blocked before leaving local network
+        blocked = skill.execute("password=secret 3serp_htmp_data", admin)
+        self.assertEqual(blocked["status"], "rejected")
+
+        # Valid query filters out non-http URLs and returns web:0 source
+        res = skill.execute("Python 3.13 new features", admin)
+        self.assertEqual(res["status"], "answered")
+        self.assertEqual(len(res["results"]), 1)
+        self.assertEqual(res["sources"][0]["id"], "web:0")
+
+        # End-to-end through run_agent: LLM cites web:0 without writing URLs, backend appends verified link
+        root = Path(__file__).resolve().parents[1]
+        cfg = load_erp_config(root)
+        grants = {"u-admin": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["sales_delivery_lines"]}}
+        backend = ReportBackend(root, cfg, grants, None, web_search=skill)
+        script = [
+            {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "web_search", "arguments": json.dumps({"query": "Python 3.13 new features"})}}]},
+            {"content": json.dumps({"answer": "Python 3.13 bổ sung chế độ free-threaded và trình tương tác mới.", "source_ids": ["web:0"]})},
+        ]
+
+        async def fake_model(messages, specs):
+            return script.pop(0)
+
+        out = asyncio.run(run_agent("Python 3.13 có tính năng gì mới?", user=admin, model=fake_model, backend=backend))
+        self.assertEqual(out["status"], "answered")
+        self.assertIn("https://docs.python.org/3.13/whatsnew/3.13.html", out["answer"])
+        self.assertIn("Nguồn tham khảo:", out["answer"])
 
 
 if __name__ == "__main__":

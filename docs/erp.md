@@ -56,7 +56,7 @@ flowchart TB
     S --> S1["Skill 1: ERP/MES Read-Only (69 Contracts + 65 Reports) — Đang chạy"]
     S --> S2["Skill 2: Internal Document RAG (Qdrant open-webui_knowledge + ACL) — Đang chạy"]
     S --> S3["Skill 3: Python / Excel Sandbox (cô lập, env rỗng, rlimit) — Đang chạy"]
-    S --> S4["Skill 4: Web Search / MCP (whitelist & quyền) — Kế hoạch"]
+    S --> S4["Skill 4: Web Search tự host (SearXNG miễn phí + nguồn xác minh) — Đang chạy"]
     S --> V["Verification & Presentation Engine"]
     V --> O["Observability & Eval (Langfuse v2 + Golden 219 + UI Baseline)"]
 ```

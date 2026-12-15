@@ -74,8 +74,9 @@ def build_default_skill_registry(
     *,
     doc_rag: Any = None,
     python_sandbox: Any = None,
+    web_search: Any = None,
 ) -> SkillRegistry:
-    """Register the read-only ERP/MES skill (#1) and optional Stage-2 skills (#2 RAG, #3 Sandbox)."""
+    """Register the read-only ERP/MES skill (#1) and optional platform skills (#2 RAG, #3 Sandbox, #4 Web)."""
     registry = SkillRegistry()
     registry.register(
         SkillSpec(
@@ -95,16 +96,26 @@ def build_default_skill_registry(
         registry.register(doc_rag.as_skill_spec() if hasattr(doc_rag, "as_skill_spec") else doc_rag)
     if python_sandbox is not None:
         registry.register(python_sandbox.as_skill_spec() if hasattr(python_sandbox, "as_skill_spec") else python_sandbox)
+    if web_search is not None:
+        registry.register(web_search.as_skill_spec() if hasattr(web_search, "as_skill_spec") else web_search)
     return registry
 
 
-def build_platform_skill_registry(backend: Any = None, *, doc_rag: Any = None, python_sandbox: Any = None) -> SkillRegistry:
-    """Build the full Stage-2 SkillRegistry with ERP/MES (#1), Internal Doc RAG (#2), and Python Sandbox (#3)."""
+def build_platform_skill_registry(
+    backend: Any = None,
+    *,
+    doc_rag: Any = None,
+    python_sandbox: Any = None,
+    web_search: Any = None,
+) -> SkillRegistry:
+    """Build the full SkillRegistry with ERP/MES (#1), Internal Doc RAG (#2), Python Sandbox (#3), and Web Search (#4)."""
     from .doc_rag_skill import OpenWebUIKnowledgeRAGSkill
     from .python_sandbox_skill import PythonAnalysisSandboxSkill
+    from .web_search_skill import WebSearchSkill
 
     return build_default_skill_registry(
         backend=backend,
         doc_rag=doc_rag if doc_rag is not None else OpenWebUIKnowledgeRAGSkill.from_env(),
         python_sandbox=python_sandbox if python_sandbox is not None else PythonAnalysisSandboxSkill(),
+        web_search=web_search if web_search is not None else WebSearchSkill.from_env(),
     )

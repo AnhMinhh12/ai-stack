@@ -35,6 +35,7 @@ QUY TẮC CHỌN TOOL:
 - Tra cứu báo cáo chuyên biệt: dùng tool chuyên biệt tương ứng có trong danh sách tool.
 - Hỏi về quy trình nội bộ, ISO, SOP, hướng dẫn công việc hoặc quy định phòng ban: dùng `search_internal_docs` (nếu có trong danh sách tool) và trích dẫn đúng tên tài liệu/trang.
 - Khi cần tính tỷ lệ %, Pareto, so sánh kỳ hoặc thống kê định lượng trên bảng ERP đã truy vấn mà backend chưa có sẵn chỉ tiêu: dùng `run_python_analysis` (nếu có trong danh sách tool), không tự tính nhẩm.
+- Hỏi về thông tin mới trên Internet (kiến thức sau 2024, tỷ giá, văn bản pháp luật, kỹ thuật bên ngoài công ty): dùng `web_search` (nếu có trong danh sách tool); tóm tắt tiếng Việt tự nhiên, không tự bịa URL (hệ thống tự gắn link nguồn đã xác minh).
 - Khi có `summary` và `has_more=true`, dùng số tổng từ `summary`, không tự cộng nhẩm hoặc ước lượng/chia tỷ lệ khi backend chưa có chỉ tiêu tính sẵn.
 
 ĐỊNH DẠNG ĐẦU RA CUỐI CÙNG:
@@ -616,6 +617,15 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                 doc_footer = "\n\nNguồn tài liệu: " + "; ".join(doc_titles[:5]) + "."
                 answer = (answer + doc_footer)[:6000]
                 display = answer
+            web_links = list(dict.fromkeys(
+                f"[{s.get('title') or s.get('url')}]({s.get('url')})"
+                for s in source_list
+                if s.get("domain") == "web_search" and s.get("url")
+            ))
+            if web_links:
+                web_footer = "\n\nNguồn tham khảo:\n" + "\n".join(f"- {lnk}" for lnk in web_links[:5])
+                answer = (answer + web_footer)[:6000]
+                display = answer
         LOG.info("erp_agent %s", encode(dict(request_id=request_id, status=status,
                  elapsed_ms=round((time.monotonic() - started) * 1000), **counts)))
         out = dict(request_id=request_id, status=status, answer=answer,
@@ -784,7 +794,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             return finish("insufficient_evidence")
                     # Schema and documentation can guide the lookup but do not
                     # establish that operational ERP records or authorized internal docs were retrieved.
-                    if not any(s.startswith(("records:", "doc:", "sandbox:")) for s in cited):
+                    if not any(s.startswith(("records:", "doc:", "sandbox:", "web:")) for s in cited):
                         return finish("insufficient_evidence", cited=cited)
                     all_empty_ambiguous = bool(verified) and all(
                         (v.get("result") or {}).get("status") == "empty"
@@ -813,7 +823,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                                 except ValueError:
                                     pass
                             tool_sources = [s["id"] for v in verified for s in v.get("result", {}).get("sources", []) if s.get("id") in sources]
-                            record_sources = [s for s in tool_sources if s.startswith(("records:", "doc:", "sandbox:"))]
+                            record_sources = [s for s in tool_sources if s.startswith(("records:", "doc:", "sandbox:", "web:"))]
                             if record_sources:
                                 incomplete = _incomplete_evidence_outcome(content, record_sources[:3])
                                 if incomplete is not None:
