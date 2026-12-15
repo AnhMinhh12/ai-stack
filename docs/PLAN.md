@@ -138,7 +138,7 @@ Nâng cấp cơ chế khớp cue báo cáo dùng chung trong [`erp_ai/agent_back
 
 - **2026-12-15 — Nối trace Langfuse bất đồng bộ cho luồng ERP/MES:**
   - Bổ sung [`erp_ai/observability.py`](file:///home/admin/ai-stack/erp_ai/observability.py) dùng Langfuse v2 Batch Ingestion HTTP API (`/api/public/ingestion`, không cần cài thêm SDK), gắn bất đồng bộ (`schedule_erp_trace`) vào [`erp_ai/agent_runtime.py`](file:///home/admin/ai-stack/erp_ai/agent_runtime.py) (thêm 0 ms vào độ trễ trả lời, ẩn secret, không xuất dữ liệu dòng ERP thô) và nối mạng `observability` + biến `LANGFUSE_HOST`/`LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` cho `open-webui` trong [`docker-compose.yml`](file:///home/admin/ai-stack/docker-compose.yml).
-  - Kiểm chứng: **157/157 unit test** (gồm [`tests/test_erp_observability.py`](file:///home/admin/ai-stack/tests/test_erp_observability.py)), `open-webui` đã recreate (`healthy`) và gọi trực tiếp `http://langfuse-web:3000/api/public/health` trả `200 {"status":"OK","version":"2.95.11"}`. *Phần còn mở để bật ghi trace thật:* tạo project API key trên Langfuse rồi khai báo `LANGFUSE_PUBLIC_KEY` và `LANGFUSE_SECRET_KEY` trong `.env` và `docker compose up -d open-webui`.
+  - Kiểm chứng: **157/157 unit test** (gồm [`tests/test_erp_observability.py`](file:///home/admin/ai-stack/tests/test_erp_observability.py)), `open-webui` và `langfuse-server` đều `healthy`, `http://langfuse-web:3000/api/public/health` trả `200 {"status":"OK","version":"2.95.11"}`, đã mở cổng cục bộ `127.0.0.1:3001` cho giao diện Langfuse, nạp cặp API key vào `.env` và xác nhận bắn trace thật từ `open-webui` sang Langfuse thành công (`emit_erp_trace_ok: True`).
 
 ## 3. Việc còn mở tiếp theo
 

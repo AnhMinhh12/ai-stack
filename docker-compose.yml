@@ -244,7 +244,10 @@ services:
   langfuse-web:
     image: ghcr.io/langfuse/langfuse@sha256:85c278dcab96c15db94191a5c1664f85aba2d7fb6771a00e99681c902c4b7015
     container_name: langfuse-server
+    ports:
+      - "127.0.0.1:3001:3000"
     networks:
+      - frontend
       - observability
     restart: always
     environment:
