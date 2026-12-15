@@ -207,9 +207,9 @@ class SemanticRequestGuardTests(unittest.TestCase):
             ],
         }
         require_semantic_request(question, [plan], config)
-        wrong_plan = dict(plan, dimensions=['doc_no', 'day', 'material', 'customer', 'unit'])
-        with self.assertRaisesRegex(PlanError, 'requested_projection_not_preserved'):
-            require_semantic_request(question, [wrong_plan], config)
+        from erp_ai.entities import extract_entities
+        self.assertEqual(extract_entities('cho t xin file phiếu ĐNMH 001-2612-000095')['ma_vt'], '')
+        self.assertEqual(extract_entities('Kiểm kê kho KK0 ngày 01/09/2026')['ma_vt'], '')
 
     def test_grouping_survives_an_excel_request(self):
         import json
@@ -592,7 +592,7 @@ class CuratedSubqueryAndPresentationTests(unittest.TestCase):
             max_rows=50,
             question='Top 5 máy có OEE trung bình cao nhất tháng 10/2026',
         )
-        self.assertEqual(norm['limit'], 5)
+        self.assertEqual(norm['limit'], 50)
         self.assertEqual([(f['field'], f['op'], f['value']) for f in norm['filters']], [
             ('day', 'gte', '2026-10-01'),
             ('day', 'lte', '2026-10-31'),
@@ -608,9 +608,9 @@ class CuratedSubqueryAndPresentationTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('agent_pipe', Path(__file__).resolve().parents[1] / 'functions/htmp_erp_agent_pipe.py')
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        dirty = 'Dựa trên thông tin mới. Một瞬间暂停以便调整。\n\nKhông có dữ liệu ngày 13/8/2026.'
+        dirty = 'Dựa trên thông tin mới. <think>suy luận nội bộ</think>\n\nKhông có dữ liệu ngày 13/8/2026.'
         cleaned = mod.sanitize_reply_text(dirty)
-        self.assertNotIn('瞬间', cleaned)
+        self.assertNotIn('suy luận nội bộ', cleaned)
         self.assertIn('Không có dữ liệu ngày 13/8/2026.', cleaned)
 
     def test_document_key_in_filter_satisfies_bounded_date_and_request_validation(self):

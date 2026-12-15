@@ -1,10 +1,10 @@
 # LOCAL AI STACK TRÊN NVIDIA GB10
 
-> Cập nhật: **2026-12-14**
+> Cập nhật: **2026-12-15**
 >
 > Phạm vi: `/home/admin/ai-stack`
 >
-> Trạng thái: **lab/pilot đang hoạt động. Luồng ERP/MES dùng Pipe `htmp-erp-agent-staging` với 69 hợp đồng semantic và 65 báo cáo. Rollout toàn công ty còn chờ nghiệm thu.**
+> Trạng thái: **lab/pilot đang hoạt động. Luồng ERP/MES dùng Pipe `htmp-erp-agent-staging` chạy `Qwen/Qwen4-35B-A3B-FP8` (`vllm`), Redis `SessionStateStore`, 69 hợp đồng semantic, 65 báo cáo và 7 role phòng ban. Rollout toàn công ty còn chờ đóng P0 trong `RUNBOOK.md`.**
 
 Một tích hợp CAD đang hoạt động ngoài repository: FreeCAD chạy trên máy local của
 người dùng, được Open WebUI kết nối qua MCP bridge trên mạng Tailscale. Tích hợp này
@@ -16,56 +16,23 @@ rộng tích hợp này.
 
 ## Kết quả ERP/MES gần nhất
 
-Mốc đánh giá live toàn bộ **219 ca** trên bản **69 hợp đồng + 65 báo cáo** (`14/12/2026`, commit `0969cd1`): đạt **190/219 (`86,8%`)**, `p50 = 13,39 s` (`roles` **14/14**, `random` **62/65**, `golden` **16/17**, `holdout` **98/123**). Toàn bộ **44/44 báo cáo MES/QC mới** định tuyến đúng tool và trả `answered` (`13` ca lệch do dữ liệu ngày đang chạy `14/12` tăng thêm trong ngày so với mốc `VALUES` tĩnh). [Báo cáo live 219 ca](docs/evidence/ERP-STAGING-69-65-LIVE-20261214/README.md)
-
-Đợt 4 màn đóng thùng/tem còn lại bổ sung `MESBKDTDG` (đóng thùng theo serial sản phẩm), `MESBKGopTachThung` (gộp/tách thùng), `MESBKDongThung` (đóng thùng theo mã nhân viên đứng máy) và `QCBKTemTheoPhieuTCHH` (tem theo tình trạng phiếu tuyển chọn), nâng catalog lên **69 hợp đồng semantic và 65 báo cáo** (**44/45** màn IT.ERP; riêng `MESBCSoShotBatThuong` bị chặn do nguồn sống nằm trên DB riêng `HTMP_3SIOTHUB_DATA` qua `dblink`). SQL và Qwen backend khớp **4/4 mẫu (9/9 dòng)**; đối chiếu trực tiếp lưới 3SERP qua CDP đạt **21/44 màn** (nhóm hàm an toàn không ghi bảng thường); toàn bộ **153/153 unit test** và **219/219 Golden dry-run** đạt 100%, đã restart `open-webui` (`healthy`). Quyền mặc định giữ nguyên. [Kết quả từng ca](docs/evidence/ERP-MES-GL-COVERAGE-20261214/mes-qc-batch-4-final-live.json) · [Đối chiếu lưới 3SERP](docs/evidence/ERP-MES-GL-COVERAGE-20261214/3serp-ui-grid-reconciliation-20261214.json)
-
-Đợt 10 màn khuôn, sản lượng và chất lượng bổ sung hồ sơ khuôn, tổng kết sản lượng, tuyển chọn hàng và hồ sơ kiểm tra IQC/IPQC. SQL và Qwen backend khớp **10/10 mẫu**, Golden dry-run **215/215**. Quyền mặc định giữ nguyên. [Kết quả từng ca](docs/evidence/ERP-MES-GL-COVERAGE-20261214/mes-qc-batch-10-third-live.json)
-
-Đợt 10 màn MES/QC bổ sung phát sinh sản xuất, khuôn, NG, kết quả phiên, NVL, lỗi dừng và lỗi IQC/IPQC. SQL và Qwen backend khớp **10/10 mẫu**, gồm hai mẫu rỗng, Golden dry-run **205/205**. Quyền mặc định của các vai trò giữ nguyên. [Kết quả MES/QC](docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md#đợt-10-màn-mes-và-qc)
-
-Đợt 10 màn MES bổ sung các báo cáo lên khuôn, shot, cavity, NG linh kiện, đóng thùng, đứng máy, Work Order và cấp/thu hồi NVL. SQL và Qwen backend khớp **10/10 mẫu**, Golden dry-run **195/195**. [Phạm vi và kết quả](docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md#đợt-10-màn-mes)
-
-Staging bổ sung truy vấn hồ sơ chuẩn bị sản xuất, phân bổ dừng đã lưu và NVL ghi nhận theo lô. SQL và Qwen backend khớp 3/3 mẫu, Golden dry-run đạt **185/185**. [Phạm vi từng báo cáo MES](docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md)
-
-Cùng ngày, bổ sung version OI theo trạm, điều kiện ép khi setup và dừng chuyền theo kỳ phiên. Kiểm SQL và Qwen backend đạt 3/3 mẫu, Golden dry-run **182/182**. Các báo cáo dùng grant đích danh và chỉ đọc ERP/MES.
-
-Ngày **14/12/2026**, staging bổ sung ba báo cáo cho một dây chuyền theo kỳ ngày đầy đủ: NG theo phiên, phút-người vận hành và setup có phút phát sinh riêng. Qwen backend đã truy vấn và trả đúng mẫu SQL của cả ba báo cáo với grant kiểm thử. Golden dry-run đạt **179/179**. Đối chiếu hoàn chỉnh với lưới MES và tài khoản Open WebUI thật còn mở. [Bằng chứng MES](docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md)
-
-Ngày **14/12/2026**, repo bổ sung báo cáo **OEE MES theo kỳ** cho một dây chuyền với quyền đích danh. SQL của báo cáo khớp A/P/Q/OEE cho năm dây chuyền ở kỳ 01–14/12. Hợp đồng `mes_oee_daily` tiếp tục phục vụ câu hỏi trung bình tỷ lệ theo ngày. [Phạm vi và bằng chứng MES](docs/evidence/ERP-MES-GL-COVERAGE-20261214/README.md)
-
-Ngày **11/12/2026** (tối ưu độ trễ tra cứu đơn): xử lý `title_generation` cục bộ không gọi GPU trên Pipe, chạy `retrieve()` (`BAAI/bge-m3`) qua `asyncio.to_thread()`, loại `ngay_*` khỏi đếm đa thực thể và mở trả thẳng 1 lượt cho nhóm tra cứu đơn hoàn tất (`direct_render` / semantic `complete`, vẫn giữ đủ 2+ bước cho câu đa vế). Đạt **152/152 unit test**, **7/7 role grant check** và **175/175 Golden dry-run**; đo live backend ca MOQ (`QC7-5146-000`) giảm từ **16,52 s → 5,06 s** (1 luồng warm) và **16,56–23,44 s → 4,96–5,94 s** (3 luồng đồng thời), giảm từ **3 → 1** lượt gọi Qwen mỗi luồng. [Chi tiết trong nhật ký](docs/PLAN.md)
-
-Ngày **11/12/2026**, sau khi sửa định tuyến tồn kho, staging đạt **162/175 ca live backend** và **93/104 ca đối soát SQL**. KHOTP02 khớp đủ 2/2 nhóm. Ca tổng tồn theo kho và ĐVT chọn đúng nguồn, với 50/92 nhóm được xác minh ở phần xem trước. Kiểm tra tải Excel trên Open WebUI còn chờ tunnel trình duyệt. [Kết quả và bằng chứng](docs/evidence/ERP-STOCK-ROUTING-20261211/README.md)
-
-Staging có **69 hợp đồng semantic và 65 báo cáo** với `qwen2.5-14b` qua Pipe trực tiếp. Bản ngày 08/12 đã đạt **148/148 unit test**, **174/174 Golden dry-run** và **13/13 PostgreSQL cô lập**. Ba ca vị trí kho trống đã đối soát trên Open WebUI, gồm Excel **3.390/3.390 mã**. Lượt live backend ngày 10/12 trước khi thêm báo cáo tồn theo vị trí đạt **162/174**, trong đó **92/102** ca có SQL tham chiếu khớp. Báo cáo mới đã khớp Excel **9.376/9.376 dòng** qua Open WebUI với grant kiểm thử đích danh. [Ma trận độ phủ và bằng chứng](docs/ERP_MES_COVERAGE.md)
-
-Bản 21 báo cáo đạt **162/175 live backend** ngày 10/12. [Kết quả từng nhóm](docs/evidence/ERP-STAGING-69-21-LIVE-20261210/README.md)
-
-Ngày **10/12/2026**, sửa cơ chế xếp hạng khi JOIN dùng chung. Đã kiểm Top 3 MES và ca bán hàng qua Open WebUI, cùng Excel Top 5 về phút dừng và sản lượng. Công thức OEE và khả dụng trên màn MES vẫn chờ đối chiếu. [Bằng chứng hồi quy](docs/evidence/ERP-RANKED-JOIN-20261210/README.md)
+- **15/12/2026 (Chuyển `Qwen4-35B-A3B-FP8` & cắt gọn workaround cũ):** chuyển staging sang `Qwen/Qwen4-35B-A3B-FP8` (`--gpu-memory-utilization 0.62`, `--max-model-len 16384`, RAM `87/121 GiB`, trống `34 GiB`), chuyển `session_state` sang Redis, tạo khung `SkillRegistry`, và gỡ bỏ các rule/nudge cũ viết cho `qwen2.5-14b`. Offline đạt **158/158 unit test**, **7/7 role grant check**, **219/219 Golden dry-run**. Đối chứng A/B live 36 ca Baseline UI tăng từ `Qwen2.5-14B` **18/36 (`50,0%`, `p50=18,68 s`)** → `Qwen4-35B-A3B-FP8` **25/36** → sau cắt gọn **27/36 (`75,0%`, `p50=12,16 s`, `p95=35,63 s`)**. Đã nghiệm thu giao diện Open WebUI thật cho chuỗi 2 lượt `PR-01 → PR-02` và xác minh 6/6 tệp tải về XLSX/DOCX/PDF (khổ A3 ngang cho bảng 12 cột). [Nhật ký chi tiết](docs/PLAN.md) · [So sánh A/B](docs/evidence/UI-BASELINE-V1/ab-qwen4-before-vs-pruned-20261215.md)
+- **14/12/2026 (Phủ 65 báo cáo & 219 ca live):** hoàn tất 69 hợp đồng semantic + 65 báo cáo (**44/45** màn MES/QC phạm vi `IT.ERP`), đạt **190/219 (`86,8%`)** live backend và ổn định 13/13 ca MES sang kỳ đã chốt. [Ma trận độ phủ](docs/ERP_MES_COVERAGE.md)
 
 ## 1. Mục tiêu và cách đọc tài liệu
 
-Dự án cung cấp nền tảng AI nội bộ chạy tại chỗ: nhân viên chat với LLM, tải tài
-liệu và truy vấn tri thức doanh nghiệp qua RAG. Runtime hiện dùng một model
-Qwen2.5-14B trên NVIDIA GB10, phục vụ bởi vLLM và truy cập qua Open WebUI.
+Dự án cung cấp nền tảng AI nội bộ chạy tại chỗ trên **NVIDIA GB10** (121 GiB unified RAM): nhân viên chat với LLM cục bộ (`Qwen/Qwen4-35B-A3B-FP8` trên vLLM), tải tài liệu và tra cứu ERP/MES qua Open WebUI.
 
 Các tài liệu chuẩn của repository gồm:
 
-- `README.md` (file này): bối cảnh, kiến trúc, hiện trạng và quyết định mở rộng.
-- [`AGENTS.md`](./AGENTS.md): quy tắc làm việc, ranh giới sửa ERP/GPT và các lệnh kiểm thử chuẩn.
-- [`RUNBOOK.md`](./RUNBOOK.md): triển khai, kiểm thử, vận hành và production gate.
-- [`docs/PROJECT_MAP.md`](./docs/PROJECT_MAP.md): **Bản đồ cấu trúc dự án** — tóm tắt chức năng từng file/thư mục hiện hành.
+- `README.md` (file này): bối cảnh, kiến trúc tổng quan và hiện trạng.
+- [`AGENTS.md`](./AGENTS.md): quy tắc làm việc, ranh giới sửa ERP/GPT và lệnh kiểm thử chuẩn.
+- [`RUNBOOK.md`](./RUNBOOK.md): thông số phần cứng GB10, triển khai, vận hành và production gate.
+- [`docs/erp.md`](./docs/erp.md): kiến trúc truy vấn ERP/MES, phân lớp mở rộng A → D, trạng thái và giới hạn xuất file.
 - [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md): ma trận độ phủ 69 hợp đồng semantic, 65 báo cáo và kiểm kê đối soát.
 - [`docs/ERP_CHANGE_CHECKLIST.md`](./docs/ERP_CHANGE_CHECKLIST.md): quy trình kiểm tra khi thay đổi nghiệp vụ ERP/MES.
-- [`docs/erp.md`](./docs/erp.md) mô tả kiến trúc truy vấn, trạng thái trả lời và giới hạn xuất dữ liệu ERP.
-- [`docs/THONG_SO_CAU_HINH_SERVER.md`](./docs/THONG_SO_CAU_HINH_SERVER.md) ghi cấu hình máy chủ và ảnh chụp tài nguyên.
-- [`docs/PLAN.md`](./docs/PLAN.md): trạng thái blocker hạ tầng, lộ trình rollout và nhật ký các mốc kiến trúc.
-
-Tài liệu tham khảo/khảo sát lịch sử (không dùng làm nguồn đặc tả runtime hiện hành):
-
-- [`docs/TONG_QUAN_KHAO_SAT_ERP_MES_VA_HUONG_CHATBOT.md`](./docs/TONG_QUAN_KHAO_SAT_ERP_MES_VA_HUONG_CHATBOT.md): khảo sát màn hình, menu và phân quyền ERP/MES.
-- [`docs/DANH_SACH_CAU_HOI_TEST_ERP_VA_BAO_CAO.md`](./docs/DANH_SACH_CAU_HOI_TEST_ERP_VA_BAO_CAO.md): bộ câu hỏi kiểm thử nghiệp vụ tham chiếu trên 8 phân hệ.
+- [`docs/PLAN.md`](./docs/PLAN.md): trạng thái blocker hạ tầng và nhật ký các mốc triển khai.
+- [`docs/freecad-mcp-local.md`](./docs/freecad-mcp-local.md): ghi chú tích hợp FreeCAD MCP bridge chạy ngoài repo qua Tailscale.
 
 Khi thông tin mâu thuẫn, ưu tiên: runtime đã kiểm tra, Compose hiện tại, secret
 manager/`.env`, `README.md`/`RUNBOOK.md`/`AGENTS.md`, sau cùng là tài liệu nhà cung cấp đúng với
@@ -107,24 +74,24 @@ revision, hardware, workload và SLO.
 flowchart LR
     U["Người dùng"] -->|"HTTPS :443"| N["Nginx"]
     N --> W["Open WebUI<br/>custom LibreOffice + Pipe/Patches"]
-    W -->|"OpenAI-compatible API"| V["vLLM<br/>Qwen2.5-14B"]
+    W -->|"OpenAI-compatible API"| V["vLLM<br/>Qwen4-35B-A3B-FP8"]
     W -->|"htmp-erp-agent-staging<br/>erp_ai semantic layer (read-only)"| E["PostgreSQL ERP/MES<br/>3SERP_HTMP_DATA"]
     W -->|"RAG / semantic catalog BGE-M3"| Q["Qdrant"]
     W -->|"document extraction"| T["Apache Tika"]
-    W -->|"state/WebSocket"| R["Redis"]
+    W -->|"SessionStateStore / WebSocket"| R["Redis"]
     W -->|"gpt-5.6-luna Responses API"| O["OpenAI API"]
     W -->|"MCP qua tailnet"| M["FreeCAD MCP bridge\n(máy local, ngoài repo)"]
     M --> F["FreeCAD GUI\n(máy local)"]
     L["Langfuse v2"] --> P["PostgreSQL 15"]
-    W -. "chưa có instrumentation trong repo" .-> L
+    W -->|"ERP trace (observability.py)"| L
 ```
 
 Luồng chat ERP/MES: model profile duy nhất `htmp-erp-agent-staging` đi qua Pipe
 trực tiếp [`functions/htmp_erp_agent_pipe.py`](./functions/htmp_erp_agent_pipe.py), dùng `erp_ai/`
 (69 hợp đồng semantic + 65 báo cáo, 7 role phòng ban) truy hồi ứng viên từ BM25 + metadata
-3SERP + Qdrant (`htmp_erp_semantic_catalog`, embedding `BAAI/bge-m3`), gọi `vLLM` lập plan JSON
+3SERP + Qdrant (`htmp_erp_semantic_catalog`, embedding `BAAI/bge-m3`), gọi `vLLM` (`qwen4-35b-a3b`) lập plan JSON
 có tham số và thực thi qua adapter PostgreSQL chỉ đọc trước khi dựng Rich UI / bảng xác định.
-Xem chi tiết tại [`docs/PROJECT_MAP.md`](./docs/PROJECT_MAP.md) và [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md).
+Xem chi tiết tại [`docs/erp.md`](./docs/erp.md) và [`docs/ERP_MES_COVERAGE.md`](./docs/ERP_MES_COVERAGE.md).
 
 Luồng RAG dự kiến: Open WebUI nhận file, dùng LibreOffice khi cần chuyển đổi,
 gọi Tika bóc tách text, tạo embedding bằng `BAAI/bge-m3`, lưu/tìm vector ở

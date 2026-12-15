@@ -609,19 +609,12 @@ def optional_qdrant_dataset_hints(question: str, *, limit: int = 10) -> list[str
         api_key = os.getenv("QDRANT_API_KEY", "").strip()
         if api_key:
             headers["api-key"] = api_key
-        embed_url = os.getenv("HTMP_SEMANTIC_EMBEDDING_URL", "").strip()
         min_score = float(os.getenv("HTMP_SEMANTIC_VECTOR_MIN_SCORE", "0.38"))
-        vector: list[float] | None = None
+        vecs = encode_texts_bge_m3([question])
+        vector = vecs[0] if vecs else None
+        if not vector:
+            return []
         with httpx.Client(timeout=2.0, trust_env=False) as client:
-            if embed_url:
-                emb_resp = client.post(embed_url, json={"input": question})
-                emb_resp.raise_for_status()
-                vector = emb_resp.json()["data"][0]["embedding"]
-            else:
-                vecs = encode_texts_bge_m3([question])
-                vector = vecs[0] if vecs else None
-            if not vector:
-                return []
             search_resp = client.post(
                 f"{qdrant_uri.rstrip('/')}/collections/{collection}/points/search",
                 headers=headers,

@@ -180,25 +180,11 @@ STRUCTURED_SEMANTIC_JOIN_SPEC = {
     },
 }
 
-_JOIN_INTENT_RE = re.compile(
-    r"(?:\b(?:va|và|kem|kèm|cung|cùng|so\s*sanh|so\s*sánh|so\s*voi|so\s*với|dua\s*theo|dựa\s*theo|tuong\s*ung|tương\s*ứng)\b|[;,])",
-    re.I,
-)
-
 BASE_SPECS = [
     spec("search_semantic_datasets", "Danh sách tập dữ liệu tổng hợp đã duyệt và được cấp quyền (truyền tùy chọn query để lọc và lấy đủ trường của dataset phù hợp)", [], optional=["query"]),
-    spec(
-        "query_semantic_plan",
-        "Chạy kế hoạch tổng hợp JSON theo tập dữ liệu được duyệt. Tham số plan_json là chuỗi JSON gồm: "
-        "dataset (string), dimensions (mảng string), metrics (mảng string), "
-        "filters (MẢNG object {\"field\":\"...\",\"op\":\"gte\"|\"lte\"|\"eq\"|\"contains\",\"value\":\"...\"}, KHÔNG dùng dict), "
-        "order_by (mảng {\"field\":\"...\",\"direction\":\"asc\"|\"desc\"}), limit (số nguyên).",
-        ["plan_json"],
-    ),
+    STRUCTURED_SEMANTIC_SPEC,
     STRUCTURED_SEMANTIC_JOIN_SPEC,
     spec("search_knowledge", "Tìm tri thức nghiệp vụ có nguồn và trạng thái hiệu lực", ["query"]),
-    spec("search_schema", "Tìm báo cáo và bảng cho phép theo câu hỏi", ["query"]),
-    spec("describe_table", "Mô tả schema của một báo cáo cho phép", ["report_id"]),
 ]
 
 _DEFAULT_STATUS_MESSAGES = {
@@ -206,8 +192,6 @@ _DEFAULT_STATUS_MESSAGES = {
     "query_semantic_plan": "Đang tổng hợp dữ liệu ERP/MES...",
     "query_semantic_join": "Đang đối chiếu và ghép dữ liệu ERP/MES...",
     "search_knowledge": "Đang tra cứu tài liệu nghiệp vụ...",
-    "search_schema": "Đang tìm cấu trúc báo cáo phù hợp...",
-    "describe_table": "Đang đọc mô tả báo cáo...",
 }
 
 
@@ -635,7 +619,7 @@ class ReportBackend:
         return result
 
     def _wants_cross_dataset_join(self, question: str, history=(), user=None, *, seed=None) -> bool:
-        if not question or not _JOIN_INTENT_RE.search(question):
+        if not question:
             return False
         if isinstance(seed, dict) and isinstance(seed.get("context_hints"), dict):
             return bool(seed["context_hints"].get("available_joins"))
@@ -671,7 +655,7 @@ class ReportBackend:
         core_names = {"search_knowledge"} | report_cores
         if allow_semantic:
             core_names.add("search_semantic_datasets")
-        retired_when_semantic = {"search_schema", "describe_table"} | retired_reports
+        retired_when_semantic = retired_reports
 
         out = []
         for s in self.specs:
@@ -1415,19 +1399,13 @@ class ReportBackend:
                 return err_join
             except (ValueError, TypeError):
                 return {"error": "invalid_semantic_plan", "error_code": "invalid_json"}
-        if name in ("search_knowledge", "search_schema"):
-            result = self.retrieve(args["query"], user)
-            if name == "search_schema":
-                result["sources"] = [self.report_source(self.reports[s["id"]]) for s in result["schemas"]]
-            return result
+        if name == "search_knowledge":
+            return self.retrieve(args["query"], user)
 
         report_id = args.get("report_id") or self._report_by_tool.get(name)
         report = self.allowed(user).get(report_id)
         if not report:
             return {"error": "forbidden_report"}
-        source = self.report_source(report)
-        if name == "describe_table":
-            return {"schema": self.schema(report), "sources": [source]}
         return await self._run_report(report, args, user, limits)
 
     async def export_report(self, name, args, user, limits):

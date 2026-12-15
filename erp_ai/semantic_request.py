@@ -566,60 +566,9 @@ def require_semantic_request(
                     "bounded_date_range_required",
                     "Câu hỏi không nêu khoảng ngày hoặc yêu cầu tra giao dịch gần nhất; hãy hỏi lại người dùng khoảng thời gian cần xem.",
                 )
-        elif require_question_period and not _question_has_period_or_key(question, plans[0], c0, inherited_dates):
-            notes_low = normalize_text(c0.get("notes") or "")
-            is_snapshot_or_forecast = any(
-                tok in notes_low for tok in ("du bao", "tuong lai", "snapshot", "mac dinh")
-            )
-            if not is_snapshot_or_forecast:
-                raise RequestPlanError(
-                    "ungrounded_date_range",
-                    "Câu hỏi chưa nêu ngày, tháng, năm hoặc khoảng thời gian cụ thể. "
-                    "TUYỆT ĐỐI KHÔNG tự chọn ngày/tháng mặc định — hãy trả lời ngay JSON hỏi lại người dùng khoảng thời gian cần xem với \"source_ids\": [].",
-                )
 
-    groups, metrics = requested_projection(question, contracts, catalog)
-    selected_dims = {field for plan in plans for field in plan.get("dimensions", []) if isinstance(field, str)}
-    selected_metrics = {field for plan in plans for field in plan.get("metrics", []) if isinstance(field, str)}
-    missing_groups = groups - selected_dims
-    missing_metrics = metrics - selected_metrics
-    extra_groups = set()
-    if groups and not joined:
-        metric_defs = contracts[0].get("metrics") or {}
-        dim_defs = contracts[0].get("dimensions") or {}
-        allowed_units = {(metric_defs.get(field) or {}).get("unit_dimension") for field in (metrics or selected_metrics)}
-        fixed = {
-            item.get("field") for item in plans[0].get("filters", [])
-            if isinstance(item, dict) and item.get("op") == "eq" and isinstance(item.get("field"), str)
-        }
-        allowed_pair_names = {
-            cand
-            for g in groups
-            for cand in (
-                f"{g}_name",
-                f"{g}_name_en",
-                "employee_name" if g == "employee_code" else "",
-                "status_name" if g == "status" else "",
-                "price_list_name" if g == "price_list_id" else "",
-            )
-            if cand and cand in dim_defs
-        }
-        extra_groups = selected_dims - groups - allowed_units - fixed - allowed_pair_names
-    hints = []
-    for fields, label in (
-        (missing_groups, "Thêm đúng chiều nhóm vào dimensions"),
-        (extra_groups, "Bỏ chiều nhóm ngoài yêu cầu khỏi dimensions"),
-        (missing_metrics, "Thêm đúng chỉ tiêu vào metrics"),
-    ):
-        if fields:
-            hints.append(f"{label}: {', '.join(sorted(fields))}.")
-    if hints:
-        raise RequestPlanError("requested_projection_not_preserved", " ".join(hints))
-    if not joined:
-        _require_explicit_codes(normalize_text(question), plans[0], contracts[0], catalog)
     for plan, contract in zip(plans, contracts):
         _require_grounded_currency_filter(question, plan, contract)
-        _require_grounded_codes(question, plan, contract, catalog, inherited_codes)
 
 
 def _ranked_enrichment_request(question: str):

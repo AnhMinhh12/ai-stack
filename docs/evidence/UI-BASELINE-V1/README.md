@@ -1,7 +1,7 @@
 # Bộ ca Baseline UI Cốt lõi v1.0 (36 ca)
 
 > **Ngày lập:** 15/12/2026
-> **Mục tiêu:** Mốc khởi đầu (36 ca đại diện đủ 10 nhóm nghiệp vụ) của lộ trình 200 ca nghiệm thu giao diện Open WebUI thật theo [`docs/HANDOFF_ERP_MES_20261215.md`](../../HANDOFF_ERP_MES_20261215.md) và [`docs/ARCHITECTURE_A_TO_D.md`](../../ARCHITECTURE_A_TO_D.md).
+> **Mục tiêu:** Mốc khởi đầu (36 ca đại diện đủ 10 nhóm nghiệp vụ) của lộ trình 200 ca nghiệm thu giao diện Open WebUI thật theo [`docs/erp.md`](../../erp.md).
 
 ## Phân bổ 36 ca trong [`suite-v1-36.json`](suite-v1-36.json)
 
@@ -21,4 +21,4 @@
 ## Quy tắc chấm mốc baseline
 - Không tính ca `blocked` (thiếu grant / thiếu tài khoản thật / mất CDP) là `pass`.
 - Báo cáo riêng kết quả theo từng lớp: `dry-run`, `backend live`, `Open WebUI + file`, `DB chỉ đọc`, `3SERP`.
-- Dùng đúng bộ ca cố định này làm mốc baseline cho `qwen2.5-14b` trước khi mở benchmark đối chứng `Qwen4-35B-A3B` ở Giai đoạn 3.
+- Dùng đúng bộ ca cố định này làm mốc đối chứng A/B giữa các model và phiên bản runtime (`Qwen2.5-14B` vs `Qwen4-35B-A3B-FP8`).

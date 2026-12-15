@@ -1,6 +1,6 @@
 # Checklist thay đổi nghiệp vụ ERP
 
-> Cập nhật 08/12/2026.
+> Cập nhật 15/12/2026.
 
 ## Chỉ dẫn thực hiện
 
@@ -45,16 +45,16 @@ Trước khi báo hoàn tất, ghi ngày thực hiện và trạng thái vào [n
 - `erp_ai/presentation.py` / `erp_ai/rich_ui.py` (chỉ chỉnh khi đổi layout Rich UI hoặc từ điển chung `SEMANTIC_FIELD_META` / `LOOKUP_FIELD_META`).
 - `functions/htmp_erp_agent_pipe.py` & `config/htmp-erp-agent-profile.json` (khi thay đổi đường gọi Pipe hoặc cấu hình profile).
 - `tests/` & `scripts/eval_erp_golden.py`: thêm unit test cho quy tắc chuẩn hóa/quyền/hiển thị và thêm ca đối soát SQL thật vào bộ Golden Eval.
-- Tài liệu: cập nhật [AGENTS.md](../AGENTS.md), [ERP_MES_COVERAGE.md](ERP_MES_COVERAGE.md), [PROJECT_MAP.md](PROJECT_MAP.md) và [PLAN.md](PLAN.md) khi thay đổi phạm vi/quy tắc.
+- Tài liệu: cập nhật [AGENTS.md](../AGENTS.md), [ERP_MES_COVERAGE.md](ERP_MES_COVERAGE.md), [erp.md](erp.md) và [PLAN.md](PLAN.md) khi thay đổi phạm vi/quy tắc.
 
-Không nhồi thêm luật đặc thù câu chat đơn lẻ vào `SYSTEM` prompt để bù cho giới hạn suy luận đa bước của `qwen2.5-14b`.
+Không nhồi thêm luật đặc thù câu chat đơn lẻ vào `SYSTEM` prompt hoặc code Python.
 
 ## 4. Kiểm thử trước triển khai
 
 Chạy từ `/home/admin/ai-stack`:
 
 ```bash
-python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture
+python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture tests.test_erp_session_and_skills
 python3 scripts/generate_erp_grants.py --check
 python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0
 bash scripts/test_erp_agent_postgres.sh

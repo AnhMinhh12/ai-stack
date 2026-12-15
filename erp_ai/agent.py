@@ -18,36 +18,27 @@ from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan,
 from .semantic_query import PlanError
 from .semantic_request import (
     RequestPlanError, has_explicit_row_limit, is_intentional_ranked_request, missing_turn_metrics,
-    preserve_ranked_enrichment, requests_full_grouping, require_grouped_metric_source, require_ranked_anchor,
-    require_semantic_request,
+    preserve_ranked_enrichment, requests_full_grouping, require_semantic_request,
 )
 
 LOG = logging.getLogger("erp_ai.agent")
-SYSTEM = """Bạn là trợ lý ERP/MES chỉ đọc bằng tiếng Việt (NGHIÊM CẤM dùng chữ Hán hoặc ngôn ngữ khác).
+SYSTEM = """Bạn là trợ lý ERP/MES chỉ đọc bằng tiếng Việt.
 Chỉ trả lời từ dữ liệu tool hoặc tài liệu truy hồi của lượt này; không suy đoán hoặc tự ghi/xóa/cấp quyền.
 Lịch sử chỉ dùng để hiểu tham chiếu; ngày hoặc mã mới ở câu hiện tại luôn thay thế giá trị cũ.
-Ưu tiên tận dụng `context_hints` (ngày ISO, tháng, thực thể và `recommended_datasets` kèm `notes`) trong `Dữ liệu truy hồi`.
-Mỗi lượt chỉ gọi 1 tool ngay lập tức, KHÔNG viết giải thích trước khi gọi tool.
+Tận dụng `context_hints` (ngày ISO, tháng, thực thể, `recommended_datasets`, `available_joins`) trong `Dữ liệu truy hồi`.
 
 QUY TẮC CHỌN TOOL:
-- Thống kê, top, nhóm, xếp hạng, hoặc liệt kê chứng từ theo bộ lọc: dùng `query_semantic_plan` (truyền trực tiếp `dataset`, `dimensions`, `metrics`, `filters`, `order_by`, `limit`).
-  + Chỉ chọn đúng các tên có trong `dimensions`, `metrics`, `filters` của dataset (tối đa 10 `dimensions`, không tự bịa tên trường mới).
-  + Tập dữ liệu có `require_bounded_date=true` bắt buộc lọc một trường ngày hợp lệ bằng `op="eq"` hoặc cặp `gte` + `lte` (tối đa 366 ngày).
-  + Khi hỏi "Top N", đặt `limit: N` và `order_by` giảm dần — TUYỆT ĐỐI KHÔNG đưa số N vào `filters`.
-  + Khi câu hỏi thống kê/báo cáo kỳ quá khứ chưa nêu ngày, tháng hoặc năm mà tập dữ liệu bắt buộc khoảng ngày (và `notes` không quy định sẵn kỳ mặc định cho dự báo tương lai), KHÔNG tự đoán ngày — trả lời ngay JSON hỏi lại khoảng thời gian cần xem với `"source_ids": []`.
-  + Nếu `recommended_datasets` có từ 2 tập dữ liệu liên quan đến câu hỏi nhiều vế (ví dụ một tập danh mục không cần lọc ngày và một tập dự báo/phát sinh), lần lượt tra cứu đủ các tập dữ liệu liên quan.
-  + Nếu kết quả tool trả về trường `hint` (gợi ý tìm theo mã gốc, trường ngày thay thế, hoặc bổ sung `unit`/`order_by`/`valid_dimensions`), thực hiện theo `hint` ngay ở lượt kế tiếp trước khi kết luận.
-  + Không đặt trường ngày vào `dimensions` khi hỏi tổng hợp cả tháng/kỳ; chỉ đặt khi hỏi theo từng ngày.
-- Khi câu hỏi đòi hỏi đối chiếu/kết hợp chỉ tiêu từ 2 tập dữ liệu có sẵn trong `available_joins` (ví dụ vừa xem dừng máy vừa xem OEE từng máy), có thể dùng `query_semantic_join` (hoặc gọi lần lượt `query_semantic_plan`).
-- Khi đối tượng là nhân viên công ty hoặc người lập/đề nghị chứng từ (tên người, mã NV, username ERP): nếu chưa có mã NV hoặc `context_hints` có `suggested_lookup_tool`, gọi tool tra cứu danh mục nhân viên đó trước để lấy mã NV/`user_name`, rồi BẮT BUỘC gọi tiếp `query_semantic_plan` vào tập dữ liệu nghiệp vụ phù hợp (chú ý ghi chú phân biệt cột mã nhân viên vs username trong `notes`, và luôn thử tiếp trường thay thế nếu `hint` gợi ý). Không dừng lại ở bước tra danh mục nhân viên.
-- Tra cứu chi tiết chuyên biệt (tồn kho sổ sách/theo kho, bảng giá/MOQ, BOM, quy cách đóng gói, khách hàng, đơn bán/giao hàng, tem QC/khuôn): dùng tool chuyên biệt tương ứng có trong danh sách tool.
-- Khi tool trả `summary` (`total_records`, `total_quantity`, `total_revenue`) và `has_more=true`, dùng số tổng từ `summary`, không tự cộng nhẩm từ `rows`. Giữ nguyên mã `status` gốc nếu chưa có tên trạng thái.
-- TUYỆT ĐỐI KHÔNG tự làm phép tính chia, tỷ lệ hoặc ước lượng từ các dòng mẫu khi backend chưa có chỉ tiêu tính sẵn; chỉ nêu các số liệu đã xác minh từ kết quả và nói rõ phần ước lượng chưa có công thức tự động.
+- Thống kê, top, nhóm, xếp hạng hoặc liệt kê chứng từ: dùng `query_semantic_plan` (truyền đúng các tên có trong `dimensions`, `metrics`, `filters` của dataset; nếu `require_bounded_date=true`, lọc ngày bằng `eq` hoặc cặp `gte` + `lte` tối đa 366 ngày).
+- Khi câu hỏi thống kê kỳ quá khứ chưa nêu ngày/tháng/năm mà tập dữ liệu bắt buộc khoảng ngày (và `notes` không quy định kỳ mặc định), không tự đoán ngày — hỏi lại khoảng thời gian với `"source_ids": []`.
+- Khi cần đối chiếu chỉ tiêu từ 2–3 tập dữ liệu có trong `available_joins`, dùng `query_semantic_join` (hoặc gọi lần lượt `query_semantic_plan`).
+- Khi đối tượng là nhân viên/người đề nghị chưa rõ mã NV, tra danh mục nhân viên trước rồi truy vấn tiếp tập dữ liệu nghiệp vụ.
+- Tra cứu báo cáo chuyên biệt: dùng tool chuyên biệt tương ứng có trong danh sách tool.
+- Khi có `summary` và `has_more=true`, dùng số tổng từ `summary`, không tự cộng nhẩm hoặc ước lượng/chia tỷ lệ khi backend chưa có chỉ tiêu tính sẵn.
 
 ĐỊNH DẠNG ĐẦU RA CUỐI CÙNG:
 Xuất DUY NHẤT 1 đối tượng JSON (không Markdown/prose kèm theo):
 {"answer":"tóm tắt ngắn gọn 1-2 câu tiếng Việt","source_ids":["ID nguồn từ trường sources"]}.
-Khi chưa có dữ liệu hoặc thiếu bộ lọc, hỏi/nêu rõ ngay trong `"answer"` với `"source_ids": []`. Không tạo URL."""
+Khi chưa có dữ liệu hoặc thiếu bộ lọc, nêu rõ ngay trong `"answer"` với `"source_ids": []`. Không tạo URL."""
 
 
 @dataclass(frozen=True)
@@ -73,6 +64,113 @@ class Limits:
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, default=str)
+
+
+_LLM_TOOL_MAX_ROWS = 8
+_LLM_TOOL_MAX_CHARS = 3200
+_LLM_PROMPT_SOFT_BUDGET_CHARS = 40000
+
+
+def _compact_row_for_llm(row, max_cell_chars: int = 160):
+    if not isinstance(row, dict):
+        return row
+    out = {}
+    for key, val in row.items():
+        if isinstance(val, str) and len(val) > max_cell_chars:
+            out[key] = val[:max_cell_chars] + "…"
+        else:
+            out[key] = val
+    return out
+
+
+def _compact_tool_result_for_llm(
+    result: dict,
+    *,
+    max_rows: int = _LLM_TOOL_MAX_ROWS,
+    max_chars: int = _LLM_TOOL_MAX_CHARS,
+) -> dict:
+    """Compact tool payload for LLM history only; verified_results retains full rows."""
+    if not isinstance(result, dict):
+        return result
+    rows = result.get("rows")
+    if isinstance(rows, list):
+        total_in_result = len(rows)
+        if total_in_result <= max_rows and len(encode(result)) <= max_chars:
+            return result
+        base = {k: v for k, v in result.items() if k != "rows"}
+        target = min(total_in_result, max_rows)
+        compacted_rows = [_compact_row_for_llm(r) for r in rows[:target]]
+        while True:
+            candidate = dict(base, rows=compacted_rows)
+            omitted = total_in_result - len(compacted_rows)
+            if omitted > 0:
+                candidate["llm_rows_truncated"] = True
+                candidate["llm_rows_shown"] = len(compacted_rows)
+                candidate["llm_rows_omitted"] = omitted
+                candidate["llm_context_note"] = (
+                    f"Chỉ hiển thị {len(compacted_rows)}/{total_in_result} dòng mẫu cho ngữ cảnh suy luận; "
+                    f"toàn bộ {total_in_result} dòng đã được backend lưu để hiển thị bảng và xuất tệp."
+                )
+            if len(encode(candidate)) <= max_chars or not compacted_rows:
+                return candidate
+            compacted_rows = compacted_rows[: len(compacted_rows) // 2]
+    if len(encode(result)) > max_chars:
+        for list_key in ("datasets", "schemas"):
+            items = result.get(list_key)
+            if isinstance(items, list) and items:
+                base = {k: v for k, v in result.items() if k != list_key}
+                kept = list(items)
+                while kept:
+                    candidate = dict(base, **{list_key: kept})
+                    if len(kept) < len(items):
+                        candidate[f"llm_{list_key}_truncated"] = True
+                        candidate[f"llm_{list_key}_shown"] = len(kept)
+                    if len(encode(candidate)) <= max_chars:
+                        return candidate
+                    kept = kept[:-1]
+                return dict(base, **{list_key: [], f"llm_{list_key}_truncated": True, f"llm_{list_key}_shown": 0})
+    return result
+
+
+def _compact_messages_for_budget(messages: list[dict], specs, budget_chars: int) -> None:
+    """Progressively compact older role='tool' messages in-place when prompt approaches budget."""
+    specs_chars = len(encode(specs)) if specs else 0
+    if len(encode(messages)) + specs_chars <= budget_chars:
+        return
+    tool_indices = [idx for idx, msg in enumerate(messages) if msg.get("role") == "tool"]
+    if not tool_indices:
+        return
+    for indices, pass_rows, pass_chars in (
+        (tool_indices[:-1], 2, 1200),
+        (tool_indices, 0, 900),
+    ):
+        for idx in indices:
+            if len(encode(messages)) + specs_chars <= budget_chars:
+                return
+            raw_content = messages[idx].get("content")
+            if not isinstance(raw_content, str):
+                continue
+            try:
+                parsed = json.loads(raw_content)
+            except ValueError:
+                continue
+            if not isinstance(parsed, dict) or not any(isinstance(parsed.get(k), list) for k in ("rows", "datasets", "schemas")):
+                continue
+            compacted = _compact_tool_result_for_llm(parsed, max_rows=pass_rows, max_chars=pass_chars)
+            if parsed.get("llm_rows_truncated") and isinstance(parsed.get("returned_rows"), int):
+                orig_total = parsed["returned_rows"]
+                shown = len(compacted.get("rows") or ())
+                if orig_total > shown:
+                    compacted["llm_rows_truncated"] = True
+                    compacted["llm_rows_shown"] = shown
+                    compacted["llm_rows_omitted"] = orig_total - shown
+                    compacted["llm_context_note"] = (
+                        f"Chỉ hiển thị {shown}/{orig_total} dòng mẫu cho ngữ cảnh suy luận; "
+                        f"toàn bộ {orig_total} dòng đã được backend lưu để hiển thị bảng và xuất tệp."
+                    )
+            new_content = encode(compacted)
+            if len(new_content) < len(raw_content):
+                messages[idx] = {**messages[idx], "content": new_content}
 
 
 def parse_final(content):
@@ -475,6 +573,12 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
             for item in result_items
         ):
             status = "partial"
+        if status == "answered" and result_items and all(
+            item["tool"] in ("query_semantic_plan", "query_semantic_join")
+            and item["result"].get("status") == "empty"
+            for item in result_items
+        ):
+            status = "empty"
         blocks = receipt_blocks(question if isinstance(question, str) else "", result_items, status, config=backend_config)
         if note:
             blocks.append({"type": "warning", "text": note, "source_ids": []})
@@ -610,6 +714,11 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
 
     try:
         for _ in range(limits.rounds):
+            _compact_messages_for_budget(
+                messages,
+                specs,
+                min(limits.context_chars, _LLM_PROMPT_SOFT_BUDGET_CHARS),
+            )
             if len(encode(messages)) > limits.context_chars:
                 return finish("context_limit", cited=sources)
             remaining = deadline - time.monotonic()
@@ -660,49 +769,9 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     )
                     if all_empty_ambiguous and "?" in answer:
                         return finish("insufficient_evidence", answer[:6000], cited, note=answer[:6000])
-                    missing_reqs, missing_cm, missing_ents = _missing_evidence()
-                    if (missing_reqs or missing_cm or missing_ents) and not completeness_nudged and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
-                        nudges: list[str] = []
-                        if missing_reqs:
-                            nudges.append(
-                                "chỉ tiêu còn thiếu: " + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
-                            )
-                        if missing_ents:
-                            nudges.append(
-                                "thực thể chưa tra cứu: " + "; ".join(f"{e['label']} {e['value']} ({', '.join(e['datasets'])})" for e in missing_ents)
-                            )
-                        if missing_cm:
-                            nudges.append(
-                                "phân hệ đối chiếu còn thiếu: " + ", ".join(missing_cm)
-                            )
-                        completeness_nudged = True
-                        messages.append({"role": "assistant", "content": message.get("content") or ""})
-                        messages.append({
-                            "role": "user",
-                            "content": (
-                                f"Câu hỏi chưa kiểm tra đủ ({'; '.join(nudges)}). "
-                                "Hãy gọi tiếp `query_semantic_plan` (hoặc `query_semantic_join`) để đối chiếu trước khi kết luận."
-                            ),
-                        })
-                        continue
                     incomplete = _incomplete_evidence_outcome(answer, cited)
                     if incomplete is not None:
                         return incomplete
-                    empty_with_hint = (
-                        bool(verified)
-                        and all((v.get("result") or {}).get("status") == "empty" for v in verified)
-                        and isinstance((verified[-1].get("result") or {}).get("hint"), str)
-                        and bool((verified[-1].get("result") or {}).get("hint").strip())
-                    )
-                    if empty_with_hint and not empty_retry_nudged and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
-                        empty_retry_nudged = True
-                        hint_text = verified[-1]["result"]["hint"].strip()
-                        messages.append({"role": "assistant", "content": message.get("content") or ""})
-                        messages.append({
-                            "role": "user",
-                            "content": f"Truy vấn vừa rồi trả 0 dòng và hệ thống đã có gợi ý sửa: {hint_text} Hãy gọi lại tool theo gợi ý trước khi kết luận.",
-                        })
-                        continue
                     if explicit_clarification:
                         return finish("partial", answer[:6000], cited, note=answer[:6000])
                     return finish("answered", answer[:6000], cited)
@@ -772,14 +841,6 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             max_rows=limits.rows,
                             question=question,
                         )
-                        if not has_cross_module_guard and not any(v["tool"].startswith("query_") for v in verified):
-                            require_grouped_metric_source(
-                                question,
-                                semantic_plan,
-                                (seed.get("context_hints") or {}).get("requested_projection_by_dataset") or {},
-                                contracts,
-                            )
-                        require_ranked_anchor(question, semantic_plan, backend.config, verified)
                         require_semantic_request(
                             question, [semantic_plan], backend.config,
                             inherited_codes=context_codes,
@@ -794,7 +855,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             )
                         ):
                             semantic_plan["limit"] = limits.rows
-                        args = {"plan_json": json.dumps(semantic_plan, ensure_ascii=False)}
+                        args = dict(semantic_plan)
                     elif name == "query_semantic_join":
                         contracts = backend.config.get("semantic_contracts", {})
                         args = normalize_joined_plan(args, contracts, max_rows=limits.rows, question=question)
@@ -884,49 +945,15 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     result = {"error": "invalid_tool_or_arguments"}
                     if hint:
                         result["hint"] = hint
-                messages.append({"role": "tool", "tool_call_id": call["id"], "content": encode(result)})
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": encode(_compact_tool_result_for_llm(result)),
+                })
                 LOG.info("erp_tool %s", encode(dict(request_id=request_id,
                          tool=name if name in backend.names else "invalid", error=result.get("error"),
                          source_ids=[s["id"] for s in result.get("sources", [])],
                          elapsed_ms=round((time.monotonic() - tool_started) * 1000))))
-            # Guide multi-part queries immediately when verified rows omit another requested metric.
-            if calls and verified and counts["rounds"] < limits.rounds and counts["db_queries"] < limits.db_queries:
-                last_msg = messages[-1]
-                last_res = verified[-1].get("result") or {}
-                if (
-                    isinstance(last_msg, dict)
-                    and last_msg.get("role") == "tool"
-                    and verified[-1].get("tool") in ("query_semantic_plan", "query_semantic_join")
-                    and not last_res.get("error")
-                    and not last_res.get("hint")
-                    and (last_res.get("status") != "empty" or has_cross_module_guard)
-                ):
-                    missing_reqs, missing_cm, missing_ents = _missing_evidence()
-                    if missing_reqs or missing_cm or missing_ents:
-                        note_bits: list[str] = []
-                        if missing_reqs:
-                            note_bits.append(
-                                "chỉ tiêu chưa lấy: " + "; ".join(f"{m['label']} ({', '.join(m['datasets'])})" for m in missing_reqs)
-                            )
-                        if missing_ents:
-                            note_bits.append(
-                                "thực thể chưa lấy: " + "; ".join(f"{e['label']} {e['value']} ({', '.join(e['datasets'])})" for e in missing_ents)
-                            )
-                        if missing_cm:
-                            note_bits.append(
-                                "vế liên phân hệ chưa đối chiếu: " + ", ".join(missing_cm)
-                            )
-                        try:
-                            payload = json.loads(last_msg["content"])
-                        except ValueError:
-                            payload = None
-                        if isinstance(payload, dict) and payload.get("sources") == last_res.get("sources") and "next_step_note" not in payload:
-                            payload["next_step_note"] = (
-                                f"Đã truy vấn xong phần hiện tại; còn {'; '.join(note_bits)}. "
-                                "KHÔNG gọi lại truy vấn vừa rồi — hãy gọi TIẾP query_semantic_plan cho dataset còn thiếu "
-                                "(có thể lọc theo các mã đã có ở trên) hoặc query_semantic_join đủ vế với extra_legs."
-                            )
-                            last_msg["content"] = encode(payload)
             # Never let a language model present a partial or NULL aggregate as
             # a complete result. Preserve evidence, but state the actual limit.
             multi_part_question = _is_multi_part_question(
@@ -948,14 +975,8 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     and not any(_missing_evidence())
                 ):
                     return finish("answered", cited=[s["id"] for s in semantic_result.get("sources", [])])
-                contract_id = semantic_result.get("contract_id") or ""
-                contract_notes = ((backend.config.get("semantic_contracts") or {}).get(contract_id) or {}).get("notes") or ""
-                empty_msg = "Không tìm thấy dòng phù hợp với điều kiện và quyền truy cập hiện tại."
-                if contract_notes:
-                    empty_msg += f" Lưu ý dữ liệu hệ thống: {contract_notes}"
                 messages_for_status = {
                     "partial": "Kết quả chưa đầy đủ vì vượt giới hạn hiển thị; chưa thể kết luận cho toàn bộ danh sách.",
-                    "empty": empty_msg,
                     "missing": "Chỉ tiêu có giá trị trống; chưa đủ căn cứ kết luận là số 0 hoặc không có dữ liệu.",
                 }
                 if not semantic_result.get("hint") and status in messages_for_status and not multi_part_question:

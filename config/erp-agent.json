@@ -7,7 +7,7 @@
     "seconds": 120,
     "rows": 50,
     "result_chars": 32000,
-    "context_chars": 64000
+    "context_chars": 46000
   },
   "reports": [
     {

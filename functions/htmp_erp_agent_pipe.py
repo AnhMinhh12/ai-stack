@@ -49,16 +49,13 @@ def extract_question_and_history(messages: list[dict[str, Any]] | None) -> tuple
 
 
 def sanitize_reply_text(text: str) -> str:
-    """Strip leaked tool tags or CJK characters as defense-in-depth."""
+    """Strip leaked tool or reasoning tags as defense-in-depth."""
     cleaned = str(text or "")
     if not cleaned:
         return ""
     cleaned = re.sub(r"<tool_call>[\s\S]*?</tool_call>", "", cleaned)
     cleaned = re.sub(r"<tool_call>[\s\S]*$", "", cleaned)
     cleaned = re.sub(r"<(?:think|thought)>[\s\S]*?</(?:think|thought)>", "", cleaned)
-    if re.search(r"[\u4e00-\u9fff]", cleaned):
-        cleaned = re.sub(r"[^.!?\n]*[\u4e00-\u9fff][^.!?\n]*(?:[.!?：:]+|\s*)", "", cleaned)
-        cleaned = re.sub(r"^[：:,\s]+", "", cleaned)
     cleaned = re.sub(r"[ \t]+", " ", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
     return cleaned
@@ -106,12 +103,12 @@ class Pipe:
 
         base = os.getenv("HTMP_AGENT_MODEL_URL", "http://vllm:8000/v1/").rstrip("/") + "/"
         key = os.getenv("VLLM_API_KEY", "")
-        model = os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b")
+        model = os.getenv("HTMP_AGENT_MODEL", "qwen4-35b-a3b")
         payload = {
             "model": model,
             "messages": body.get("messages") or [],
             "temperature": 0,
-            "max_tokens": 256,
+            "max_tokens": 512,
             "stream": False,
         }
         try:

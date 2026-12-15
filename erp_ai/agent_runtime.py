@@ -1,9 +1,7 @@
 """Async runtime adapters; no credentials are returned or logged."""
-from collections import OrderedDict
 import json
 import os
 import re
-import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -99,7 +97,7 @@ class QwenClient:
     async def __call__(self, messages, tools):
         payload = {
             "model": self.model, "messages": messages,
-            "temperature": 0, "max_tokens": 700, "stream": False
+            "temperature": 0, "max_tokens": 2048, "stream": False
         }
         if tools:
             payload["tools"] = tools
@@ -235,9 +233,8 @@ async def answer(question, user, history=(), on_status=None, chat_id=""):
     key = os.getenv("VLLM_API_KEY", "")
     limits_obj = Limits(**config["limits"])
     grant = backend.grant(user)
-    started = time.monotonic()
     started_epoch = time.time()
-    model_name = os.getenv("HTMP_AGENT_MODEL", "qwen2.5-14b")
+    model_name = os.getenv("HTMP_AGENT_MODEL", "qwen4-35b-a3b")
     prior_state = _get_session_state(user, chat_id, history, grant)
     async with httpx.AsyncClient(base_url=base, headers={"Authorization": "Bearer " + key},
                                 timeout=float(limits_obj.seconds), follow_redirects=False, trust_env=False) as client:

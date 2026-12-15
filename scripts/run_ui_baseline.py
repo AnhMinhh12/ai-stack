@@ -31,8 +31,11 @@ def _extract_used_sources(res: dict) -> list[str]:
         r = item.get("result") or {}
         for k in ("contract_id", "report_id", "dataset"):
             v = r.get(k)
-            if v and v not in found:
-                found.append(str(v))
+            if v:
+                for part in str(v).split("+"):
+                    part = part.strip()
+                    if part and part not in found:
+                        found.append(part)
         tool = str(item.get("tool") or "")
         if tool.startswith("query_") and tool not in ("query_semantic_plan", "query_semantic_join", "query_allowed_records"):
             rep = tool[len("query_"):]
@@ -217,7 +220,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--suite", default=str(ROOT / "docs/evidence/UI-BASELINE-V1/suite-v1-36.json"))
     parser.add_argument("--model-url", default="http://vllm:8000/v1/")
-    parser.add_argument("--model", default="qwen2.5-14b")
+    parser.add_argument("--model", default="qwen4-35b-a3b")
     parser.add_argument("--erp-user-id", type=int, default=78)
     parser.add_argument("--out", default="")
     parser.add_argument("--case", action="append", default=[])

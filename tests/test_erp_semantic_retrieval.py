@@ -24,7 +24,7 @@ class SemanticRetrievalTests(unittest.IsolatedAsyncioTestCase):
                 raise AssertionError('search must not query database')
             backend = ReportBackend(root, {'reports': [report('one', 'one.json'), report('two', 'two.json')], 'knowledge': []},
                                     {'u': {'erp_user_id': 1, 'reports': ['one']}}, db)
-            result = await backend.execute('search_schema', {'query': 'người mua'}, {'id': 'u'}, Limits())
+            result = backend.retrieve('người mua', {'id': 'u'})
             self.assertEqual([s['id'] for s in result['schemas']], ['one'])
             encoded = json.dumps(result, ensure_ascii=False)
             self.assertNotIn('secret', encoded)

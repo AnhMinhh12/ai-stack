@@ -60,6 +60,7 @@ _NON_MATERIAL_CODES = frozenset({
     "SO1", "TO2", "PO1", "PR0", "PR1", "SQ1", "BG0", "PD1", "PD2",
     "RQ1", "RQ2", "HDA", "HDF", "YCN", "PXC", "PXA", "PXB", "PND", "PNF",
     "DNV", "DXV", "QLT", "ECN", "IQC", "PQC", "WOMS",
+    "KK0", "KK1", "FA1", "IPL", "PSR", "QCC",
     "CT64", "CT70", "CT77", "CT81", "CT91", "CT94", "CT96",
     "CT70BSP", "CT96LO", "CT61TG", "PH64", "PH77", "PH81", "PH91", "PH94", "PH96",
     "3SERP",
@@ -120,11 +121,10 @@ def extract_entities(text: str) -> dict[str, str]:
                 machine_code = candidate
             continue
         # Warehouse check: if code starts with KHO or is a known warehouse code, it is ma_kho
-        if candidate.startswith("KHO") or candidate in KNOWN_WAREHOUSES or re.search(r"\b(?:kho|o\s*kho|ở\s*kho|tai\s*kho|tại\s*kho|ở|tai|tại)\s*[:#-]?\s*$", value[:m.start()], re.I):
-            if candidate.startswith("KHO") or candidate in KNOWN_WAREHOUSES:
-                if not warehouse_code:
-                    warehouse_code = candidate
-                continue
+        if candidate.startswith("KHO") or candidate in KNOWN_WAREHOUSES:
+            if not warehouse_code:
+                warehouse_code = candidate
+            continue
         cand_parts = candidate.split("/")
         if (
             candidate in _NON_MATERIAL_CODES
@@ -159,7 +159,9 @@ def extract_entities(text: str) -> dict[str, str]:
         )
     )
     if not matched_ma_vt:
-        clean_val = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?(?:\s+\d{1,2}\s+thg\s+\d{1,2}(?:\s+\d{4})?)?\b", "", value, flags=re.I)
+        clean_val = DOCUMENT.sub("", value)
+        clean_val = TRANSACTION.sub("", clean_val)
+        clean_val = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?(?:\s+\d{1,2}\s+thg\s+\d{1,2}(?:\s+\d{4})?)?\b", "", clean_val, flags=re.I)
         clean_val = re.sub(r"\b(?:\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2})\b", "", clean_val)
         num_search = re.search(r"\b(\d{6,})\b", clean_val)
         if num_search:

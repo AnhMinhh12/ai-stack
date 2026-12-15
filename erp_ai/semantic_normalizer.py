@@ -175,7 +175,7 @@ def _coerce_leaf_filter(
             norm["value"] = cleaned_in[:50]
     elif fdef is not None:
         allowed_ops = fdef.get("ops", [])
-        if not in_or_group and op == "eq" and "contains" in allowed_ops and ("eq" not in allowed_ops or str(field).endswith("_name")):
+        if not in_or_group and op == "eq" and "contains" in allowed_ops and "eq" not in allowed_ops:
             norm["op"] = "contains"
         norm["value"] = _resolve_value_alias(norm.get("value"), fdef, c_aliases)
     return norm
@@ -226,7 +226,7 @@ def _coerce_filters(
                 if _is_wildcard_filter(val, fdef):
                     continue
                 allowed_ops = fdef.get("ops", [])
-                use_contains = "contains" in allowed_ops and ("eq" not in allowed_ops or str(field).endswith("_name"))
+                use_contains = "contains" in allowed_ops and "eq" not in allowed_ops
                 op = "contains" if use_contains else "eq"
                 converted.append({"field": field, "op": op, "value": _resolve_value_alias(val, fdef, c_aliases)})
         return converted
@@ -306,15 +306,6 @@ def normalize_semantic_plan(
         out["metrics"] = []
 
     out["filters"] = _coerce_filters(out.get("filters"), filter_defs, contract_value_aliases)
-    document_type = contract.get("document_type") if approved else None
-    if document_type and isinstance(out["filters"], list) and is_document_type_label(question, document_type):
-        out["filters"] = [
-            item for item in out["filters"] if not (
-                isinstance(item, dict) and item.get("op") == "eq" and item.get("field") in filter_defs
-                and filter_defs[item["field"]].get("type") == "text" and item.get("field") != "doc_type"
-                and normalize_text(str(item.get("value", ""))) == normalize_text(document_type)
-            )
-        ]
     named_filters = explicit_named_filter_group(question, contract) if question and approved else None
     if named_filters and isinstance(out["filters"], list):
         named_fields = {leaf["field"] for leaf in _iter_leaf_filters(named_filters)}
@@ -333,24 +324,6 @@ def normalize_semantic_plan(
         out["limit"] = int(raw_limit.strip())
     elif raw_limit is None:
         out.pop("limit", None)
-
-    if question and isinstance(out["filters"], list):
-        top_match = _TOP_N.search(question)
-        if top_match:
-            top_n = top_match.group(1)
-            explicit_code = re.search(rf"(?:mã|ma|lỗi|loi|code|số|so)\s*[:#=-]?\s*{re.escape(top_n)}\b", question, re.I)
-            if not explicit_code:
-                out["filters"] = [
-                    f for f in out["filters"]
-                    if not (
-                        isinstance(f, dict)
-                        and f.get("op") == "eq"
-                        and str(f.get("value", "")).strip() == top_n
-                        and str(f.get("field", "")) != "day"
-                    )
-                ]
-                if "limit" not in out and top_n.isdigit():
-                    out["limit"] = min(max_rows, max(1, int(top_n)))
 
     if out.get("limit") is None:
         out["limit"] = min(50, max_rows)

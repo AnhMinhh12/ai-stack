@@ -1,87 +1,66 @@
-# Kiến trúc ERP AI Query Engine (HTMP AI Stack)
+# Kiến trúc & Lộ trình Trợ lý ERP/MES AI (HTMP AI Stack)
 
-> **Cập nhật:** 08/12/2026
+> **Cập nhật:** 15/12/2026
 > **Nguyên tắc cốt lõi:** *AI linh hoạt ở ngôn ngữ, backend cứng ở nghiệp vụ, quyền và dữ liệu.*
 
 ---
 
 ## 1. Mục tiêu và ranh giới trách nhiệm
 
-Hệ thống chatbot ERP/MES dùng cho **Fast ERP 3S & MES HTMP** (`3SERP_HTMP_DATA`) được thiết kế theo hướng **Semantic Query Engine** có hợp đồng dữ liệu rõ ràng — **không** để LLM viết SQL tự do và **không** nhồi quy tắc nghiệp vụ đặc thù theo từng câu hỏi vào prompt hay code Python.
+Hệ thống chatbot ERP/MES cho **Fast ERP 3S & MES HTMP** (`3SERP_HTMP_DATA`) vận hành theo mô hình **Semantic Query Engine** có hợp đồng dữ liệu xác định — **không** sinh SQL tự do và **không** nhồi nhánh `if/else` đặc thù theo tên dataset/report trong code Python.
 
-- **LLM (`qwen2.5-14b` trên vLLM)** chỉ phụ trách:
-  - Hiểu câu hỏi tiếng Việt/hội thoại nhiều lượt (`"phiếu này"`, `"kho đó"`, `"tháng trước"`).
-  - Gọi tool semantic với tham số có cấu trúc (`dataset`, `filters`, `dimensions`, `metrics`, `limit`) hoặc gọi báo cáo tham số hóa đã duyệt.
-  - Trình bày dựa đúng trên kết quả đã kiểm chứng từ backend.
-- **Backend Python (`erp_ai/`) & cấu hình (`config/`)** sở hữu hoàn toàn:
-  - Nguồn bảng/view/JOIN chuẩn, cột ngày nghiệp vụ (ví dụ `ct91.ngay_yc` *Ngày nhận hàng* khác `ph91.ngay_ct` *Ngày lập*), công thức chỉ tiêu và `non_summable`.
-  - Phân quyền dữ liệu theo vai trò (`role_scope` trong [`config/erp-grant-profiles.json`](file:///home/admin/ai-stack/config/erp-grant-profiles.json)) và adapter PostgreSQL chỉ đọc.
-  - Chuẩn hóa DSL, ràng buộc ngữ cảnh/thực thể, giới hạn hiệu năng và phát hiện kết quả rỗng/bị cắt/mơ hồ/lỗi.
+- **LLM (`Qwen/Qwen4-35B-A3B-FP8`, served `qwen4-35b-a3b` trên vLLM):** hiểu câu hỏi tiếng Việt tự nhiên/đa lượt, chọn tool semantic hoặc báo cáo chuyên biệt đã cấp quyền, và tóm tắt dựa đúng trên kết quả đã xác minh.
+- **Backend Python (`erp_ai/`) & cấu hình (`config/`):** sở hữu nguồn bảng/JOIN chuẩn, cột ngày nghiệp vụ, công thức chỉ tiêu, phân quyền `role_scope` (**7 role phòng ban** tại [`config/erp-grant-profiles.json`](../config/erp-grant-profiles.json)), adapter PostgreSQL chỉ đọc (`TRANSACTION READ ONLY`, `statement_timeout`), chuẩn hóa DSL `AND`/`OR`, phiên hội thoại trên Redis và xuất tệp XLSX/DOCX/PDF.
 
 ---
 
-## 2. Pipeline xử lý chuẩn cho `htmp-erp-agent-staging`
+## 2. Pipeline xử lý hiện hành (`htmp-erp-agent-staging`)
 
 ```text
 Câu hỏi + lịch sử Open WebUI
-  -> functions/htmp_erp_agent_pipe.py
-  -> erp_ai/agent_runtime.py (vLLM qwen2.5-14b + read-only ERP PG adapter)
-  -> context_hints.resolve_turn_context() + entities.py
-  -> semantic_retriever.py (Hybrid RRF: BM25 + 3SERP metadata + grain_cues + Qdrant BAAI/bge-m3)
-  -> agent.py (bounded tool-calling loop) + agent_backend.py
-  -> semantic_normalizer.py + semantic_request.py (DSL validation + khóa vai trò thực thể + đủ chỉ tiêu)
-  -> semantic_query.py / sql/erp-reports/ (SQL tham số hóa + allowlist + role_scope)
-  -> semantic_executor.py (giới hạn hiển thị 50 dòng, tổng tập đủ, has_more)
-  -> validator.py + presentation.py + rich_ui.py + export_files.py
+  -> functions/htmp_erp_agent_pipe.py (Pipe trực tiếp, title_generation cục bộ, export_delivery)
+  -> erp_ai/agent_runtime.py (vLLM qwen4-35b-a3b + Redis SessionStateStore + read-only ERP PG)
+  -> erp_ai/context_hints.py (resolve_turn_context, result_entities) + erp_ai/entities.py
+  -> erp_ai/semantic_retriever.py (Hybrid RRF: BM25 + 3SERP metadata + Qdrant BAAI/bge-m3)
+  -> erp_ai/agent.py + erp_ai/agent_backend.py (bounded tool-calling loop, ACL)
+  -> erp_ai/semantic_normalizer.py + erp_ai/semantic_request.py (DSL AND/OR, tháng/kỳ, đa tiền tệ, ĐVT)
+  -> erp_ai/semantic_query.py / sql/erp-reports/ (SQL tham số hóa + allowlist + role_scope)
+  -> erp_ai/semantic_executor.py (xem trước tối đa 50 dòng, total_rows, has_more)
+  -> erp_ai/validator.py + presentation.py + rich_ui.py + export_files.py
+  -> erp_ai/observability.py (Langfuse v2 trace)
 ```
 
 ---
 
 ## 3. Các tầng bảo vệ cốt lõi
 
-### 3.1. Hợp đồng dữ liệu khai báo tập trung
-
-- [`config/erp-semantic-model.json`](file:///home/admin/ai-stack/config/erp-semantic-model.json) định nghĩa **69 Fact**, **15 Entity** dùng chung và **225 trường trong `field_catalog`** (`request_aliases`, `grain_cues`, `dimensions`, `metrics`, `value_aliases`, `alternate_date_field`, `max_date_span_days`), được [`erp_ai/semantic_model.py`](file:///home/admin/ai-stack/erp_ai/semantic_model.py) biên dịch đồng bộ vào [`config/erp-agent.json`](file:///home/admin/ai-stack/config/erp-agent.json).
-- Mở rộng nghiệp vụ mới ưu tiên thực hiện bằng khai báo metadata/hợp đồng dữ liệu hoặc báo cáo SQL tham số hóa (`config/erp-reports/` + `sql/erp-reports/`) sau khi đối chiếu màn 3SERP thật; không thêm `if/else` đặc thù theo tên dataset/report trong code Python.
-
-### 3.2. Ngữ cảnh hội thoại, khóa vai trò và tính mơ hồ
-
-- [`erp_ai/context_hints.py`](file:///home/admin/ai-stack/erp_ai/context_hints.py) (`resolve_turn_context()`): câu hỏi độc lập không mang mã thực thể mới hay hồi chỉ không tự kế thừa thực thể/ngày từ lượt trước; cụm `"tất cả ..."` tự động nới lỏng bộ lọc thực thể hẹp trước đó.
-- [`erp_ai/semantic_request.py`](file:///home/admin/ai-stack/erp_ai/semantic_request.py): giữ nguyên ràng buộc tháng tường minh (`require_explicit_month`), trích vai trò thực thể tường minh trong câu (`explicit_code_filters`), và kiểm tra đủ cặp chỉ tiêu khi người dùng hỏi nhiều chỉ tiêu cùng lúc (`missing_turn_metrics`).
-- [`erp_ai/agent_backend.py`](file:///home/admin/ai-stack/erp_ai/agent_backend.py): dò chéo bộ lọc rỗng luôn giữ nguyên toàn bộ bộ lọc còn lại (bao gồm nhóm `OR`), tôn trọng khóa vai trò thực thể tường minh, và trả gợi ý mơ hồ thay vì tự đổi cột định danh khi mã khớp nhiều loại.
-
-### 3.3. Tính toàn vẹn DSL & SQL Guard
-
-- [`erp_ai/semantic_normalizer.py`](file:///home/admin/ai-stack/erp_ai/semantic_normalizer.py): kiểm tra cấu trúc và giới hạn nhánh DSL (`AND` / `OR` `any` / `not`) **trước** chuẩn hóa; không tự biến đổi hoặc cắt bớt nhánh làm sai nghĩa điều kiện.
-- [`erp_ai/semantic_query.py`](file:///home/admin/ai-stack/erp_ai/semantic_query.py): biên dịch SQL thuần parameterized từ allowlist, hỗ trợ JOIN 2–3 chiều an toàn (`query_semantic_join` với `extra_legs`, chống tổ hợp chiều `limit<=3`), giới hạn khoảng ngày cho bảng lớn (`max_date_span_days`) và áp bộ lọc quyền `role_scope`.
-- Kết nối DB chỉ dùng tài khoản chỉ đọc, `TRANSACTION READ ONLY`, `statement_timeout` và rollback an toàn.
-
-### 3.4. Chuẩn hóa trạng thái phản hồi
-
-Backend và lớp trình bày ([`erp_ai/presentation.py`](file:///home/admin/ai-stack/erp_ai/presentation.py), [`erp_ai/validator.py`](file:///home/admin/ai-stack/erp_ai/validator.py)) tách biệt rõ các trạng thái:
-
-| Trạng thái | Ý nghĩa |
-| --- | --- |
-| `complete` / `answered` | Tool semantic đã trả đủ tập theo yêu cầu và agent đã có căn cứ trả lời |
-| `missing` | Chỉ tiêu trả NULL hoặc thiếu giá trị, giữ riêng với số 0 |
-| `empty` | Truy vấn hợp lệ trả 0 dòng (hiển thị đúng bộ lọc đã áp, không tự bịa số liệu) |
-| `partial` | Vượt ngưỡng hiển thị 50 dòng (`has_more=true`, `total_rows`) hoặc thiếu chỉ tiêu |
-| `ambiguous` / `insufficient_evidence` | Câu hỏi hoặc mã thực thể khớp nhiều cách hiểu hợp lệ, cần hỏi lại |
-| `dataset_forbidden` | Ngoài phạm vi quyền của `role_scope` |
-| `db_error` | Lỗi/timeout DB — không bao giờ đánh tráo thành `empty` ("không có dữ liệu") |
+- **Hợp đồng dữ liệu khai báo tập trung:** [`config/erp-semantic-model.json`](../config/erp-semantic-model.json) định nghĩa **69 Fact + 15 Entity + 225 trường `field_catalog`**, biên dịch qua [`erp_ai/semantic_model.py`](../erp_ai/semantic_model.py) sang [`config/erp-agent.json`](../config/erp-agent.json) cùng **65 báo cáo tra cứu** (bao gồm 44 màn MES/QC trong phạm vi `IT.ERP`).
+- **Ngữ cảnh hội thoại & Redis Session State:** [`erp_ai/session_store.py`](../erp_ai/session_store.py) lưu trạng thái phiên (`result_entities`, `top_rows`, TTL 2 giờ) vào Redis, khóa cô lập theo `(user_hash, chat_hash, grant_hash)` có fallback RAM; hỗ trợ hồi chỉ nhiều chứng từ (`op="in"` trên `document_key_filters`).
+- **Tính toàn vẹn DSL & SQL Guard:** [`erp_ai/semantic_normalizer.py`](../erp_ai/semantic_normalizer.py) và [`erp_ai/semantic_query.py`](../erp_ai/semantic_query.py) kiểm tra DSL `AND`/`OR` (`any`), tự bơm `unit_dimension` chống cộng gộp lệch ĐVT, khóa `material_role` (`product` vs `component`), hỗ trợ JOIN 2–3 chiều (`query_semantic_join` + `extra_legs`), và giới hạn khoảng ngày (`max_date_span_days`).
+- **Chuẩn hóa trạng thái phản hồi:** tách rõ `answered`, `partial` (vượt 50 dòng xem trước hoặc thiếu vế đối chiếu), `empty` (0 dòng — giữ riêng với lỗi và số 0), `missing` (NULL), `insufficient_evidence`, `forbidden`, `db_error` / `backend_error`.
+- **Phạm vi bảng & xuất tệp:** bảng xem trước trong chat, Word và PDF tối đa 50 dòng (Word/PDF tự chọn trang ngang A4 từ 7 cột, A3 ngang từ 10 cột). Với 1 bảng semantic đã xác minh và có grant đích danh, Excel mở rộng tối đa 200 dòng (riêng `warehouse_empty_locations` tối đa 5.000 dòng). Tách biệt rõ giữa bảng tra cứu và bản in gốc 3SERP (Crystal Reports `.rpt` server-side).
 
 ---
 
-### 3.5. Phạm vi bảng và file tải xuống
+## 4. Lộ trình mở rộng kiến trúc (A → D)
 
-Mỗi bảng semantic trong chat, Word và PDF dùng tối đa 50 dòng xem trước. Với một bảng semantic đã xác minh, Excel mở rộng khi yêu cầu phù hợp và có grant đích danh. Trần thông thường là 200 dòng. Hợp đồng `warehouse_empty_locations` cho phép tối đa 5.000 dòng khi người dùng yêu cầu xuất đầy đủ. Truy vấn lại phải giữ cùng hợp đồng, danh tính, bộ lọc, số dòng và phần xem trước. Bản 08/12 đã khớp Excel 3.390 mã vị trí trống với SQL. [Bằng chứng](ERP_MES_COVERAGE.md)
+Khung mở rộng ưu tiên hoàn thiện độ đúng ERP/MES (**Track A**) trên cấu trúc module sẵn sàng cho hệ sinh thái đa kỹ năng (**Track D**):
 
-## 4. Tiêu chuẩn kiểm thử hồi quy tối thiểu
+```mermaid
+flowchart TB
+    UI["Open WebUI (Pipe trực tiếp, Rich UI, File Export)"]
+    UI --> H["Agent Harness (agent.py, Budget, Delivery Verification)"]
+    H --> M["Redis Session & Context Layer (session_store.py, context_hints.py)"]
+    H --> G["Model Gateway (vLLM Qwen4-35B-A3B-FP8)"]
+    H --> S["Skill Registry có ACL (skill_registry.py)"]
+    S --> S1["Skill 1: ERP/MES Read-Only (69 Contracts + 65 Reports) — Đang chạy"]
+    S --> S2["Skill 2: Internal Document RAG (Qdrant + BGE-M3 + ACL) — Kế tiếp"]
+    S --> S3["Skill 3: Python / Excel Sandbox (cô lập, không mạng) — Kế tiếp"]
+    S --> S4["Skill 4: Web Search / MCP (whitelist & quyền) — Kế hoạch"]
+    S --> V["Verification & Presentation Engine"]
+    V --> O["Observability & Eval (Langfuse v2 + Golden 219 + UI Baseline)"]
+```
 
-Mọi thay đổi đối với lớp hiểu câu hỏi, DSL hoặc hợp đồng dữ liệu phải kiểm chứng đồng bộ:
-
-1. Biến thể câu hỏi tiếng Việt cho cùng nghiệp vụ và cùng cấp dữ liệu (dòng xuất bán, lô, serial, danh mục, OEE...).
-2. Mã vật tư/khách hàng/kho/máy/khuôn chứa chữ, số, dấu `-` và trường hợp 1 mã khớp nhiều vai trò.
-3. Nhóm điều kiện `OR` (`any`), nhiều điều kiện trên cùng trường và từ chối nhóm rỗng/vượt giới hạn.
-4. Hội thoại đa lượt: kế thừa đúng hồi chỉ, thay đổi thực thể/ngày, mở rộng `"tất cả ..."`, và cô lập hoàn toàn khi đổi sang câu độc lập không có mã mới.
-5. Phân quyền `role_scope` (7 phòng ban), trạng thái `0` dòng, lỗi/timeout DB, dữ liệu bị cắt (`partial` > 50 dòng), và đối chiếu tập dòng `scoped_sql_reference` trên DB chỉ đọc.
+- **Giai đoạn 1 (Đã khóa nền 15/12):** chuẩn hóa Pipe, hồi chỉ nhiều chứng từ (`PR-01 → PR-02`), tách trạng thái `export_delivery`, nghiệm thu UI thật 6/6 tệp XLSX/DOCX/PDF, chốt ranh giới bản in gốc `.rpt`, dựng bộ 36 ca Baseline UI ([suite-v1-36.json](evidence/UI-BASELINE-V1/suite-v1-36.json)).
+- **Giai đoạn 2 (Đang triển khai):** đã hoàn thành `SessionStateStore` trên Redis và khung [`erp_ai/skill_registry.py`](../erp_ai/skill_registry.py) (`erp_mes_readonly` là Skill #1). Tiếp theo: cắm Skill Document RAG có ACL và Python Analysis Sandbox cô lập.
+- **Giai đoạn 3 (Đã hoàn tất chuyển đổi 15/12):** benchmark A/B `Qwen2.5-14B` vs `Qwen4-35B-A3B-FP8` trên GB10, chuyển chính thức staging sang `Qwen4-35B-A3B-FP8` (`87/121 GiB` RAM, trống `34 GiB`), gỡ bỏ workaround cũ của 14B giúp đạt **27/36 (`75,0%`)**, `p50 = 12,16 s`, `p95 = 35,63 s`.

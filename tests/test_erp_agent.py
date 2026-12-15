@@ -300,7 +300,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         spec = importlib.util.spec_from_file_location('agent_pipe', ROOT / 'functions/htmp_erp_agent_pipe.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        cleaned = module.sanitize_reply_text('OK.<tool_call>{"name":"x"}</tool_call>\n瞬间测试')
+        cleaned = module.sanitize_reply_text('OK.<tool_call>{"name":"x"}</tool_call><think>internal</think>')
         self.assertEqual(cleaned, 'OK.')
         profile = json.loads((ROOT / 'config/htmp-erp-agent-profile.json').read_text())
         self.assertEqual([f['id'] for f in profile['functions']], ['htmp_erp_agent_pipe'])
@@ -679,5 +679,90 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res['status'], 'partial')
         self.assertTrue(res['session_state'].get('result_truncated'))
         self.assertNotIn('result_entities', res['session_state'])
+
+    async def test_large_tool_result_is_compacted_for_llm_while_preserving_verified_rows(self):
+        async def db(*args):
+            return [
+                {
+                    'ln': i,
+                    'ma_vt': f'QM4-{i:04d}-000',
+                    'ten_vt': f'Linh kien nhua mau so {i} ' + ('X' * 60),
+                    'so_luong': i * 10,
+                }
+                for i in range(1, 21)
+            ]
+
+        self.backend.db = db
+        result = await self.run_script(
+            [{'tool_calls': [call()]}, self.final],
+            limits=Limits(rows=50, result_chars=32000, context_chars=42000),
+        )
+        self.assertEqual(result['status'], 'answered')
+        # Backend verified_results must retain all 20 rows for Rich UI and exports.
+        self.assertEqual(len(result['verified_results'][0]['result']['rows']), 20)
+        # Tool message sent back to LLM must be compacted within budget with explicit metadata.
+        tool_msg = self.model_calls[1][-1]
+        self.assertEqual(tool_msg['role'], 'tool')
+        self.assertLessEqual(len(tool_msg['content']), 3200)
+        payload = json.loads(tool_msg['content'])
+        self.assertTrue(payload.get('llm_rows_truncated'))
+        self.assertLessEqual(len(payload['rows']), 8)
+        self.assertEqual(payload['llm_rows_shown'] + payload['llm_rows_omitted'], 20)
+        self.assertEqual(payload['returned_rows'], 20)
+        self.assertTrue(payload.get('sources'))
+
+    async def test_multi_round_tool_history_compacts_older_tool_messages_within_budget(self):
+        call_idx = 0
+
+        async def db(*args):
+            nonlocal call_idx
+            call_idx += 1
+            return [
+                {'ln': i, 'ma_vt': f'MAT{call_idx}-{i:03d}', 'mo_ta': 'M' * 80, 'so_luong': i}
+                for i in range(1, 21)
+            ]
+
+        self.backend.db = db
+        c1 = call(args=dict(ARGS, material='MAT-A'), ident='c1')
+        c2 = call(args=dict(ARGS, material='MAT-B'), ident='c2')
+        c3 = call(args=dict(ARGS, material='MAT-C'), ident='c3')
+        # Choose a tight context_chars so round 3/4 requires progressive compaction of older tool results.
+        result = await self.run_script(
+            [
+                {'tool_calls': [c1]},
+                {'tool_calls': [c2]},
+                {'tool_calls': [c3]},
+                self.final,
+            ],
+            limits=Limits(rounds=6, tools=10, db_queries=6, rows=50, result_chars=32000, context_chars=9600),
+        )
+        self.assertEqual(result['status'], 'answered')
+        self.assertEqual(len(result['verified_results']), 3)
+        for item in result['verified_results']:
+            self.assertEqual(len(item['result']['rows']), 20)
+        # In the final model call, the oldest tool message should have been compacted further.
+        final_tool_msgs = [m for m in self.model_calls[-1] if m.get('role') == 'tool']
+        self.assertEqual(len(final_tool_msgs), 3)
+        oldest_payload = json.loads(final_tool_msgs[0]['content'])
+        self.assertLessEqual(len(oldest_payload['rows']), 2)
+        self.assertTrue(oldest_payload.get('sources'))
+
+    def test_compact_tool_result_handles_non_row_dataset_catalog_payload(self):
+        from erp_ai.agent import _compact_tool_result_for_llm, encode
+        big = {
+            'datasets': [
+                {'id': f'ds_{i}', 'title': f'Dataset {i}', 'notes': 'N' * 600}
+                for i in range(10)
+            ],
+            'sources': [],
+        }
+        compacted = _compact_tool_result_for_llm(big, max_chars=2500)
+        self.assertLessEqual(len(encode(compacted)), 2500)
+        self.assertTrue(compacted.get('llm_datasets_truncated'))
+        self.assertGreater(len(compacted['datasets']), 0)
+        self.assertLess(len(compacted['datasets']), 10)
+        # Original payload must remain untouched.
+        self.assertEqual(len(big['datasets']), 10)
+
 
 if __name__ == '__main__': unittest.main()

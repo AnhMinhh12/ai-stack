@@ -1,14 +1,16 @@
 # RUNBOOK TRIỂN KHAI VÀ VẬN HÀNH LOCAL AI STACK
 
-> Cập nhật: **2026-12-08**
+> Cập nhật: **2026-12-15**
 >
 > Trạng thái: **P0 còn mở; chưa được phép qua production gate toàn công ty**
 >
-> Bối cảnh và kiến trúc: [`README.md`](./README.md)
+> Bối cảnh và kiến trúc: [`README.md`](./README.md) · [`docs/erp.md`](./docs/erp.md)
 
-## Trạng thái ERP staging ngày 08/12/2026
+## Trạng thái ERP staging & cấu hình máy chủ (15/12/2026)
 
-`htmp-erp-agent-staging` trỏ đến Pipe `htmp_erp_agent_pipe` đang hoạt động và dùng `qwen2.5-14b`. Kiểm tra runtime ghi nhận Open WebUI, vLLM và Qdrant healthy, chỉ mục `htmp_erp_semantic_catalog` có 69 điểm và cấu hình Open WebUI có 0 grant ERP đích danh sau nghiệm thu. Bản 69 hợp đồng có 174 ca Golden dry-run đạt và ba ca vị trí trống khớp SQL qua Open WebUI với grant tạm. Mốc live toàn bộ 156/173 thuộc bản 68 hợp đồng. [Kết quả ERP/MES](docs/ERP_MES_COVERAGE.md)
+- **Phần cứng NVIDIA GB10:** 20 lõi ARM (Cortex-X925/A725), **121,7 GiB Unified Memory** (LPDDR5X dùng chung CPU/GPU), 3,7 TB NVMe SSD (Ubuntu 24.04.4 LTS ARM64, CUDA 13.0), LAN `192.168.31.10` (Nginx :80/:443), Tailscale `100.112.176.35`.
+- **Runtime staging:** `htmp-erp-agent-staging` chạy Pipe `htmp_erp_agent_pipe` với **`Qwen/Qwen4-35B-A3B-FP8`** (served `qwen4-35b-a3b`, `--gpu-memory-utilization 0.62`, `--max-model-len 16384`, `--max-num-seqs 12`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`, `reasoning_effort=low`, `HF_HUB_OFFLINE=1`), `SessionStateStore` trên Redis, Qdrant `BAAI/bge-m3` (69 điểm), PostgreSQL ERP chỉ đọc, Langfuse v2 (`127.0.0.1:3001`). RAM thực tế `87/121 GiB` (trống `34 GiB`).
+- **Kiểm chứng:** **69 hợp đồng semantic + 65 báo cáo + 7 role**, **158/158 unit test**, **219/219 Golden dry-run**, **27/36 (`75,0%`, `p50=12,16 s`)** live Baseline UI trên `Qwen4-35B-A3B-FP8`. [Kết quả ERP/MES](docs/ERP_MES_COVERAGE.md)
 
 ## 1. Quy tắc vận hành
 
