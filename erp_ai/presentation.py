@@ -696,9 +696,19 @@ def receipt_blocks(question, verified, status, *, config=None):
         ),
         default=-1,
     )
+    last_python_idx = max(
+        (idx for idx, item in enumerate(verified) if item.get("tool") == "run_python_analysis"),
+        default=-1,
+    )
     blocks = []
     for idx, item in enumerate(verified):
         tool_name = str(item.get("tool") or "")
+        if tool_name == "run_python_analysis":
+            if idx != last_python_idx:
+                continue
+            from .python_sandbox_skill import PythonAnalysisSandboxSkill
+            blocks.extend(PythonAnalysisSandboxSkill().present(item.get("result") or {}))
+            continue
         if tool_name in ("query_semantic_plan", "query_semantic_join"):
             if idx < last_non_empty_sem and not (item.get("result") or {}).get("rows") and (item.get("result") or {}).get("hint"):
                 continue

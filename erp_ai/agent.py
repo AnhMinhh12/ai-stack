@@ -34,6 +34,7 @@ QUY TẮC CHỌN TOOL:
 - Khi đối tượng là nhân viên/người đề nghị chưa rõ mã NV, tra danh mục nhân viên trước rồi truy vấn tiếp tập dữ liệu nghiệp vụ.
 - Tra cứu báo cáo chuyên biệt: dùng tool chuyên biệt tương ứng có trong danh sách tool.
 - Hỏi về quy trình nội bộ, ISO, SOP, hướng dẫn công việc hoặc quy định phòng ban: dùng `search_internal_docs` (nếu có trong danh sách tool) và trích dẫn đúng tên tài liệu/trang.
+- Khi cần tính tỷ lệ %, Pareto, so sánh kỳ hoặc thống kê định lượng trên bảng ERP đã truy vấn mà backend chưa có sẵn chỉ tiêu: dùng `run_python_analysis` (nếu có trong danh sách tool), không tự tính nhẩm.
 - Khi có `summary` và `has_more=true`, dùng số tổng từ `summary`, không tự cộng nhẩm hoặc ước lượng/chia tỷ lệ khi backend chưa có chỉ tiêu tính sẵn.
 
 ĐỊNH DẠNG ĐẦU RA CUỐI CÙNG:
@@ -769,7 +770,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             return finish("insufficient_evidence")
                     # Schema and documentation can guide the lookup but do not
                     # establish that operational ERP records or authorized internal docs were retrieved.
-                    if not any(s.startswith(("records:", "doc:")) for s in cited):
+                    if not any(s.startswith(("records:", "doc:", "sandbox:")) for s in cited):
                         return finish("insufficient_evidence", cited=cited)
                     all_empty_ambiguous = bool(verified) and all(
                         (v.get("result") or {}).get("status") == "empty"
@@ -798,7 +799,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                                 except ValueError:
                                     pass
                             tool_sources = [s["id"] for v in verified for s in v.get("result", {}).get("sources", []) if s.get("id") in sources]
-                            record_sources = [s for s in tool_sources if s.startswith(("records:", "doc:"))]
+                            record_sources = [s for s in tool_sources if s.startswith(("records:", "doc:", "sandbox:"))]
                             if record_sources:
                                 incomplete = _incomplete_evidence_outcome(content, record_sources[:3])
                                 if incomplete is not None:
@@ -905,11 +906,22 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         return finish("timeout", cited=sources)
+                    verified_tables = {}
+                    for v_idx, v_item in enumerate(verified):
+                        v_rows = (v_item.get("result") or {}).get("rows")
+                        if isinstance(v_rows, list) and v_rows:
+                            verified_tables[f"t{v_idx}"] = v_rows
+                            cid = str((v_item.get("result") or {}).get("contract_id") or v_item.get("tool") or "").strip()
+                            if cid:
+                                verified_tables[cid] = v_rows
                     async with asyncio.timeout(remaining):
                         try:
-                            result = await backend.execute(name, args, user, limits, question=question)
+                            result = await backend.execute(name, args, user, limits, question=question, verified_tables=verified_tables)
                         except TypeError:
-                            result = await backend.execute(name, args, user, limits)
+                            try:
+                                result = await backend.execute(name, args, user, limits, question=question)
+                            except TypeError:
+                                result = await backend.execute(name, args, user, limits)
                     if time.monotonic() >= deadline:
                         return finish("timeout", cited=sources)
                     if len(encode(result)) > limits.result_chars:
@@ -973,7 +985,12 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                 verified=verified,
                 config=backend_config,
             )
+            _wants_python_step = any(
+                tok in _fold_text(question if isinstance(question, str) else "")
+                for tok in ("python", "pareto", "ty trong", "phan tram", "%", "so sanh ky")
+            ) and any(s.get("function", {}).get("name") == "run_python_analysis" for s in (specs or ()))
             if (len(calls) == 1 and len(verified) == 1
+                    and not _wants_python_step
                     and verified[0]["tool"] in ("query_semantic_plan", "query_semantic_join")):
                 semantic_result = verified[0]["result"]
                 status = semantic_result.get("status")

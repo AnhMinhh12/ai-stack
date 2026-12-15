@@ -384,6 +384,80 @@ summary = f"Tổng số lượng {total:,} PCS; mã dẫn đầu là {rows[0]['m
 
             self.assertEqual(skill.execute("quy trình IQC", outsider)["status"], "forbidden")
 
+    def test_agent_executes_run_python_analysis_on_verified_erp_rows(self):
+        import asyncio
+        import json
+        from pathlib import Path
+        from erp_ai.agent import Limits, run_agent
+        from erp_ai.agent_backend import ReportBackend
+        from erp_ai.semantic_model import load_erp_config
+
+        root = Path(__file__).resolve().parents[1]
+        cfg = load_erp_config(root)
+        admin = {"id": "u-admin", "email": "admin@htmp.local", "role": "admin"}
+        guest = {"id": "u-guest", "email": "guest@htmp.local", "role": "user"}
+        grants = {
+            "u-admin": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["sales_delivery_lines"]},
+            "u-guest": {"erp_user_id": 11, "reports": [], "semantic_datasets": ["sales_delivery_lines"]},
+        }
+
+        async def fake_db(sql, params, limits):
+            return [
+                {"material": "A", "unit": "PCS", "quantity": 300, "__total_rows": 2},
+                {"material": "B", "unit": "PCS", "quantity": 700, "__total_rows": 2},
+            ]
+
+        backend = ReportBackend(root, cfg, grants, fake_db)
+        admin_tools = {s["function"]["name"] for s in backend.model_specs("tính tỷ trọng %", user=admin)}
+        guest_tools = {s["function"]["name"] for s in backend.model_specs("tính tỷ trọng %", user=guest)}
+        self.assertIn("run_python_analysis", admin_tools)
+        self.assertNotIn("run_python_analysis", guest_tools)
+
+        # Calling run_python_analysis without prior ERP tables must fail with no_verified_tables
+        no_tbl = asyncio.run(backend.execute("run_python_analysis", {"code": "result = 1"}, admin, Limits()))
+        self.assertEqual(no_tbl.get("error"), "no_verified_tables")
+
+        plan = {
+            "dataset": "sales_delivery_lines",
+            "dimensions": ["material", "unit"],
+            "metrics": ["quantity"],
+            "filters": [
+                {"field": "day", "op": "gte", "value": "2026-11-01"},
+                {"field": "day", "op": "lte", "value": "2026-11-30"},
+            ],
+            "order_by": [{"field": "quantity", "direction": "desc"}],
+            "limit": 5,
+        }
+        py_code = (
+            "data = tables['t0']\n"
+            "tot = sum(r['quantity'] for r in data)\n"
+            "rows = [{'material': r['material'], 'quantity': r['quantity'], 'share_pct': round(r['quantity']*100/tot, 2)} for r in data]\n"
+            "summary = f'Tổng {tot} PCS; mã B chiếm {rows[1][\"share_pct\"]}%.'\n"
+        )
+        script = [
+            {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "query_semantic_plan", "arguments": json.dumps(plan)}}]},
+            {"tool_calls": [{"id": "c2", "type": "function", "function": {"name": "run_python_analysis", "arguments": json.dumps({"code": py_code})}}]},
+            {"content": json.dumps({"answer": "Đã tính tỷ trọng % bằng Python.", "source_ids": ["sandbox:python_analysis"]})},
+        ]
+
+        async def fake_model(messages, specs):
+            return script.pop(0)
+
+        res = asyncio.run(
+            run_agent(
+                "Top 2 vật tư xuất bán tháng 11/2026 và tính tỷ trọng % bằng Python",
+                user=admin,
+                model=fake_model,
+                backend=backend,
+            )
+        )
+        self.assertEqual(res["status"], "answered")
+        self.assertEqual([v["tool"] for v in res["verified_results"]], ["query_semantic_plan", "run_python_analysis"])
+        self.assertIn("70.0%", res["answer"])
+        tables = [b for b in res["blocks"] if b.get("type") == "table"]
+        self.assertEqual(len(tables), 2)
+        self.assertEqual(tables[1]["title"], "Bảng kết quả phân tích Python")
+
 
 if __name__ == "__main__":
     unittest.main()

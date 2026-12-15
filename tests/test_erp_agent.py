@@ -734,7 +734,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
                 {'tool_calls': [c3]},
                 self.final,
             ],
-            limits=Limits(rounds=6, tools=10, db_queries=6, rows=50, result_chars=32000, context_chars=9600),
+            limits=Limits(rounds=6, tools=10, db_queries=6, rows=50, result_chars=32000, context_chars=9950),
         )
         self.assertEqual(result['status'], 'answered')
         self.assertEqual(len(result['verified_results']), 3)

@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 from .doc_rag_skill import OpenWebUIKnowledgeRAGSkill
+from .python_sandbox_skill import PythonAnalysisSandboxSkill
 from .validator import validate_inventory_balance_result
 from .context_hints import _norm as _norm_hint_text, extract_context_hints, resolve_turn_context, score_datasets
 from .semantic_catalog import CANONICAL_JOIN_ENTITIES
@@ -188,6 +189,7 @@ BASE_SPECS = [
     STRUCTURED_SEMANTIC_JOIN_SPEC,
     spec("search_knowledge", "Tìm tri thức nghiệp vụ có nguồn và trạng thái hiệu lực", ["query"]),
     spec("search_internal_docs", "Tra cứu tài liệu nội bộ HTMP (quy trình ISO, SOP, hướng dẫn công việc, quy định phòng ban) trong kho Kiến thức theo phân quyền người dùng", ["query"]),
+    spec("run_python_analysis", "Chạy phép tính phân tích định lượng xác định (tỷ lệ %, Pareto, so sánh kỳ, thống kê) bằng Python cô lập trên dữ liệu bảng ERP/MES đã truy vấn trong lượt này. Biến `tables` chứa sẵn các bảng đã xác minh (khóa `t0`, `t1`, ... và tên dataset/report); gán kết quả vào `summary`, `result` và tùy chọn `rows` (list dict).", ["code"]),
 ]
 
 _DEFAULT_STATUS_MESSAGES = {
@@ -196,6 +198,7 @@ _DEFAULT_STATUS_MESSAGES = {
     "query_semantic_join": "Đang đối chiếu và ghép dữ liệu ERP/MES...",
     "search_knowledge": "Đang tra cứu tài liệu nghiệp vụ...",
     "search_internal_docs": "Đang tra cứu tài liệu nội bộ HTMP...",
+    "run_python_analysis": "Đang chạy phân tích định lượng trong sandbox Python cô lập...",
 }
 
 
@@ -214,10 +217,11 @@ class ReportBackend:
     specs = list(BASE_SPECS)
     names = {s["function"]["name"] for s in BASE_SPECS}
 
-    def __init__(self, root, config, grants, db, *, doc_rag=None):
+    def __init__(self, root, config, grants, db, *, doc_rag=None, python_sandbox=None):
         self.root = Path(root).resolve()
         self.config, self.grants, self.db = config, grants, db
         self.doc_rag = doc_rag if doc_rag is not None else OpenWebUIKnowledgeRAGSkill.from_env()
+        self.python_sandbox = python_sandbox if python_sandbox is not None else PythonAnalysisSandboxSkill()
         explicit_grant_datasets = {
             dataset for dataset, contract in config.get("semantic_contracts", {}).items()
             if isinstance(contract, dict) and contract.get("requires_explicit_grant") is True
@@ -646,6 +650,7 @@ class ReportBackend:
         has_reports = bool(grant.get("reports"))
         allow_semantic = has_semantic if user is not None else True
         allow_internal_docs = bool(user is not None and self.doc_rag is not None and self.doc_rag.acl_check(user))
+        allow_python = bool(user is not None and self.python_sandbox is not None and self.python_sandbox.acl_check(user))
         include_join = has_semantic and self._wants_cross_dataset_join(question, history=history, user=user, seed=seed)
         if has_semantic and not has_reports:
             base = [s for s in self.specs if s["function"]["name"] == "search_semantic_datasets"] + [STRUCTURED_SEMANTIC_SPEC]
@@ -653,6 +658,8 @@ class ReportBackend:
                 base.append(STRUCTURED_SEMANTIC_JOIN_SPEC)
             if allow_internal_docs:
                 base.extend(s for s in self.specs if s["function"]["name"] == "search_internal_docs")
+            if allow_python:
+                base.extend(s for s in self.specs if s["function"]["name"] == "run_python_analysis")
             return base
 
         active_reports = self.allowed(user).values() if user is not None else self.reports.values()
@@ -665,6 +672,8 @@ class ReportBackend:
             core_names.add("search_semantic_datasets")
         if allow_internal_docs:
             core_names.add("search_internal_docs")
+        if allow_python:
+            core_names.add("run_python_analysis")
         retired_when_semantic = retired_reports
 
         out = []
@@ -1077,10 +1086,30 @@ class ReportBackend:
             }
         return None
 
-    async def execute(self, name, args, user, limits, *, question: str = ""):
+    async def execute(self, name, args, user, limits, *, question: str = "", verified_tables: dict | None = None):
         if not self.authorized(user):
             return {"error": "forbidden"}
         self.validate(name, args)
+        if name == "run_python_analysis":
+            if self.python_sandbox is None or not self.python_sandbox.acl_check(user):
+                return {"error": "forbidden"}
+            if not verified_tables:
+                return {
+                    "error": "no_verified_tables",
+                    "hint": "Chưa có dữ liệu bảng ERP/MES nào được truy vấn trong lượt này. Hãy gọi tool ERP/MES trước rồi mới gọi run_python_analysis.",
+                }
+            res = await asyncio.to_thread(
+                self.python_sandbox.execute,
+                str(args.get("code") or ""),
+                tables=verified_tables,
+                user=user,
+            )
+            if res.get("status") != "answered":
+                return {
+                    "error": res.get("error") or res.get("status") or "sandbox_error",
+                    "hint": "Kiểm tra lại mã Python (chỉ dùng biến `tables` và các module toán/thống kê chuẩn) rồi gọi lại run_python_analysis.",
+                }
+            return res
         if name == "search_internal_docs":
             if self.doc_rag is None or not self.doc_rag.acl_check(user):
                 return {"error": "forbidden"}

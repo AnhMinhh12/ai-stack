@@ -55,12 +55,12 @@ flowchart TB
     H --> S["Skill Registry có ACL (skill_registry.py)"]
     S --> S1["Skill 1: ERP/MES Read-Only (69 Contracts + 65 Reports) — Đang chạy"]
     S --> S2["Skill 2: Internal Document RAG (Qdrant open-webui_knowledge + ACL) — Đang chạy"]
-    S --> S3["Skill 3: Python / Excel Sandbox (cô lập, env rỗng, rlimit) — Đã dựng module"]
+    S --> S3["Skill 3: Python / Excel Sandbox (cô lập, env rỗng, rlimit) — Đang chạy"]
     S --> S4["Skill 4: Web Search / MCP (whitelist & quyền) — Kế hoạch"]
     S --> V["Verification & Presentation Engine"]
     V --> O["Observability & Eval (Langfuse v2 + Golden 219 + UI Baseline)"]
 ```
 
 - **Giai đoạn 1 (Đã khóa nền 15/12):** chuẩn hóa Pipe, hồi chỉ nhiều chứng từ (`PR-01 → PR-02`), tách trạng thái `export_delivery`, nghiệm thu UI thật 6/6 tệp XLSX/DOCX/PDF, chốt ranh giới bản in gốc `.rpt`, dựng bộ 36 ca Baseline UI ([suite-v1-36.json](evidence/UI-BASELINE-V1/suite-v1-36.json)).
-- **Giai đoạn 2 (Đang triển khai — đã xong module nền 15/12):** đã hoàn thành `SessionStateStore` trên Redis, [`erp_ai/skill_registry.py`](../erp_ai/skill_registry.py) (`build_platform_skill_registry()`), Skill #2 [`erp_ai/doc_rag_skill.py`](../erp_ai/doc_rag_skill.py) (`internal_doc_rag` với ACL fail-closed 2 lớp) và Skill #3 [`erp_ai/python_sandbox_skill.py`](../erp_ai/python_sandbox_skill.py) (`python_analysis_sandbox` cô lập AST + subprocess `env={}` + rlimit). Tiếp theo: nạp bộ tài liệu ISO/SOP thật vào Qdrant `htmp_internal_docs`, nối tool-calling vào `agent_backend.py` và bật phân quyền đích danh.
+- **Giai đoạn 2 (Đã hoàn tất nối runtime 15/12):** hoàn thành `SessionStateStore` trên Redis, [`erp_ai/skill_registry.py`](../erp_ai/skill_registry.py) (`build_platform_skill_registry()`), Skill #2 [`erp_ai/doc_rag_skill.py`](../erp_ai/doc_rag_skill.py) (`search_internal_docs` nối trực tiếp kho 1.577 tài liệu `open-webui_knowledge` với ACL đọc từ `webui.db`) và Skill #3 [`erp_ai/python_sandbox_skill.py`](../erp_ai/python_sandbox_skill.py) (`run_python_analysis` cô lập AST + subprocess `env={}` + rlimit chạy trên bảng ERP đã xác minh). Cả 3 Skill đã kiểm chứng live trên `qwen4-35b-a3b`.
 - **Giai đoạn 3 (Đã hoàn tất chuyển đổi 15/12):** benchmark A/B `Qwen2.5-14B` vs `Qwen4-35B-A3B-FP8` trên GB10, chuyển chính thức staging sang `Qwen4-35B-A3B-FP8` (`87/121 GiB` RAM, trống `34 GiB`), gỡ bỏ workaround cũ của 14B giúp đạt **27/36 (`75,0%`)**, `p50 = 12,16 s`, `p95 = 35,63 s`.
