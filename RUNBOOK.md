@@ -44,7 +44,7 @@ không đọc được metric hoặc thiếu artifact phải làm test fail.
 | Backend binding | `configured` | Backend bind loopback/inner network; chưa có LAN/VPN IPv4/IPv6 scan |
 | Secret file | `partial` | `.env` quyền `0600`, Git ignore; fallback/backup plaintext đã sửa, nhưng secret vẫn vào rendered Compose/process và chưa có secret manager |
 | Immutable release | `blocked` | Digest đã pin cho registry images; Open WebUI vẫn local tag, model revision/embedding và SBOM/CVE/license evidence chưa đủ |
-| Langfuse tracing | `blocked` | Service healthy nhưng chưa có trace end-to-end |
+| Langfuse tracing | `partial` | Đã nối trace luồng ERP/MES (`erp_ai/observability.py`); còn mở OTel toàn stack (gateway/RAG/GPT) và alerting |
 | RAG isolation | `blocked` | Test gọi thẳng Qdrant, không đi qua user/group/application |
 | Backup/restore | `blocked` | Hardening/preflight đã pass; chưa có backup mới, off-host copy hoặc clean-room restore |
 | Performance SLO | `partial` | Harness/parser dry-run/unit pass; chưa chạy GPU load, quality hoặc soak |

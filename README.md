@@ -151,8 +151,8 @@ Script lấy key từ kết nối OpenAI đã tồn tại trong WebUI, không gh
 hay in ra terminal. Cần bảo đảm project OpenAI có quyền dùng GPT Image và quota
 phù hợp trước khi bật.
 
-Langfuse/PostgreSQL đang chạy nhưng repo chưa có middleware/SDK/OTel nối request AI
-vào Langfuse. Nginx đã có request ID và log redaction baseline; container Langfuse
+Luồng ERP/MES (`erp_ai/observability.py`) đã nối trace bất đồng bộ sang Langfuse v2
+(`/api/public/ingestion`, ẩn secret, không xuất dữ liệu dòng ERP thô). Nginx đã có request ID và log redaction baseline; container Langfuse
 healthy vẫn không có nghĩa là đã có tracing end-to-end.
 
 Luồng CAD là một tool integration tách biệt: Open WebUI/model phải được gán đúng MCP
@@ -174,7 +174,7 @@ cấu hình được commit. Stack Compose có tám service; FreeCAD MCP nằm n
 | Tika | Image digest pin; task timeout 15 phút; read-only, tmpfs, cap-drop, memory/CPU/PID limits, healthcheck | Docker network | Chưa có queue, malware quarantine/CDR hoặc egress policy độc lập |
 | Qdrant | Image digest pin; API key; một volume | `Docker internal only` | Một API key không tạo tenant isolation; chưa HA/snapshot restore nghiệm thu |
 | Redis | Runtime image digest pin; password; AOF; một instance | `Docker internal only` | Chưa ACL/noeviction/HA; không phải semantic response cache |
-| Langfuse | Runtime `2.95.11`, image digest pin; một web container | `Docker internal only` | Chưa có trace end-to-end hoặc alerting |
+| Langfuse | Runtime `2.95.11`, image digest pin; một web container | `127.0.0.1:3001` (loopback) | Đã nối trace ERP/MES (`erp_ai/observability.py`); chưa có OTel toàn stack & alerting |
 | PostgreSQL | Runtime image digest pin; một volume | Docker network | Chưa HA/PITR/clean restore |
 | Nginx | Runtime `1.31.5`, image digest pin; TLS, SSE không buffer, upload 100 MB, timeout 600 giây | `0.0.0.0/[::]:80,443` | Chưa HA hoặc lifecycle chứng chỉ; trace E2E chưa nối |
 | FreeCAD MCP bridge | FreeCAD local; bridge qua Tailscale, do operator xác nhận | Tailnet, ngoài Compose/repo | Chưa có manifest, tool allowlist, healthcheck, audit, backup hoặc test evidence trong repo |
@@ -205,7 +205,7 @@ minh security, high availability, RAG isolation, restore hay tải toàn công t
 | User/chat/config/file Open WebUI | Compose named volume `open-webui-data` | Gắn một host; phải externalize nếu chạy nhiều replica |
 | Vector/payload RAG | `qdrant-data` | Phải đồng bộ file gốc, embedding revision và ACL metadata |
 | Redis state | `redis-data`, AOF | Không dùng làm nguồn dữ liệu nghiệp vụ duy nhất |
-| Langfuse data | `langfuse-db-data` | Chưa có trace end-to-end |
+| Langfuse data | `langfuse-db-data` | Đã ghi trace ERP/MES (`emit_erp_trace`); chưa có OTel toàn stack |
 | Model cache | `/var/lib/vllm/models` trên host | Revision có trong evidence/metadata nhưng Compose chưa enforce; cần manifest/registry |
 | TLS key/cert | `nginx/certs/`, Git ignore | Nguồn cấp, SAN, hạn dùng và renewal chưa được mô tả |
 | Backup | `backups/` cùng host, Git ignore | Mã hóa/checksum/preflight đã có; chưa có off-host immutable copy/clean-room restore nghiệm thu |
@@ -219,7 +219,7 @@ minh security, high availability, RAG isolation, restore hay tải toàn công t
 - Nginx chưa có allowlist subnet/VPN, WAF hoặc SSO; TLS lifecycle/SAN và certificate expiry alert chưa được nghiệm thu.
 - `ipc: host` của vLLM cần threat-model review; volume local và single-host là single points of failure.
 - Open WebUI chưa chứng minh filter/identity server-side; Qdrant API key không ngăn cross-tenant access qua application.
-- Langfuse chỉ healthy, chưa có trace/metric/audit end-to-end và redaction được enforce bằng backend.
+- Langfuse đã ghi trace cho luồng ERP/MES (`erp_ai/observability.py`), nhưng chưa có OTel/metric/alerting toàn stack (gateway/RAG/GPT).
 - Backup có encryption/checksum/fail-closed preflight, nhưng chưa có artifact mới được duyệt, off-host immutable copy hoặc clean-room restore đạt RPO/RTO.
 
 - MCP bridge là đường điều khiển có thể tạo/sửa/xuất file CAD. Nó phải chỉ nghe trên

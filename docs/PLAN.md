@@ -18,7 +18,7 @@ Chi tiết vận hành, backlog P0/P1 và tiêu chí nghiệm thu nằm tại [`
   - **Bước 0–1 (Owner & Supply chain):** chưa ký owner/SLO/RPO/RTO chính thức, chưa hoàn tất SBOM/CVE scan và release manifest cho image Open WebUI tùy biến.
   - **Bước 2 (Secret & Network):** chưa đưa secret ra khỏi `.env` sang secret manager; cần hoàn tất kiểm thử LAN/VPN firewall và lịch xoay khóa định kỳ.
   - **Bước 3 (IAM & RAG ACL):** chưa nối IdP OIDC/SAML + MFA và bài test phân quyền RAG end-to-end qua Open WebUI.
-  - **Bước 4–6 (Observability, DR & Capacity):** Langfuse đã chạy nhưng chưa nối trace OTel/SDK end-to-end; chưa có bản backup off-host bất biến + biên bản diễn tập clean-room restore đạt RPO/RTO; chưa chạy benchmark/soak GPU đủ tải sau nâng cấp.
+  - **Bước 4–6 (Observability, DR & Capacity):** Langfuse đã nối trace cho luồng ERP/MES (`erp_ai/observability.py`) nhưng chưa có OTel/alerting toàn stack (gateway/RAG/GPT); chưa có bản backup off-host bất biến + biên bản diễn tập clean-room restore đạt RPO/RTO; chưa chạy benchmark/soak GPU đủ tải sau nâng cấp.
   - **Bước 7–9 (Pilot & Rollout):** chỉ mở rộng từng đợt khi toàn bộ P0 trên được ký duyệt.
 
 Thứ tự đóng gate:
