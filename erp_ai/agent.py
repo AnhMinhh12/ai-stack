@@ -33,6 +33,7 @@ QUY TẮC CHỌN TOOL:
 - Khi cần đối chiếu chỉ tiêu từ 2–3 tập dữ liệu có trong `available_joins`, dùng `query_semantic_join` (hoặc gọi lần lượt `query_semantic_plan`).
 - Khi đối tượng là nhân viên/người đề nghị chưa rõ mã NV, tra danh mục nhân viên trước rồi truy vấn tiếp tập dữ liệu nghiệp vụ.
 - Tra cứu báo cáo chuyên biệt: dùng tool chuyên biệt tương ứng có trong danh sách tool.
+- Hỏi về quy trình nội bộ, ISO, SOP, hướng dẫn công việc hoặc quy định phòng ban: dùng `search_internal_docs` (nếu có trong danh sách tool) và trích dẫn đúng tên tài liệu/trang.
 - Khi có `summary` và `has_more=true`, dùng số tổng từ `summary`, không tự cộng nhẩm hoặc ước lượng/chia tỷ lệ khi backend chưa có chỉ tiêu tính sẵn.
 
 ĐỊNH DẠNG ĐẦU RA CUỐI CÙNG:
@@ -590,6 +591,16 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
             summary_text = "\n\n".join(summaries) or "Dữ liệu tra cứu chi tiết được hiển thị trong bảng kết quả."
             answer = f"{summary_text} {note}".strip() if note else summary_text
         source_list = [sources[s] for s in cited if s in sources]
+        if not blocks and source_list:
+            doc_titles = list(dict.fromkeys(
+                f"{s.get('title')}" + (f" ({s.get('section')})" if s.get("section") else "")
+                for s in source_list
+                if s.get("domain") == "internal_docs" and s.get("title")
+            ))
+            if doc_titles and not any(t.split(" (")[0] in answer for t in doc_titles):
+                doc_footer = "\n\nNguồn tài liệu: " + "; ".join(doc_titles[:5]) + "."
+                answer = (answer + doc_footer)[:6000]
+                display = answer
         LOG.info("erp_agent %s", encode(dict(request_id=request_id, status=status,
                  elapsed_ms=round((time.monotonic() - started) * 1000), **counts)))
         out = dict(request_id=request_id, status=status, answer=answer,
@@ -757,8 +768,8 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                                 return finish("forbidden", (answer.strip() or "Người dùng chưa được cấp quyền truy cập phân hệ hoặc tập dữ liệu này.")[:6000])
                             return finish("insufficient_evidence")
                     # Schema and documentation can guide the lookup but do not
-                    # establish that operational ERP records were retrieved.
-                    if not any(s.startswith("records:") for s in cited):
+                    # establish that operational ERP records or authorized internal docs were retrieved.
+                    if not any(s.startswith(("records:", "doc:")) for s in cited):
                         return finish("insufficient_evidence", cited=cited)
                     all_empty_ambiguous = bool(verified) and all(
                         (v.get("result") or {}).get("status") == "empty"
@@ -787,7 +798,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                                 except ValueError:
                                     pass
                             tool_sources = [s["id"] for v in verified for s in v.get("result", {}).get("sources", []) if s.get("id") in sources]
-                            record_sources = [s for s in tool_sources if s.startswith("records:")]
+                            record_sources = [s for s in tool_sources if s.startswith(("records:", "doc:"))]
                             if record_sources:
                                 incomplete = _incomplete_evidence_outcome(content, record_sources[:3])
                                 if incomplete is not None:

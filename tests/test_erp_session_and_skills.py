@@ -176,6 +176,214 @@ class SessionStoreAndSkillRegistryTests(unittest.TestCase):
         self.assertIn("hỏi tiếp để xem chi tiết vật tư", summary)
         self.assertIn("Đây là bảng tra cứu. Chưa có bản in gốc từ ERP", summary)
 
+    def test_doc_rag_skill_enforces_fail_closed_acl_and_citations(self):
+        from erp_ai.doc_rag_skill import InternalDocRAGSkill, build_doc_chunk_point, build_qdrant_acl_filter
+
+        docs = [
+            {
+                "doc_id": "SOP-QC-01",
+                "chunk_id": "SOP-QC-01#0",
+                "title": "Quy trình kiểm tra IQC",
+                "section": "Mục 4.2",
+                "revision": "03",
+                "updated": "2026-10-15",
+                "department": "qc",
+                "access": "restricted",
+                "allowed_roles": ["qc_engineer"],
+                "allowed_departments": ["qc"],
+                "excerpt": "Lấy mẫu theo AQL 0.65 cho lô nhựa nguyên sinh.",
+                "score": 0.91,
+            },
+            {
+                "doc_id": "HR-SAL-01",
+                "chunk_id": "HR-SAL-01#0",
+                "title": "Quy chế lương mật",
+                "department": "hr",
+                "access": "restricted",
+                "allowed_roles": ["hr_director"],
+                "excerpt": "Dữ liệu lương nội bộ chỉ dành cho BGĐ.",
+                "score": 0.95,
+            },
+            {
+                "doc_id": "ISO-ALL-01",
+                "chunk_id": "ISO-ALL-01#0",
+                "title": "Nội quy an toàn nhà máy",
+                "department": "hse",
+                "access": "public_internal",
+                "excerpt": "Đeo bảo hộ khi vào khu vực máy ép.",
+                "score": 0.80,
+            },
+        ]
+        # Even if a buggy vector backend ignores the Qdrant filter and returns all 3 chunks,
+        # verify() MUST strip restricted chunks not matching the user's ACL.
+        skill = InternalDocRAGSkill(search_fn=lambda q, flt, k: list(docs))
+
+        qc_user = {"id": "u-qc", "role": "user", "roles": ["qc_engineer"], "department": "qc"}
+        sales_user = {"id": "u-sales", "role": "user", "department": "sales"}
+
+        self.assertIn("should", build_qdrant_acl_filter(qc_user))
+        self.assertIsNone(build_qdrant_acl_filter(None))
+
+        qc_res = skill.execute("quy trình IQC", qc_user)
+        self.assertEqual(qc_res["status"], "answered")
+        qc_ids = [c["doc_id"] for c in qc_res["chunks"]]
+        self.assertIn("SOP-QC-01", qc_ids)
+        self.assertIn("ISO-ALL-01", qc_ids)
+        self.assertNotIn("HR-SAL-01", qc_ids)
+        self.assertEqual(qc_res["chunks"][0]["updated"], "15/10/2026")
+        blocks = skill.present(qc_res)
+        self.assertIn("Quy trình kiểm tra IQC", blocks[0]["text"])
+        self.assertTrue(blocks[0]["source_ids"])
+
+        sales_res = skill.execute("quy chế lương", sales_user)
+        self.assertEqual([c["doc_id"] for c in sales_res["chunks"]], ["ISO-ALL-01"])
+
+        anon_res = skill.execute("quy trình", None)
+        self.assertEqual(anon_res["status"], "forbidden")
+        self.assertEqual(anon_res["chunks"], [])
+
+        pt = build_doc_chunk_point(
+            doc_id="SOP-QC-01",
+            chunk_index=0,
+            title="Quy trình IQC",
+            excerpt="Nội dung",
+            vector=[0.1, 0.2],
+            department="QC",
+            allowed_roles=("QC_Engineer",),
+        )
+        self.assertEqual(pt["payload"]["allowed_roles"], ["qc_engineer"])
+        self.assertEqual(pt["payload"]["chunk_id"], "SOP-QC-01#0")
+
+    def test_python_sandbox_skill_computes_verified_table_and_blocks_escapes(self):
+        from erp_ai.python_sandbox_skill import PythonAnalysisSandboxSkill
+
+        sandbox = PythonAnalysisSandboxSkill(timeout_sec=3.0)
+        analyst = {"id": "u-an", "role": "analyst"}
+        guest = {"id": "u-guest", "role": "user"}
+
+        # ACL fail-closed
+        self.assertEqual(sandbox.execute("result = 1 + 1", user=guest)["status"], "forbidden")
+
+        # Legitimate quantitative calculation (Pareto / share % on verified table)
+        code = """
+data = tables["sales"]
+total = sum(r["qty"] for r in data)
+rows = [
+    {"ma_vt": r["ma_vt"], "qty": r["qty"], "share_pct": round(r["qty"] * 100.0 / total, 2)}
+    for r in sorted(data, key=lambda x: -x["qty"])
+]
+result = {"total": total, "top_item": rows[0]["ma_vt"]}
+summary = f"Tổng số lượng {total:,} PCS; mã dẫn đầu là {rows[0]['ma_vt']} ({rows[0]['share_pct']}%)."
+"""
+        res = sandbox.execute(
+            code,
+            tables={"sales": [{"ma_vt": "A", "qty": 300}, {"ma_vt": "B", "qty": 700}]},
+            user=analyst,
+        )
+        self.assertEqual(res["status"], "answered")
+        self.assertEqual(res["result"], {"total": 1000, "top_item": "B"})
+        self.assertEqual(res["rows"][0]["ma_vt"], "B")
+        self.assertEqual(res["rows"][0]["share_pct"], 70.0)
+        blocks = sandbox.present(res)
+        self.assertEqual([b["type"] for b in blocks], ["summary", "table"])
+
+        # Security escape attempts must be rejected before execution
+        for bad_code in (
+            "import os\nresult = os.environ",
+            "import subprocess\nresult = subprocess.check_output(['id'])",
+            "result = open('/etc/passwd').read()",
+            "result = ().__class__.__base__.__subclasses__()",
+            "result = __import__('os').listdir('.')",
+            "from pathlib import Path\nresult = Path('.').read_text()",
+        ):
+            bad_res = sandbox.execute(bad_code, user=analyst)
+            self.assertEqual(bad_res["status"], "rejected", bad_code)
+
+        # Non-finite float must be rejected by verify()
+        nan_res = sandbox.execute("import math\nresult = math.nan", user=analyst)
+        self.assertEqual(nan_res["status"], "error")
+        self.assertEqual(nan_res["error"], "non_finite_number")
+
+    def test_platform_skill_registry_registers_all_three_stage2_skills(self):
+        from erp_ai.doc_rag_skill import InternalDocRAGSkill
+        from erp_ai.skill_registry import build_platform_skill_registry
+
+        backend = _FakeBackend({"u-admin": {"datasets": ["purchase_requests"], "reports": []}})
+        reg = build_platform_skill_registry(backend=backend, doc_rag=InternalDocRAGSkill())
+        self.assertEqual(reg.names(), ("erp_mes_readonly", "internal_doc_rag", "python_analysis_sandbox"))
+
+        admin_user = {"id": "u-admin", "role": "admin"}
+        self.assertEqual(
+            [s.name for s in reg.list_for_user(admin_user)],
+            ["erp_mes_readonly", "internal_doc_rag", "python_analysis_sandbox"],
+        )
+        regular_user = {"id": "u-reg", "role": "user"}
+        self.assertEqual(
+            [s.name for s in reg.list_for_user(regular_user)],
+            ["internal_doc_rag"],
+        )
+
+    def test_openwebui_knowledge_rag_acl_and_tenant_isolation(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from erp_ai.doc_rag_skill import OpenWebUIKnowledgeRAGSkill, resolve_openwebui_knowledge_ids
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "webui.db"
+            conn = sqlite3.connect(db_path)
+            conn.executescript(
+                """
+                CREATE TABLE knowledge (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL);
+                CREATE TABLE access_grant (
+                    id TEXT PRIMARY KEY, resource_type TEXT NOT NULL, resource_id TEXT NOT NULL,
+                    principal_type TEXT NOT NULL, principal_id TEXT NOT NULL, permission TEXT NOT NULL
+                );
+                CREATE TABLE group_member (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, user_id TEXT NOT NULL);
+                INSERT INTO knowledge VALUES ('kb-iso', 'u-owner', 'HTMP ISO');
+                INSERT INTO knowledge VALUES ('kb-hr', 'u-owner', 'HR Secret');
+                INSERT INTO group_member VALUES ('gm1', 'grp-qc', 'u-qc');
+                INSERT INTO access_grant VALUES ('ag1', 'knowledge', 'kb-iso', 'group', 'grp-qc', 'read');
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            admin = {"id": "u-admin", "role": "admin"}
+            qc = {"id": "u-qc", "role": "user"}
+            outsider = {"id": "u-outsider", "role": "user"}
+
+            self.assertEqual(resolve_openwebui_knowledge_ids(admin, db_path=db_path), ["kb-hr", "kb-iso"])
+            self.assertEqual(resolve_openwebui_knowledge_ids(qc, db_path=db_path), ["kb-iso"])
+            self.assertEqual(resolve_openwebui_knowledge_ids(outsider, db_path=db_path), [])
+
+            raw_points = [
+                {
+                    "text": "Quy trình IQC nhựa đầu vào theo AQL 0.65.",
+                    "metadata": {"name": "MQT-QC.01.01.xlsx", "file_id": "f1", "page_label": "2"},
+                    "tenant_id": "kb-iso",
+                    "score": 0.88,
+                },
+                {
+                    "text": "Bảng lương mật ban giám đốc.",
+                    "metadata": {"name": "HR-Secret.pdf", "file_id": "f2", "page_label": "1"},
+                    "tenant_id": "kb-hr",
+                    "score": 0.92,
+                },
+            ]
+            # Even if search_fn leaked kb-hr, verify() must strip any tenant not in allowed_ids.
+            skill = OpenWebUIKnowledgeRAGSkill(db_path=str(db_path), search_fn=lambda q, ids, k: list(raw_points))
+            self.assertTrue(skill.acl_check(qc))
+            self.assertFalse(skill.acl_check(outsider))
+
+            qc_res = skill.execute("quy trình IQC", qc)
+            self.assertEqual(qc_res["status"], "answered")
+            self.assertEqual(len(qc_res["chunks"]), 1)
+            self.assertEqual(qc_res["chunks"][0]["title"], "MQT-QC.01.01.xlsx")
+            self.assertEqual(qc_res["sources"][0]["id"], "doc:f1#2")
+
+            self.assertEqual(skill.execute("quy trình IQC", outsider)["status"], "forbidden")
+
 
 if __name__ == "__main__":
     unittest.main()

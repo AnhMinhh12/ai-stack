@@ -69,8 +69,13 @@ def _erp_acl_check(backend: Any, user: dict | None, _context: dict | None) -> bo
     return bool(grant.get("datasets") or grant.get("reports"))
 
 
-def build_default_skill_registry(backend: Any = None) -> SkillRegistry:
-    """Register the read-only ERP/MES skill as Skill #1."""
+def build_default_skill_registry(
+    backend: Any = None,
+    *,
+    doc_rag: Any = None,
+    python_sandbox: Any = None,
+) -> SkillRegistry:
+    """Register the read-only ERP/MES skill (#1) and optional Stage-2 skills (#2 RAG, #3 Sandbox)."""
     registry = SkillRegistry()
     registry.register(
         SkillSpec(
@@ -86,4 +91,20 @@ def build_default_skill_registry(backend: Any = None) -> SkillRegistry:
             present=receipt_blocks,
         )
     )
+    if doc_rag is not None:
+        registry.register(doc_rag.as_skill_spec() if hasattr(doc_rag, "as_skill_spec") else doc_rag)
+    if python_sandbox is not None:
+        registry.register(python_sandbox.as_skill_spec() if hasattr(python_sandbox, "as_skill_spec") else python_sandbox)
     return registry
+
+
+def build_platform_skill_registry(backend: Any = None, *, doc_rag: Any = None, python_sandbox: Any = None) -> SkillRegistry:
+    """Build the full Stage-2 SkillRegistry with ERP/MES (#1), Internal Doc RAG (#2), and Python Sandbox (#3)."""
+    from .doc_rag_skill import OpenWebUIKnowledgeRAGSkill
+    from .python_sandbox_skill import PythonAnalysisSandboxSkill
+
+    return build_default_skill_registry(
+        backend=backend,
+        doc_rag=doc_rag if doc_rag is not None else OpenWebUIKnowledgeRAGSkill.from_env(),
+        python_sandbox=python_sandbox if python_sandbox is not None else PythonAnalysisSandboxSkill(),
+    )
