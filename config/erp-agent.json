@@ -681,7 +681,7 @@
         "row_limit"
       ],
       "tool_name": "query_mes_qc_ipqc_criterion_rates_period",
-      "tool_description": "Tỷ lệ dòng kết quả mã 3 trên tổng dòng chỉ tiêu IPQC cùng công đoạn, sản phẩm, đơn vị và kỳ chứng từ.",
+      "tool_description": "Tỷ lệ dòng kết quả mã 3 trên tổng dòng chỉ tiêu IPQC theo công đoạn, sản phẩm (tùy chọn, bỏ trống để lấy toàn bộ sản phẩm), đơn vị và kỳ chứng từ.",
       "cues": [
         "bao cao ty le loi san pham san xuat",
         "ty le loi ipqc theo chi tieu",
@@ -698,7 +698,7 @@
         },
         "material": {
           "type": "identifier",
-          "required": true
+          "required": false
         },
         "date_from": {
           "type": "date",
@@ -5411,7 +5411,7 @@
         "row_limit"
       ],
       "tool_name": "query_sales_order_price_gaps",
-      "tool_description": "Liệt kê TOÀN BỘ mã hàng là ứng viên thiếu liên kết giá chuẩn trong đơn hàng bán của khách (customer) và khoảng ngày; gia_chuan NULL/0 cần xác minh nghiệp vụ.",
+      "tool_description": "Liệt kê TOÀN BỘ mã hàng là ứng viên thiếu liên kết giá chuẩn / chênh lệch giá trong đơn hàng bán theo khoảng ngày (customer tùy chọn, bỏ trống để lấy toàn bộ khách hàng).",
       "cues": [
         "bang gia",
         "moq",
@@ -5421,7 +5421,10 @@
         "chua link gia",
         "don hang ban",
         "don ban",
-        "so1"
+        "so1",
+        "chenh lech gia",
+        "so voi bang gia",
+        "chenh lech gia ban"
       ],
       "exclude_cues": [
         "gia mua",
@@ -5433,7 +5436,7 @@
       "param_schema": {
         "customer": {
           "type": "identifier",
-          "required": true
+          "required": false
         },
         "date_from": {
           "type": "date",

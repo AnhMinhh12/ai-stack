@@ -28,7 +28,9 @@ Lịch sử chỉ dùng để hiểu tham chiếu; ngày hoặc mã mới ở c�
 Tận dụng `context_hints` (ngày ISO, tháng, thực thể, `recommended_datasets`, `available_joins`) trong `Dữ liệu truy hồi`.
 
 QUY TẮC CHỌN TOOL:
-- Thống kê, top, nhóm, xếp hạng hoặc liệt kê chứng từ: dùng `query_semantic_plan` (truyền đúng các tên có trong `dimensions`, `metrics`, `filters` của dataset; nếu `require_bounded_date=true`, lọc ngày bằng `eq` hoặc cặp `gte` + `lte` tối đa 366 ngày).
+- Thống kê, top, nhóm, xếp hạng hoặc liệt kê chứng từ: dùng `query_semantic_plan` (truyền đúng các tên có trong `dimensions`, `metrics`, `filters` của dataset; khi câu hỏi yêu cầu "theo <chiều>" hoặc "liệt kê N mã đầu", truyền đúng `dimensions` và `limit=N`; nếu `require_bounded_date=true`, lọc ngày bằng `eq` hoặc cặp `gte` + `lte` tối đa 366 ngày).
+- Với câu hỏi nối tiếp lọc lại từ kết quả lượt trước (ví dụ hỏi mã đứng đầu / Top 1), vẫn gọi lại công cụ với `limit=1` để hệ thống xuất bảng đối chứng thay vì trả lời chay.
+- Khi người dùng hỏi bản in gốc hoặc phiếu in theo số chứng từ, vẫn gọi công cụ tra cứu chứng từ đó để trả bảng dữ liệu và tệp tải xuống (hệ thống sẽ tự gắn cảnh báo chưa có bản in gốc `.rpt`).
 - Khi câu hỏi thống kê kỳ quá khứ chưa nêu ngày/tháng/năm mà tập dữ liệu bắt buộc khoảng ngày (và `notes` không quy định kỳ mặc định), không tự đoán ngày — hỏi lại khoảng thời gian với `"source_ids": []`.
 - Khi cần đối chiếu chỉ tiêu từ 2–3 tập dữ liệu có trong `available_joins`, dùng `query_semantic_join` (hoặc gọi lần lượt `query_semantic_plan`).
 - Khi đối tượng là nhân viên/người đề nghị chưa rõ mã NV, tra danh mục nhân viên trước rồi truy vấn tiếp tập dữ liệu nghiệp vụ.
