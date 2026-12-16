@@ -4650,6 +4650,7 @@ async def streaming_chat_response_handler(response, ctx):
                 wrap_event_emitter_for_user,
             )
 
+            nonlocal event_emitter
             hide_qwen_trace = should_hide_trace(model_id, getattr(user, 'role', None))
             event_emitter = wrap_event_emitter_for_user(
                 event_emitter,
@@ -5988,8 +5989,8 @@ async def streaming_chat_response_handler(response, ctx):
                                         'Không giải thích mã nguồn, quy trình tìm kiếm hay thêm mục lưu ý chung. '
                                         'Nếu chưa đọc bài, chọn tối đa ba bài gốc phù hợp nhất và mở cùng một lượt. '
                                         'Khi đã có đủ dữ kiện, trả lời ngay. Chỉ tìm tiếp nếu thiếu thông tin quan trọng. '
-                                        'Viết rõ bối cảnh, tác động và ứng dụng '
-                                        'cụ thể theo từng nhóm khi phù hợp.'
+                                        'Trả lời súc tích, đi thẳng vào dữ kiện chính, nêu bối cảnh và tác động ngắn gọn '
+                                        '(khoảng 1.500–2.800 ký tự với bản tin tổng hợp), tránh viết lan man.'
                                     )
                                 else:
                                     rag_content = await rag_template(
@@ -6082,11 +6083,23 @@ async def streaming_chat_response_handler(response, ctx):
                                     message['content'] = ''.join(text_parts)
 
                             if model_id == 'qwen4-35b-a3b':
+                                from qwen_chat.context import count_successful_fetches
+
                                 compact_qwen_web_messages(
                                     tool_messages,
                                     source_ids=qwen_web_ids,
                                     query=user_message,
                                 )
+                                if (
+                                    qwen_web_iterations >= 2
+                                    and count_successful_fetches(tool_messages) >= 3
+                                    and all(
+                                        tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
+                                        for tc in response_tool_calls
+                                    )
+                                ):
+                                    new_form_data.pop('tools', None)
+                                    new_form_data.pop('tool_choice', None)
                                 if qwen_web_ids:
                                     for message in tool_messages:
                                         if message.get('role') == 'assistant':
@@ -6095,8 +6108,9 @@ async def streaming_chat_response_handler(response, ctx):
                                     if 'tools' not in new_form_data:
                                         tool_messages.append({
                                             'role': 'user',
-                                            'content': 'Hãy tổng hợp ngay từ các nguồn đã có, dẫn [số] theo source_id. '
-                                                       'Không gọi thêm công cụ. Trả lời đầy đủ yêu cầu ban đầu.',
+                                            'content': 'Đã đủ nguồn bài gốc. Hãy tổng hợp ngắn gọn, súc tích '
+                                                       '(khoảng 1.500–2.800 ký tự), phân nhóm rõ ràng và dẫn [số] '
+                                                       'theo source_id. Không gọi thêm công cụ.',
                                         })
 
                             new_form_data['messages'] = [

@@ -187,6 +187,32 @@ def select_relevant_excerpt(text: str, max_chars: int, query: str = "") -> str:
     return result
 
 
+def count_successful_fetches(messages) -> int:
+    """Count non-error fetch_url tool outputs present in a message list."""
+    fetch_ids = {
+        call.get("id")
+        for message in messages
+        for call in message.get("tool_calls") or []
+        if call.get("id") and call.get("function", {}).get("name") == "fetch_url"
+    }
+    count = 0
+    for msg in messages:
+        if msg.get("role") != "tool" or msg.get("tool_call_id") not in fetch_ids:
+            continue
+        content = (msg.get("content") or "").strip() if isinstance(msg.get("content"), str) else ""
+        if not content or content in ("Empty page. Use another source.", "No excerpt available."):
+            continue
+        if content.startswith("{"):
+            try:
+                payload = json.loads(content)
+            except ValueError:
+                payload = None
+            if isinstance(payload, dict) and "error" in payload:
+                continue
+        count += 1
+    return count
+
+
 def compact_web_messages(messages, budget: int = 15500, source_ids=None, query: str | None = None):
     """Bound web excerpts on the model side only. Keep links and source IDs intact."""
     names = {

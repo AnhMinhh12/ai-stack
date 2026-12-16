@@ -76,10 +76,18 @@ def download(url, maximum):
 def read_feed(feed, today, domains):
     from open_webui.retrieval.web.main import get_filtered_results
     from open_webui.retrieval.web.utils import validate_url
+    from qwen_chat.cache import RSS_CACHE, RSS_FEED_TTL_SECONDS
 
     if domains and not get_filtered_results([{'url': feed}], domains):
         return []
-    rows = list(entries(download(feed, 1500000), feed, today))
+    cache_key = f"{feed}|{today.isoformat()}"
+    cached = RSS_CACHE.get(cache_key)
+    if cached is not None:
+        rows = [dict(r) for r in cached]
+    else:
+        rows = list(entries(download(feed, 1500000), feed, today))
+        if rows:
+            RSS_CACHE.set(cache_key, [dict(r) for r in rows[:20]], RSS_FEED_TTL_SECONDS)
     if domains:
         rows = get_filtered_results(rows, domains)
     for row in rows[:10]:
@@ -141,8 +149,14 @@ class News:
             return None
         try:
             from open_webui.models.config import Config
+            from qwen_chat.cache import ARTICLE_CACHE, ARTICLE_TTL_SECONDS
+
             maximum = await Config.get('web.fetch.max_content_length')
-            text = await asyncio.wait_for(asyncio.to_thread(lambda: extract(download(url, 3000000))), 6)
+            text = ARTICLE_CACHE.get(url)
+            if not text:
+                text = await asyncio.wait_for(asyncio.to_thread(lambda: extract(download(url, 3000000))), 6)
+                if text:
+                    ARTICLE_CACHE.set(url, text, ARTICLE_TTL_SECONDS)
             if text:
                 result = f'Published (RSS, UTC+7): {self.links[url]}\n{text}'
                 return result[:maximum] if maximum else result

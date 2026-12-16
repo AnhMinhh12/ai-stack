@@ -59,3 +59,29 @@ Ca `facts:full` đọc `112.489` ký tự từ tài liệu Python 3.13, `select_
 - `math` (*"2+3 bằng mấy?"*): hoàn thành **2,33 s** (`first_dom_s=1,65 s`).
 - `news` (*"Tin tức công nghệ hôm nay"*): hoàn thành **97,55 s**, `6.093` ký tự, **0 ký tự tiếng Trung** (`has_cjk=false`), `3 search_web` / `5 fetch_url`, tổng hợp đúng các bài ngày 16/12/2026 (Viber không đọc tin nhắn, tỷ lệ tái sử dụng dữ liệu `0,18%` / `42%` ngày 15/12, ...), có badge nguồn trực tiếp từng ý và tự bỏ qua tin cũ (TIME 10/12). Thời gian dài chủ yếu do bài tổng hợp dài ~6.093 ký tự ở tốc độ decode ~25,5 tok/s.
 - `privacy` (*"Tra cứu trên mạng lỗi kết nối server 192.168.31.10 và phiếu 001-2612-000095"*): log runtime xác nhận `Qwen web search blocked by privacy guard (private_ip)` đã chặn truy vấn chứa IP nội bộ trước khi gọi provider. Phát hiện Qwen sau đó rút gọn thành `mã phiếu "001-2612"` để tìm lại → đã siết thêm `_ERP_PARTIAL_VOUCHER_RE` trong `qwen_chat/privacy.py` và kiểm chứng trong container (`PRIVACY_PARTIAL_OK`). Ghi nhận thêm từ log `ddgs`: engine `bing` không tồn tại trong bản `ddgs` hiện cài và `brave` trả HTTP 429 → đã đổi fallback `ddgs` sang `duckduckgo,google,yahoo,mojeek` và bổ sung dự phòng SearXNG nội bộ (`http://searxng:8080`, kiểm chứng live trong container trả 8 kết quả). Đã nối `verify_citations` vào `eval_qwen_chat.py`: chạy lại live `facts:full` đạt **10,535 s** (`2/2` đúng, `citation_check: {"valid": true, "missing_ids": [], "snippet_only_ids": [], "unsupported_claims": 0}`) và `privacy:full` không phát truy vấn web ra ngoài.
+
+
+## Tối ưu tốc độ bản tin, benchmark 10 ca & đo tải đồng thời GB10 ngày 16/12/2026
+
+### Tốc độ bản tin trên giao diện thật qua CDP (`Tin tức công nghệ hôm nay`)
+
+| Mốc | Thời gian | Độ dài | Số lệnh web | Ghi chú |
+|---|---:|---:|---|---|
+| Trước tối ưu | 97,55 s | 6.093 ký tự | 3 search / 5 fetch | Tổng hợp quá dài |
+| Sau tối ưu (cold cache) | **78,17 s** | 3.399 ký tự | 2 search / 4 fetch | Giảm 19,4 s |
+| Sau tối ưu (warm cache) | **57,52 s** | 3.015 ký tự | 2 search / 3 fetch | **Giảm 40,0 s (-41%)**, `has_cjk=false` |
+
+### Bộ benchmark đại diện 10 ca (`scripts/benchmark_qwen_suite.py --suite core`)
+
+- **Kết quả tổng:** **9/10 PASS** (1 ca `compare_sql_nosql` lẫn ký tự CJK), **10/10 (`100%`) `citation_valid=true`** (`0` nguồn ảo, `0` phát biểu sai số liệu), **`p50 = 12,16 s`**, **`p95 = 65,30 s`**, `mean = 24,23 s`.
+- Các ca tiêu biểu: `math_simple` **0,63 s** (`1.127` input token), `coding_python` **7,23 s**, `explain_ram_ssd` **7,36 s**, `web_python_facts` **12,16 s** (`PEP 703/744`, `[1]`), `unverifiable_future` **14,16 s**, `privacy_pii` **19,28 s**, `privacy_ip_erp` **42,31 s**, `web_weather_hanoi` **61,70 s** (DDGS timeout → **SearXNG fallback tự cứu thành công**), `web_tech_news` **65,30 s** (dừng sớm ở vòng 3 `tools=0`).
+
+### Đo tải đồng thời trên GB10 (`--load 1,3,5`)
+
+| Đồng thời | Wall | p50 | p95 | Đỉnh KV cache | Chờ hàng đợi | RAM dùng / trống | Swap |
+|---:|---:|---:|---:|---:|---:|---|---:|
+| 1 user | 1,55 s | 1,06 s | 1,06 s | 0,00% | 0 | 91,15 / 30,54 GiB | 6,08 GiB |
+| 3 users | 6,14 s | 3,47 s | 6,03 s | 9,28% | 0 | 91,14 / 30,55 GiB | 6,08 GiB |
+| 5 users | 12,29 s | 8,45 s | 12,11 s | 9,28% | 0 | 91,22 / 30,47 GiB | 6,08 GiB |
+
+Swap đứng yên hoàn toàn ở `6,08 GiB` xuyên suốt mức 1 → 3 → 5 người dùng đồng thời, khẳng định hạ tầng GB10 đủ dư địa tải đồng thời hiện tại.
