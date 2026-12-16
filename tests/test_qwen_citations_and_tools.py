@@ -121,6 +121,22 @@ class QwenToolSelectionTests(unittest.TestCase):
         self.assertIn("search_chats", with_history)
         self.assertIn("view_chat", with_history)
 
+        with_memory = select_qwen_builtin_tools(
+            tools, query="tôi làm ở phòng mua hàng, nhớ nhé", features={"memory": True}
+        )
+        self.assertIn("add_memory", with_memory)
+        self.assertIn("search_memories", with_memory)
+
+        from qwen_chat.tool_selection import has_attached_files
+
+        self.assertTrue(
+            has_attached_files(
+                {"messages": [{"role": "user", "content": '<file id="f1" name="bao_cao.xlsx"/>'}]},
+                {},
+            )
+        )
+        self.assertFalse(has_attached_files({"messages": [{"role": "user", "content": "hello"}]}, {}))
+
     def test_env_flag_disables_pruning_for_rollback(self):
         tools = self._all_sample_builtins()
         with patch.dict(os.environ, {"QWEN_TOOL_SELECTION_ENABLED": "0"}):

@@ -78,12 +78,30 @@ _CHAT_HISTORY_INTENT_RE = re.compile(
     re.IGNORECASE,
 )
 _MEMORY_INTENT_RE = re.compile(
-    r"\b(?:ghi nhớ|nhớ giúp|lưu vào bộ nhớ|bộ nhớ của tôi|quên đi|memory|remember that)\b",
+    r"\b(?:"
+    r"ghi nhớ|nhớ giúp|nhớ nhé|lưu vào bộ nhớ|bộ nhớ của tôi|trí nhớ|quên đi|xóa nhớ|"
+    r"bạn còn nhớ|có nhớ tôi|sở thích của tôi|lưu ý về tôi|lưu ý rằng tôi|từ nay hãy|lần sau hãy|"
+    r"tôi làm ở|mình làm ở|tôi là nhân viên|tôi phụ trách|"
+    r"memory|memories|remember that|don't forget|my preference"
+    r")\b",
     re.IGNORECASE,
 )
 _NOTE_INTENT_RE = re.compile(r"\b(?:ghi chú|note|notes)\b", re.IGNORECASE)
 _CALENDAR_INTENT_RE = re.compile(r"\b(?:lịch họp|lịch trình|calendar|sự kiện lịch)\b", re.IGNORECASE)
 _CHANNEL_INTENT_RE = re.compile(r"\b(?:kênh chat|channel|tin nhắn kênh)\b", re.IGNORECASE)
+
+
+def has_attached_files(form_data: dict[str, Any] | None, metadata: dict[str, Any] | None) -> bool:
+    """Detect files attached in the current turn or injected from earlier turns of the chat."""
+    if metadata and metadata.get("files"):
+        return True
+    if form_data and form_data.get("files"):
+        return True
+    for msg in (form_data or {}).get("messages") or []:
+        content = msg.get("content")
+        if isinstance(content, str) and ("<file " in content or "<attached_file" in content):
+            return True
+    return False
 
 
 def select_qwen_builtin_tools(

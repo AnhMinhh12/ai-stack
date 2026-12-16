@@ -3066,13 +3066,13 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             # Wrap only the permission-checked built-in for this request, including resumed calls.
             if model.get('id') == 'qwen4-35b-a3b':
                 from qwen_chat.context import extract_latest_user_query
-                from qwen_chat.tool_selection import select_qwen_builtin_tools
+                from qwen_chat.tool_selection import has_attached_files, select_qwen_builtin_tools
 
                 builtin_tools = select_qwen_builtin_tools(
                     builtin_tools,
                     query=extract_latest_user_query(form_data.get('messages', [])),
                     features=features,
-                    has_files=bool(metadata.get('files')),
+                    has_files=has_attached_files(form_data, metadata),
                     has_knowledge=bool(get_attached_knowledge(model, metadata)),
                     is_note_chat=is_note_chat,
                 )
