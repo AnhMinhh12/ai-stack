@@ -851,6 +851,13 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                             or any(tok in content.lower() for tok in ("khoảng thời gian", "thời gian", "ngày nào", "tháng nào", "cần xem", "vui lòng cho biết", "bổ sung"))
                         ):
                             return finish("insufficient_evidence", content[:6000])
+                    if verified:
+                        incomplete = _incomplete_evidence_outcome(
+                            "Đã tra cứu được một phần dữ liệu nhưng chưa đủ căn cứ kết luận cuối cùng.",
+                            sources,
+                        )
+                        if incomplete is not None:
+                            return incomplete
                     return finish("invalid_final", cited=sources)
             if not isinstance(calls, list) or len(calls) > limits.tools - counts["tools"]:
                 return finish("tool_limit", cited=sources)
@@ -1069,6 +1076,13 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     and not any(_missing_evidence())
                 ):
                     return finish("answered", cited=[s["id"] for s in tool_res.get("sources", [])])
+        if verified:
+            incomplete = _incomplete_evidence_outcome(
+                "Đã tra cứu được một phần dữ liệu nhưng chưa đủ căn cứ kết luận cuối cùng.",
+                sources,
+            )
+            if incomplete is not None:
+                return incomplete
         return finish("round_limit", cited=sources)
     except (TimeoutError, asyncio.TimeoutError):
         return finish("timeout", cited=sources)

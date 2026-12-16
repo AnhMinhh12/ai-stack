@@ -28,7 +28,7 @@ def _build_rls_clause(rls: dict[str, Any]) -> tuple[str, list[str]]:
         ]
     if mode == "branch_optional":
         default_branch = rls.get("default_branch")
-        b_cmp = f"coalesce({branch_expr}, '{default_branch}')" if default_branch else branch_expr
+        b_cmp = f"coalesce(nullif(trim({branch_expr}), ''), '{default_branch}')" if default_branch else branch_expr
         return join_sql, [
             f"(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR {b_cmp} = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
         ]

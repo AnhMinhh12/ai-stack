@@ -85,3 +85,11 @@ Ca `facts:full` đọc `112.489` ký tự từ tài liệu Python 3.13, `select_
 | 5 users | 12,29 s | 8,45 s | 12,11 s | 9,28% | 0 | 91,22 / 30,47 GiB | 6,08 GiB |
 
 Swap đứng yên hoàn toàn ở `6,08 GiB` xuyên suốt mức 1 → 3 → 5 người dùng đồng thời, khẳng định hạ tầng GB10 đủ dư địa tải đồng thời hiện tại.
+
+## Lớp chống sót CJK & Bộ benchmark mở rộng 50 ca ngày 16/12/2026
+
+- **Triển khai:** thêm `qwen_chat/language.py` (`QWEN_CJK_GUARD_ENABLED=1` mặc định, có thể tắt về `0` để rollback), nối vào `backend-patches/middleware.py` (SHA256 `93914bf14735e4be09d817d413e842bf542bc028a22222855f3e2a92f2a68b54`, đã restart `open-webui` `healthy`) và cập nhật `WEB_POLICY` qua `scripts/register_qwen_chat.py --web-only`.
+- **Bộ benchmark 50 ca (`scripts/benchmark_qwen_suite.py --suite extended`):** gồm 10 ca `core` + 40 ca mở rộng (`direct`, `reasoning`, `coding`, `knowledge`, `comparison`, `writing`, `language_allow`, `privacy`, `honesty`, `web_facts`):
+  - **10/10 (`100%`) ca `core` PASS** (`compare_sql_nosql` sạch CJK).
+  - **50/50 (`100%`) `citation_valid = true`** (`0` nguồn ảo, `0` phát biểu sai số liệu), **`p50 = 11,62 s`**, **`p95 = 66,61 s`**, `mean = 20,60 s`.
+  - **Kiểm chứng lớp chống CJK:** trong lượt chạy 50 ca ban đầu, 42/50 PASS và 8 ca bị runner cũ đọc stream gốc trước bước làm sạch ở `done: True`; sau khi sửa runner đọc `data["output"]` cuối, chạy xác minh lại **8/8 ca đạt PASS với `0` ký tự CJK** (`p50 = 22,25 s`), đồng thời ca `ext_cjk_allowed_translate` (*dịch sang tiếng Trung*) vẫn trả đúng chữ Hán + pinyin như người dùng yêu cầu.

@@ -6398,6 +6398,55 @@ async def streaming_chat_response_handler(response, ctx):
                     if item.get('status') == 'in_progress':
                         item['status'] = 'completed'
 
+                if model_id == 'qwen4-35b-a3b':
+                    try:
+                        from qwen_chat.language import (
+                            accept_cleaned_text,
+                            build_cjk_cleanup_messages,
+                            find_last_message_text,
+                            has_unexpected_cjk,
+                        )
+
+                        last_msg = find_last_message_text(output)
+                        if last_msg and has_unexpected_cjk(last_msg[2], user_message):
+                            msg_idx, part_idx, raw_text = last_msg
+                            cleanup_form = {
+                                'model': model_id,
+                                'stream': False,
+                                'temperature': 0,
+                                'messages': build_cjk_cleanup_messages(raw_text),
+                            }
+                            cleanup_res = await generate_chat_completion(
+                                request,
+                                cleanup_form,
+                                user,
+                                bypass_system_prompt=True,
+                            )
+                            cleaned_candidate = None
+                            if isinstance(cleanup_res, dict):
+                                choices = cleanup_res.get('choices') or []
+                                if choices and isinstance(choices[0], dict):
+                                    cleaned_candidate = (choices[0].get('message') or {}).get('content')
+                            elif hasattr(cleanup_res, 'body'):
+                                try:
+                                    body_obj = json.loads(
+                                        cleanup_res.body.decode('utf-8')
+                                        if isinstance(cleanup_res.body, (bytes, bytearray))
+                                        else str(cleanup_res.body)
+                                    )
+                                    choices = body_obj.get('choices') or []
+                                    if choices and isinstance(choices[0], dict):
+                                        cleaned_candidate = (choices[0].get('message') or {}).get('content')
+                                except Exception:
+                                    cleaned_candidate = None
+                            cleaned_text = accept_cleaned_text(raw_text, cleaned_candidate)
+                            if cleaned_text:
+                                output[msg_idx]['content'][part_idx]['text'] = cleaned_text
+                                content_parts[:] = [cleaned_text]
+                                log.info('Qwen CJK guard cleaned accidental CJK characters in final response')
+                    except Exception as cjk_exc:
+                        log.warning('Qwen CJK guard skipped due to error: %s', cjk_exc)
+
                 turn_elapsed = round(max(0.1, time.time() - turn_start_time), 2)
                 end_timestamp = int(time.time())
 

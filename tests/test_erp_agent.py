@@ -767,5 +767,53 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         # Original payload must remain untouched.
         self.assertEqual(len(big['datasets']), 10)
 
+    async def test_cross_module_round_limit_returns_partial_when_evidence_exists(self):
+        c1 = call(args=dict(ARGS, material='MAT-A'), ident='c1')
+        c2 = call(args=dict(ARGS, material='MAT-B'), ident='c2')
+        replies = [{'tool_calls': [c1]}, {'tool_calls': [c2]}]
+        idx = 0
+        async def model(messages, tools):
+            nonlocal idx
+            r = replies[min(idx, len(replies) - 1)]
+            idx += 1
+            return r
+        result = await run_agent(
+            'Đơn hàng bán nào tháng 10/2026 có nguy cơ trễ giao do thiếu nguyên vật liệu?',
+            user=USER,
+            model=model,
+            backend=self.backend,
+            limits=Limits(rounds=2, tools=4, db_queries=4, rows=50, result_chars=12000, context_chars=48000),
+        )
+        self.assertEqual(result['status'], 'partial')
+        self.assertIn('Chưa đối chiếu đủ các phân hệ', result['answer'])
+
+    async def test_cross_module_invalid_final_returns_partial_when_evidence_exists(self):
+        c1 = call(args=dict(ARGS, material='MAT-A'), ident='c1')
+        replies = [{'tool_calls': [c1]}, {'content': 'Chưa đủ dữ liệu để kết luận.'}]
+        idx = 0
+        async def model(messages, tools):
+            nonlocal idx
+            r = replies[min(idx, len(replies) - 1)]
+            idx += 1
+            return r
+        result = await run_agent(
+            'Đơn hàng bán nào tháng 10/2026 có nguy cơ trễ giao do thiếu nguyên vật liệu?',
+            user=USER,
+            model=model,
+            backend=self.backend,
+            limits=Limits(rounds=4, tools=4, db_queries=4, rows=50, result_chars=12000, context_chars=48000),
+        )
+        self.assertEqual(result['status'], 'partial')
+        self.assertIn('Chưa đối chiếu đủ các phân hệ', result['answer'])
+
+    def test_semantic_rls_allows_empty_ds_stocks_and_nullif_branch_code(self):
+        cfg = json.loads((ROOT / 'config' / 'erp-agent.json').read_text(encoding='utf-8'))
+        for fid, contract in cfg.get('semantic_contracts', {}).items():
+            sql = contract.get('source_sql', '')
+            if 'ds_stocks' in sql:
+                self.assertIn("coalesce(u.ds_stocks, '') = ''", sql, f'{fid} missing empty ds_stocks fallback')
+            if 'branch_code' in sql and "coalesce(" in sql and ", '001')" in sql:
+                self.assertIn('nullif(', sql.lower(), f'{fid} missing nullif on branch_code')
+
 
 if __name__ == '__main__': unittest.main()

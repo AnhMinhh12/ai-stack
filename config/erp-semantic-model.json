@@ -4451,7 +4451,7 @@
       ],
       "rls": {
         "mode": "custom",
-        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(a.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
+        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(nullif(trim(a.branch_code), ''), '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
       },
       "user_param_count": 1,
       "own_dimensions": {
@@ -4746,7 +4746,7 @@
       ],
       "rls": {
         "mode": "custom",
-        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(l.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
+        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(nullif(trim(l.branch_code), ''), '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
       },
       "user_param_count": 1,
       "own_dimensions": {
@@ -5007,7 +5007,7 @@
       ],
       "rls": {
         "mode": "custom",
-        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(h.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
+        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(nullif(trim(h.branch_code), ''), '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
       },
       "user_param_count": 1,
       "own_dimensions": {
@@ -6893,7 +6893,7 @@
       ],
       "rls": {
         "mode": "custom",
-        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(a.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
+        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(nullif(trim(a.branch_code), ''), '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
       },
       "user_param_count": 1,
       "own_dimensions": {
@@ -7519,7 +7519,7 @@
       ],
       "rls": {
         "mode": "custom",
-        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(h.branch_code, '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
+        "clause": "(coalesce(u.is_super, 0) = 1 OR coalesce(u.ds_branchs, '') = '' OR coalesce(nullif(trim(h.branch_code), ''), '001') = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')))"
       },
       "user_param_count": 1,
       "own_dimensions": {
@@ -11626,7 +11626,7 @@
       },
       "rls": {
         "mode": "custom",
-        "clause": "(coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND trim(d.ma_kho) = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))"
+        "clause": "(coalesce(u.is_super, 0) = 1 OR (h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ',')) AND (coalesce(u.ds_stocks, '') = '' OR trim(d.ma_kho) = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))"
       },
       "default_dimensions": [
         "warehouse",
@@ -11710,7 +11710,7 @@
       },
       "rls": {
         "mode": "custom",
-        "clause": "(coalesce(u.is_super, 0) = 1 OR (string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',') AND v.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ','))))"
+        "clause": "(coalesce(u.is_super, 0) = 1 OR (string_to_array(coalesce(nullif(k.ds_ma_dvcs, ''), k.ma_dvcs, ''), ',') && string_to_array(coalesce(u.ds_branchs, ''), ',') AND (coalesce(u.ds_stocks, '') = '' OR v.ma_kho = ANY(string_to_array(coalesce(u.ds_stocks, ''), ',')))))"
       },
       "default_dimensions": [
         "warehouse",
