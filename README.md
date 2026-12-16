@@ -302,3 +302,19 @@ thích API/model alias/schema. Hai container trên cùng host không được g�
 Không ghi “latest version” bằng một tag moving trong tài liệu. Release mới nhất
 được phép chạy phải là digest/revision đã qua staging và được ghi trong release
 manifest; đó mới là “latest approved” của doanh nghiệp.
+
+### Tài liệu nội bộ (16/12/2026)
+
+Chọn **Tài liệu nội bộ** (`htmp-docs`) và nhập câu hỏi dạng văn bản. Có thể hỏi theo chủ đề, nêu tên đầy đủ kèm đuôi tệp hoặc yêu cầu so sánh tối đa ba tệp. Câu hỏi tiếp nối như “Còn phạm vi của tài liệu đó?” dùng lại ID nguồn trong phản hồi gần nhất, kiểm tra lại quyền và đọc từ kho. Hệ thống không dùng nội dung câu trả lời cũ làm bằng chứng. Nêu lại tên tệp nếu đổi chủ đề hoặc nguồn chưa rõ.
+
+Tìm theo chủ đề kết hợp SQLite FTS5/BM25 trong RAM với vector Qdrant. Backend xếp hạng cụm từ, đối chiếu đoạn trích với văn bản lưu trong Knowledge và tạo liên kết mở tệp. Chỉ ghi số trang khi đoạn có metadata trang. Qwen nội bộ chọn nguồn và giải thích trong cùng một lần gọi. Đối chiếu phần diễn giải với bản gốc trước khi áp dụng. Không dùng web hay tệp đính kèm của lượt chat. Quyền thấy model độc lập với quyền kho.
+
+[Kiểm kê và đánh giá](docs/evidence/DOCS-20261216/README.md)
+
+### Menu, báo cáo, hiệu lực và đồng bộ ISO · 16/12/2026
+
+Dấu cộng của Tài liệu nội bộ và ERP/MES mở mẫu câu riêng. Qwen và GPT giữ đính kèm, nút ✧ mở mẫu câu. Chọn mẫu để điền văn bản, bổ sung yêu cầu và tự gửi.
+
+Trong Tài liệu nội bộ có thể yêu cầu “Xuất Excel tổng hợp …”, “Tạo PowerPoint từ …”, “Xuất Word tóm tắt …”. Tệp gồm phần tổng hợp khi có, dẫn chứng và đường dẫn nội bộ, không sao chép toàn bộ nội dung gốc. Để đối chiếu hai bản, ghi đủ hai tên tệp theo thứ tự mong muốn. Bản so sánh lấy mẫu khác biệt trong 50.000 ký tự đầu mỗi bản, không so sánh ảnh, định dạng và công thức.
+
+“Kiểm tra hiệu lực của …” nêu thông tin in trên văn bản nếu đọc được, tách khỏi trạng thái duyệt. Danh sách phê duyệt hiện trống nên chưa xác nhận phiên bản nào có hiệu lực chính thức. Tìm kiếm thông thường có thể trả cả phiên bản cũ. Đồng bộ theo giờ đọc thư mục ISO cục bộ và giữ bản cũ. Xem [hướng dẫn vận hành](RUNBOOK.md) để kiểm tra nguồn, lịch và phê duyệt.

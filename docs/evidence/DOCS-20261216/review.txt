@@ -1,0 +1,40 @@
+{
+  "open-webui": 66,
+  "page_points": 6164,
+  "text_mismatch": 17001,
+  "matched_text": 16955,
+  "unmatched_points": 3,
+  "open-webui_knowledge": 33890,
+  "whitespace_match": 33081,
+  "empty": 0,
+  "short_under_100": 0,
+  "missing_disk": 0,
+  "incomplete": 0,
+  "replacement_char": 5,
+  "ext_pdf": 387,
+  "ext_xlsx": 448,
+  "ext_docx": 272,
+  "ext_pptx": 209,
+  "ext_xls": 128,
+  "ext_doc": 116,
+  "ext_rtf": 2,
+  "ext_xlsm": 1,
+  "ext_ppt": 15,
+  "files": 1578,
+  "unique_text": 1551,
+  "duplicate_groups": 24,
+  "normalized_files": 1571,
+  "active_files": 1578,
+  "legacy_only": 0,
+  "verified_files": 593,
+  "no_index": 0
+}
+No normalized match by extension {'xlsm': 1, 'pptx': 5, 'doc': 1}
+Duplicate byte audit {'identical': 20, 'extra_identical_copies': 23, 'different': 4}
+Unmatched doc chars 1495 words 196 replacement_chars 0 bytes 90112
+Unmatched xlsm chars 97495 words 2337 replacement_chars 0 bytes 117951
+Unmatched pptx chars 10446 words 2198 replacement_chars 0 bytes 19109208
+Unmatched pptx chars 10671 words 2277 replacement_chars 0 bytes 11407602
+Unmatched pptx chars 16986 words 3674 replacement_chars 0 bytes 26812363
+Unmatched pptx chars 15198 words 3359 replacement_chars 0 bytes 7538460
+Unmatched pptx chars 6907 words 1482 replacement_chars 0 bytes 2254527

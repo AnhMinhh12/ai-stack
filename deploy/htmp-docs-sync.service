@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync ISO mirror into HTMP internal Knowledge
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/admin/ai-stack
+ExecStart=/usr/bin/python3 -B scripts/sync_internal_docs.py --apply
+TimeoutStartSec=45min
+Nice=10

@@ -2486,6 +2486,18 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 # Strip files field — it's been incorporated into content
                 message.pop('files', None)
 
+    # Saved WebUI turns arrive by ID. Route only after loading their message chain.
+    if form_data.get('model') in ('htmp-docs', 'htmp_docs_pipe'):
+        # Pipe resolves prior source IDs only after a fresh Knowledge ACL check.
+        for key in ('tools', 'tool_ids', 'files', 'features', 'filter_ids', 'tool_servers'):
+            metadata.pop(key, None)
+        return {
+            'model': form_data['model'],
+            'messages': form_data.get('messages', [])[-6:],
+            'stream': bool(form_data.get('stream')),
+            'metadata': metadata,
+        }, metadata, []
+
     if regeneration_prompt:
         form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})
 
@@ -3066,16 +3078,145 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             # Wrap only the permission-checked built-in for this request, including resumed calls.
             if model.get('id') == 'qwen4-35b-a3b':
                 from qwen_chat.context import extract_latest_user_query
-                from qwen_chat.tool_selection import has_attached_files, select_qwen_builtin_tools
+                from qwen_chat.tool_selection import (
+                    has_attached_files,
+                    select_qwen_builtin_tools,
+                )
+
+                qwen_query = extract_latest_user_query(form_data.get('messages', []))
+                qwen_has_files = has_attached_files(form_data, metadata)
 
                 builtin_tools = select_qwen_builtin_tools(
                     builtin_tools,
-                    query=extract_latest_user_query(form_data.get('messages', [])),
+                    query=qwen_query,
                     features=features,
-                    has_files=has_attached_files(form_data, metadata),
+                    has_files=qwen_has_files,
                     has_knowledge=bool(get_attached_knowledge(model, metadata)),
                     is_note_chat=is_note_chat,
                 )
+
+                try:
+                    from qwen_chat.sandbox import (
+                        ANALYZE_TOOL_SPEC,
+                        is_sandbox_enabled,
+                        resolve_user_attached_files,
+                        run_sandbox_analysis,
+                    )
+
+                    if qwen_has_files and is_sandbox_enabled():
+                        async def _qwen_analyze_attached_files(code: str = '', goal: str = ''):
+                            user_files, upload_root = await resolve_user_attached_files(form_data, metadata, user.id)
+                            res = await asyncio.to_thread(
+                                run_sandbox_analysis,
+                                user_files,
+                                code,
+                                allowed_root=upload_root,
+                            )
+                            return json.dumps(res, ensure_ascii=False)
+
+                        builtin_tools['analyze_attached_files'] = {
+                            'tool_id': 'builtin:analyze_attached_files',
+                            'callable': _qwen_analyze_attached_files,
+                            'spec': ANALYZE_TOOL_SPEC,
+                            'type': 'builtin',
+                            'pydantic_model': None,
+                            'file_handler': False,
+                            'citation': False,
+                        }
+                except Exception as sb_exc:
+                    log.warning('Failed to register Qwen sandbox tool: %s', sb_exc)
+
+                try:
+                    from qwen_chat.reports import (
+                        CREATE_CHART_TOOL_SPEC,
+                        GENERATE_REPORT_TOOL_SPEC,
+                        build_chart_png_bytes,
+                        build_report_bytes,
+                        is_report_files_enabled,
+                        save_generated_file_for_user,
+                    )
+
+                    if is_report_files_enabled():
+                        async def _qwen_generate_report_file(
+                            title: str = 'Báo cáo tổng hợp',
+                            filename: str = '',
+                            format: str = '',
+                            summary: str = '',
+                            sections: list | None = None,
+                            tables: list | None = None,
+                        ):
+                            try:
+                                data, clean_name, resolved_fmt = await asyncio.to_thread(
+                                    build_report_bytes,
+                                    filename=filename,
+                                    fmt=format,
+                                    title=title,
+                                    summary=summary,
+                                    sections=sections,
+                                    tables=tables,
+                                )
+                                saved = await save_generated_file_for_user(
+                                    user_id=user.id,
+                                    data=data,
+                                    filename=clean_name,
+                                    fmt=resolved_fmt,
+                                )
+                                return json.dumps(saved, ensure_ascii=False)
+                            except Exception as exc:
+                                return json.dumps({'ok': False, 'error': str(exc)}, ensure_ascii=False)
+
+                        builtin_tools['generate_report_file'] = {
+                            'tool_id': 'builtin:generate_report_file',
+                            'callable': _qwen_generate_report_file,
+                            'spec': GENERATE_REPORT_TOOL_SPEC,
+                            'type': 'builtin',
+                            'pydantic_model': None,
+                            'file_handler': False,
+                            'citation': False,
+                        }
+
+                    if is_report_files_enabled():
+                        async def _qwen_create_chart_image(
+                            title: str = 'Biểu đồ',
+                            labels: list | None = None,
+                            values: list | None = None,
+                            chart_type: str = 'bar',
+                            unit: str = '',
+                            filename: str = '',
+                        ):
+                            try:
+                                data = await asyncio.to_thread(
+                                    build_chart_png_bytes,
+                                    chart_type=chart_type,
+                                    title=title,
+                                    labels=labels or [],
+                                    values=values or [],
+                                    unit=unit,
+                                )
+                                from qwen_chat.reports import _sanitize_filename
+
+                                clean_name = _sanitize_filename(filename or title, 'png', default_stem='bieu-do')
+                                saved = await save_generated_file_for_user(
+                                    user_id=user.id,
+                                    data=data,
+                                    filename=clean_name,
+                                    fmt='png',
+                                )
+                                return json.dumps(saved, ensure_ascii=False)
+                            except Exception as exc:
+                                return json.dumps({'ok': False, 'error': str(exc)}, ensure_ascii=False)
+
+                        builtin_tools['create_chart_image'] = {
+                            'tool_id': 'builtin:create_chart_image',
+                            'callable': _qwen_create_chart_image,
+                            'spec': CREATE_CHART_TOOL_SPEC,
+                            'type': 'builtin',
+                            'pydantic_model': None,
+                            'file_handler': False,
+                            'citation': False,
+                        }
+                except Exception as rep_exc:
+                    log.warning('Failed to register Qwen report/chart tools: %s', rep_exc)
 
             if model.get('id') == 'qwen4-35b-a3b' and 'search_web' in builtin_tools:
                 from qwen_chat.news import News

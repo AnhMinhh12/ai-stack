@@ -1,5 +1,12 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 16/12/2026 — Mở rộng hệ sinh thái Qwen: Sandbox Python phân tích file, Tạo file báo cáo/Biểu đồ & Vision native
+
+- **Sandbox Python chỉ đọc phân tích file đính kèm ([`qwen_chat/sandbox.py`](../qwen_chat/sandbox.py)):** bổ sung tool `analyze_attached_files` cho riêng `qwen4-35b-a3b` khi có file đính kèm (cờ rollback `QWEN_SANDBOX_ENABLED=0`). Kiểm tra AST chặn import/hàm nguy hiểm (`os`, `subprocess`, `socket`, `open`, thuộc tính nội bộ, ghi đĩa), xác minh quyền sở hữu file theo `user_id` trong `UPLOAD_DIR`, chạy trong tiến trình con cô lập với môi trường tối giản (không truyền biến bí mật), giới hạn CPU 15 s / RAM 1 GiB / timeout 20 s; hỗ trợ `.xlsx`, `.csv`, `.docx`, `.pdf`, `.txt`, `.json` với `pandas`, `numpy`, `scipy`, `openpyxl`, `python-docx`, `pypdf`.
+- **Tạo file báo cáo tải xuống & Biểu đồ PNG ([`qwen_chat/reports.py`](../qwen_chat/reports.py)):** bổ sung `generate_report_file` (`.xlsx`, `.docx`, `.pdf`, `.pptx`, `.csv` hỗ trợ tiếng Việt Unicode `DejaVuSans`, tự xoay ngang A4 PDF khi bảng ≥ 7 cột, chuẩn hóa alias `ppt`/`doc`/`xls`) và `create_chart_image` (`bar`, `barh`, `line`, `pie` độ phân giải cao bằng Pillow). Lưu file gắn `user_id` qua Open WebUI `Files.insert_new_file` (cô lập tuyệt đối theo tài khoản) và trả link `/api/v1/files/{id}/content` hiển thị/tải trực tiếp trên giao diện chat (cờ rollback `QWEN_REPORT_FILES_ENABLED=0`). Luôn cấp sẵn 2 tool này cho mọi lượt `qwen4-35b-a3b` (tổng 6 tool gọn nhẹ thay vì 22 tool, không dùng regex đoán ý định để tránh chắp vá); `analyze_attached_files` chỉ bật theo trạng thái thực `has_files=True`.
+- **Vision native cho `qwen4-35b-a3b` ([`scripts/register_qwen_chat.py`](../scripts/register_qwen_chat.py)):** xác nhận `Qwen/Qwen4-35B-A3B-FP8` trên `vllm-engine` đã hỗ trợ Vision native không tốn thêm VRAM; bật `meta.capabilities.vision = true` và cập nhật `WEB_POLICY` (`--web-only`), nối toàn bộ vào [`backend-patches/middleware.py`](../backend-patches/middleware.py) (cách ly hoàn toàn ERP/MES và GPT).
+- **Kiểm chứng & triển khai:** thêm [test_qwen_sandbox_and_reports.py](../tests/test_qwen_sandbox_and_reports.py) (**219/219 unit test host**, **8/8 test đầy đủ trong container** với `pandas`/`openpyxl`/`docx`/`fpdf`/`pptx`/`PIL`), **7/7 role grants PASS**, đã `docker compose restart open-webui` (`healthy`, SHA256 `middleware.py` khớp `ba9b10df...`). Kiểm chứng live với tài khoản `sale_test_1` (`role='user'`): **Vision** đọc chính xác `"HTMP 2026 - OEE 87%"` trong **2,58 s**; **Sandbox + Biểu đồ + Báo cáo Excel** phân tích `san-luong-mau.xlsx` tính đúng `M01=550, M02=400, M03=150` (tổng `1.100`), xuất ảnh PNG `15.080 B` và file Excel `6.768 B` trong **56,67 s**, xác nhận cô lập tuyệt đối với `product_test_1` (`isolated=True`, đã dọn sạch 3 file thử nghiệm). Mở rộng regex nhận diện cách nói tiếng Việt tự nhiên (*"làm thành báo cáo ppt đi"*, *"chuyển sang file word"*, *"đóng thành powerpoint"*) trong [`qwen_chat/tool_selection.py`](../qwen_chat/tool_selection.py) và alias `ppt`/`doc`/`xls` trong [`qwen_chat/reports.py`](../qwen_chat/reports.py), kiểm chứng live tạo `bao-cao.pptx` (`34.613 B`) thành công trong **35,92 s**.
+
 ## 16/12/2026 — Hoàn tất 4 ca lỗi thật ERP/MES (31/36 Baseline UI), lớp chống sót CJK & bộ benchmark Qwen 50 ca
 
 - **ERP/MES — Xử lý tận gốc 4 ca lỗi thật trong bộ 36 ca Baseline UI (`UI-INV-02`, `UI-QC-01`, `UI-EXP-03`, `UI-XMD-01`):**
@@ -363,3 +370,30 @@ Nâng cấp cơ chế khớp cue báo cáo dùng chung trong [`erp_ai/agent_back
 2. **Các báo cáo MES trong phạm vi IT.ERP.** Đối chiếu dữ liệu và công thức theo bộ lọc của bốn màn OEE, nhân sự vận hành, đăng ký NG và setup. Kiểm thêm các mục MES truy cập được theo danh sách menu đã ghi. [Ma trận MES và GL](evidence/ERP-MES-GL-COVERAGE-20261214/README.md)
 3. **Nghiệp vụ còn lệch và ca mới.** Xác minh SL đóng/còn lại trong SO, tuổi lô dùng ngày nhập từ danh mục, và các biến thể PO có đóng hoặc trả hàng. Xử lý các nhóm lỗi từ lượt live bản 69, chạy hồi quy theo nhóm và đánh giá thêm câu hỏi giữ kín do người dùng nghiệp vụ đặt.
 4. **Điều kiện triển khai rộng.** Nghiệm thu quyền theo tài khoản ở đợt riêng. Các gate hạ tầng còn mở nằm trong [RUNBOOK.md](../RUNBOOK.md).
+
+## 16/12/2026 — Tách tra cứu tài liệu nội bộ
+
+- Thêm [Pipe](../functions/htmp_docs_pipe.py), [đăng ký](../scripts/register_docs.py), picker và nhánh middleware riêng. Chỉ dùng câu hỏi cuối, Knowledge theo ACL, Qwen cục bộ chọn trích đoạn và đối chiếu nội dung gốc. Việt hóa 5 nhãn menu dấu cộng.
+- Đã triển khai và restart Open WebUI, Nginx. Middleware SHA256 78eb3c4d7050a63000d46bfdeae9de652ce15d6c2379ff8faabf0e9b6ab1d2ed khớp. HTTPS health và JS đạt. API trả 200 cho tài khoản thường bị từ chối đọc và chủ kho có trích dẫn. 3 test Pipe và 1 test picker đạt. Bộ ERP rộng chưa có kết quả tại lúc ghi nhận.
+- 1.198 quyền xem model theo Qwen. Hai kho có 1.578 liên kết tệp, chưa chia sẻ cho nhóm. Chưa nghiệm thu trên trình duyệt, phân quyền phòng ban, độ phủ chỉ mục hoặc chất lượng trên bộ câu hỏi nghiệp vụ.
+
+## 16/12/2026 — Kiểm kê và nâng cấp tra cứu Knowledge
+
+- [Kiểm kê](../scripts/audit_docs.py) đủ 1.578 tệp có điểm Qdrant. Khắc phục bỏ sót do khoảng trắng, tăng số tệp có ít nhất một đoạn đối chiếu được từ 593 lên 1.571. Không sửa kho hoặc quyền.
+- Cập nhật Pipe tài liệu để chọn ID đoạn, tìm theo tên hoặc vector, tổng hợp và so sánh, liên kết tệp, trang nếu có. Đã restart Open WebUI, healthy, SHA256 middleware và Pipe khớp. Tài khoản không có quyền bị từ chối. 5 test Pipe và 1 test picker đạt.
+- [50 ca API thực](evidence/DOCS-20261216/README.md) đạt 42/50 theo tiêu chí tự động, 185/185 đoạn khớp văn bản, 5/5 từ chối đúng, 9/9 link mẫu HTTP 200. Còn 8 ca thiếu cụm từ, 7 tệp không khớp đoạn, chưa nghiệm thu diễn giải nghiệp vụ, trình duyệt hay phân quyền phòng ban. [Script đánh giá](../scripts/eval_docs.py).
+
+## 16/12/2026 — Tìm kiếm kết hợp và hỏi tiếp trên Tài liệu nội bộ
+
+- Bổ sung FTS5/BM25 theo phạm vi được đọc, kết hợp Qdrant, xếp hạng cụm từ và giữ ngữ cảnh trích dẫn. Middleware riêng chuyển tối đa 6 tin nhắn. Pipe kiểm tra lại quyền nguồn và dùng một lần gọi Qwen để chọn đoạn và diễn giải. Không đổi quyền hoặc dữ liệu gốc. [Rà soát 7 tệp và 24 nhóm trùng](evidence/DOCS-20261216/review.txt).
+- Restart Open WebUI, healthy, đối chiếu SHA256 middleware và Pipe khớp, tài khoản không có kho bị từ chối cả khi có tham chiếu trước. 11 kiểm thử cục bộ đạt. [Báo cáo API](evidence/DOCS-20261216/README.md) ghi hai lượt 93/100 và 96/100, p50 cuối 8,36 giây, p95 11,51 giây. Bộ cũ 42 lên 50/50, bộ mở rộng 46/50. Còn ca 58, 65, 69, 95, độ phủ diễn giải và số trang giảm trên bộ cũ. Chưa nghiệm thu nghiệp vụ, trình duyệt, tải nhiều phòng ban hay tái lập chỉ mục vector cho 7 tệp.
+
+## 16/12/2026 — Menu riêng, báo cáo, đối chiếu phiên bản và đồng bộ ISO
+
+- Cập nhật assets/model-picker-ui.js và functions/htmp_docs_pipe.py, thêm config/docs-approvals.json chưa có bản duyệt. Tạo Word, Excel, PowerPoint qua qwen_chat.reports, hiển thị nguồn và phân biệt ngày in với trạng thái duyệt. Giữ nguyên quyền.
+- Thêm scripts/sync_internal_docs.py và deploy/htmp-docs-sync.{service,timer}, cài vào ~/.config/systemd/user. Timer mỗi giờ từ thư mục cục bộ, không xóa bản cũ. Đã xử lý bản chữ thừa và lập chỉ mục PowerPoint còn thiếu. Đồng bộ lặp lại không thay đổi. Chưa có ổ mạng, Linger=no, chưa có danh sách duyệt chính thức.
+- Restart Open WebUI, healthy, SHA khớp. 17 test cục bộ đạt. Chromium kiểm tra 3 menu, API kiểm tra 3 định dạng, so sánh và báo chưa xác minh hiệu lực. [Bằng chứng và giới hạn](evidence/DOCS-20261216/README.md). Chưa kiểm giao diện GPT hoặc chạy lại bộ 100 ca.
+
+## 16/12/2026 — Sửa lỗi Tài liệu nội bộ yêu cầu nhập lại câu hỏi trên WebUI
+
+WebUI gửi mã tin nhắn và danh sách messages rỗng khi lưu chat. Nhánh htmp-docs từng thoát trước load_messages_from_db. Chuyển nhánh này xuống sau khi nạp lịch sử, trước nén và công cụ. Pipe chuẩn hóa các khối chữ và bỏ lượt trợ lý chờ trống. Đã đăng ký Pipe, restart Open WebUI và đối chiếu middleware d9185914ba2252d19aaf8eab1001742c684bbeca465e7765f9c800afa6b9bd2f. 16 test đạt. Chromium tái hiện trước sửa và gửi lại câu hỏi về lương thưởng sau sửa. Chủ kho có câu trả lời kèm 3/3 trích dẫn khớp văn bản SQLite. Tài khoản chưa được cấp quyền bị từ chối. Không đổi quyền, chưa xác nhận chính sách nhân sự hiện hành hay chạy lại 100 ca.

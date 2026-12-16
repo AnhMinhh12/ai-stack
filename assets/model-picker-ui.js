@@ -1,6 +1,108 @@
 (() => {
   'use strict';
 
+  // Select a prompt locally. Sending always requires the user's own action.
+  const shortcuts = [
+    ['Tài liệu nội bộ', [
+      ['Tra cứu quy trình', 'Tra cứu quy trình '],
+      ['So sánh phiên bản', 'So sánh phiên bản và các thay đổi giữa '],
+      ['Kiểm tra hiệu lực', 'Kiểm tra phiên bản đang có hiệu lực của '],
+      ['Tạo PowerPoint', 'Tạo PowerPoint đào tạo từ tài liệu '],
+      ['Xuất Word', 'Xuất Word tóm tắt tài liệu '],
+      ['Xuất Excel', 'Xuất Excel tổng hợp các nội dung trong tài liệu ']
+    ]],
+    ['ERP/MES', [
+      ['Tra cứu tồn kho', 'Cho tôi xem tồn kho tại kho '],
+      ['Tiến độ sản xuất', 'Kiểm tra tiến độ sản xuất của '],
+      ['Xuất báo cáo Excel', 'Xuất báo cáo Excel về ']
+    ]],
+    ['Qwen', [['Phân tích dữ liệu', 'Phân tích dữ liệu trong tệp đính kèm và '],
+              ['Tạo biểu đồ', 'Tạo biểu đồ thể hiện '], ['Tìm kiếm web', 'Tìm nguồn công khai về ']]],
+    ['gpt-5.6-luna', [['Soạn thảo', 'Soạn thảo '], ['Dịch văn bản', 'Dịch sang tiếng Việt: ']]]
+  ];
+  const closeMenu = () => document.getElementById('htmp-actions')?.remove();
+  const modelActions = () => {
+    const selector = document.getElementById('model-selector-model-button');
+    const label = selector?.getAttribute('aria-label') || selector?.innerText || '';
+    return shortcuts.find(([name]) => label.includes(name));
+  };
+  function openMenu(anchor, [title, items]) {
+    closeMenu();
+    const el = document.createElement('div');
+    el.id = 'htmp-actions';
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label',title);
+    el.style.cssText = 'position:fixed;z-index:10000;min-width:235px;max-width:94vw;border:1px solid #8884;border-radius:16px;padding:8px;background:var(--color-gray-50,#fff);color:#20242b;box-shadow:0 6px 24px #0002;overflow:auto;font-size:14px';
+    if (document.documentElement.classList.contains('dark')) {
+      el.style.background='#23252a';
+      el.style.color='#f4f4f5';
+    }
+    const header = document.createElement('div');
+    header.textContent=title;
+    header.style.cssText='font-weight:600;opacity:.75;padding:6px 10px 8px;border-bottom:1px solid #8883';
+    el.append(header);
+    for (const [label,prompt] of items) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.setAttribute('role','menuitem');
+      button.textContent=label;
+      button.style.cssText='display:block;text-align:left;width:100%;padding:8px 10px;border-radius:9px';
+      button.onmouseenter=()=>button.style.background='#8882';
+      button.onmouseleave=()=>button.style.background='';
+      button.onclick=()=>{
+        closeMenu();
+        const input=document.getElementById('chat-input');
+        if (!input || modelActions()?.[0]!==title) return;
+        input.focus();
+        const range=document.createRange();
+        range.selectNodeContents(input);
+        range.collapse(false);
+        const sel=getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('insertText',false,(input.innerText.trim()?'\n':'')+prompt);
+      };
+      el.append(button);
+    }
+    const r=anchor.getBoundingClientRect();
+    document.body.append(el);
+    el.style.left=Math.max(6,Math.min(r.left,innerWidth-el.offsetWidth-8))+'px';
+    el.style.bottom=Math.max(6,innerHeight-r.top+6)+'px';
+    el.style.maxHeight=Math.max(120,r.top-12)+'px';
+    el.querySelector('button')?.focus();
+  }
+  function syncMenu() {
+    const plus=document.getElementById('input-menu-button');
+    const name=modelActions()?.[0];
+    const native=name==='Qwen' || name==='gpt-5.6-luna';
+    const old=document.getElementById('htmp-quick');
+    if (!native || !plus) old?.remove();
+    if (!native || !plus || old) return;
+    const b=document.createElement('button');
+    b.id='htmp-quick';
+    b.type='button';
+    b.title='Mẫu câu theo model';
+    b.setAttribute('aria-label',b.title);
+    b.style.cssText='width:32px;height:32px;border-radius:50%;font-size:18px';
+    b.textContent='✧';
+    plus.after(b);
+  }
+  document.addEventListener('click', event=>{
+    if(event.target.closest('#htmp-actions')) return;
+    const anchor=event.target.closest('#input-menu-button,#htmp-quick');
+    const actions=modelActions();
+    const active=document.getElementById('htmp-actions');
+    closeMenu();
+    if(!anchor || !actions || (anchor.id==='input-menu-button' && shortcuts.indexOf(actions)>1)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(!active) openMenu(anchor,actions);
+  },true);
+  document.addEventListener('keydown', e=>{if(e.key==='Escape') closeMenu();});
+  window.addEventListener('resize',closeMenu);
+  new MutationObserver(syncMenu).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label']});
+  syncMenu();
+
   // --- 1. Model Picker Compact View ---
   const ALL_LABELS = new Set(['tất cả', 'all']);
   const compactText = (value) => (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -53,6 +155,11 @@
 
   // --- 2. Comprehensive Vietnamese Localization Engine ---
   const DICT = {
+    "Attach Webpage": "Đính kèm trang web",
+    "Attach Files": "Đính kèm tệp đã lưu",
+    "Attach Notes": "Đính kèm ghi chú",
+    "Attach Knowledge": "Đính kèm kho tài liệu",
+    "Reference Chats": "Tham chiếu cuộc trò chuyện",
     // General Settings (Screen in Screenshot)
     'Choose the color theme used by the interface.': 'Chọn chủ đề màu sắc cho giao diện.',
     'Choose the language used for interface text.': 'Chọn ngôn ngữ hiển thị giao diện.',

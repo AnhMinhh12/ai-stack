@@ -1,0 +1,100 @@
+{"case": 1, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "download": 200, "seconds": 4.52}
+{"case": 3, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "seconds": 5.26}
+{"case": 2, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 5.27}
+{"case": 4, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 5.61}
+{"case": 6, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "download": 200, "seconds": 5.9}
+{"case": 5, "group": "pair", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 2, "seconds": 7.97}
+{"case": 7, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 4.8}
+{"case": 8, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 5.01}
+{"case": 9, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 6.24}
+{"case": 10, "group": "pair", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 7.45}
+{"case": 11, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "download": 200, "seconds": 7.88}
+{"case": 12, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 8.05}
+{"case": 13, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.2}
+{"case": 14, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 9.0}
+{"case": 16, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "download": 200, "seconds": 3.8}
+{"case": 15, "group": "pair", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 10.71}
+{"case": 17, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 6.84}
+{"case": 18, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 5, "seconds": 6.25}
+{"case": 19, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 7.0}
+{"case": 21, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "download": 200, "seconds": 7.68}
+{"case": 20, "group": "pair", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 10.92}
+{"case": 22, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.43}
+{"case": 24, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 8.74}
+{"case": 23, "group": "named", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 11.51}
+{"case": 25, "group": "pair", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 10.73}
+{"case": 26, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "download": 200, "seconds": 12.21}
+{"case": 27, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 11.15}
+{"case": 28, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 2, "seconds": 8.59}
+{"case": 30, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 10.82}
+{"case": 31, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": true, "passed": true, "refs": 4, "download": 200, "seconds": 8.87}
+{"case": 29, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 11.7}
+{"case": 32, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.13}
+{"case": 33, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 9.12}
+{"case": 34, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 9.21}
+{"case": 35, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 8.14}
+{"case": 37, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 7.49}
+{"case": 36, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 3, "download": 200, "seconds": 11.5}
+{"case": 38, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 8.85}
+{"case": 39, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 10.11}
+{"case": 40, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 3, "seconds": 10.25}
+{"case": 41, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": true, "passed": true, "refs": 2, "download": 200, "seconds": 9.57}
+{"case": 42, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 9.78}
+{"case": 43, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.15}
+{"case": 44, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 8.7}
+{"case": 45, "group": "topic", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": true, "passed": true, "refs": 3, "seconds": 9.02}
+{"case": 47, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 1.93}
+{"case": 46, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 6.67}
+{"case": 48, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 2.71}
+{"case": 50, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 7.12}
+{"case": 49, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 7.81}
+{"case": 53, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "seconds": 5.87}
+{"case": 51, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "download": 200, "seconds": 11.59}
+{"case": 52, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 7.31}
+{"case": 54, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 9.94}
+{"case": 55, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 9.51}
+{"case": 56, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "download": 200, "seconds": 9.08}
+{"case": 58, "group": "topic2", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": false, "refs": 0, "seconds": 6.33}
+{"case": 57, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 8.02}
+{"case": 59, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 8.53}
+{"case": 60, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.51}
+{"case": 61, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "download": 200, "seconds": 8.37}
+{"case": 62, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 4, "seconds": 11.12}
+{"case": 63, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 8.48}
+{"case": 65, "group": "topic2", "valid": true, "targets": true, "term": false, "empty": false, "summary": false, "pages": false, "passed": false, "refs": 2, "seconds": 6.96}
+{"case": 64, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 10.95}
+{"case": 66, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "download": 200, "seconds": 8.95}
+{"case": 68, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 3, "seconds": 8.35}
+{"case": 67, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 8.86}
+{"case": 69, "group": "topic2", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": false, "refs": 0, "seconds": 4.39}
+{"case": 71, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "download": 200, "seconds": 6.07}
+{"case": 72, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "seconds": 5.26}
+{"case": 70, "group": "topic2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "seconds": 7.55}
+{"case": 73, "group": "pair2", "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 3, "seconds": 9.14}
+{"case": 75, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "seconds": 3.71}
+{"case": 74, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": false, "pages": false, "passed": true, "refs": 2, "seconds": 4.23}
+{"case": 76, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "download": 200, "seconds": 5.53}
+{"case": 77, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 12.16}
+{"case": 78, "group": "pair2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 12.78}
+{"case": 79, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 6.79}
+{"case": 81, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "download": 200, "seconds": 9.92}
+{"case": 82, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 8.47}
+{"case": 80, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 5.48}
+{"case": 83, "group": "pair2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.7}
+{"case": 84, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 4.88}
+{"case": 86, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "download": 200, "seconds": 6.68}
+{"case": 85, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 2, "seconds": 6.17}
+{"case": 87, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 8.56}
+{"case": 88, "group": "pair2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.9}
+{"case": 91, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "download": 200, "seconds": 9.67}
+{"case": 89, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 3, "seconds": 11.17}
+{"case": 90, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "seconds": 4.87}
+{"case": 92, "group": "named2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 10.81}
+{"case": 93, "group": "pair2", "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 4, "seconds": 9.37}
+{"case": 96, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 1.87}
+{"case": 97, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 1.94}
+{"case": 98, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 3.49}
+{"case": 94, "group": "follow", "prior_match": true, "valid": true, "targets": true, "term": true, "empty": false, "summary": true, "pages": false, "passed": true, "refs": 1, "seconds": 6.39}
+{"case": 99, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 1.76}
+{"case": 100, "group": "absent", "valid": false, "targets": true, "term": false, "empty": true, "summary": false, "pages": false, "passed": true, "refs": 0, "seconds": 2.09}
+{"case": 95, "group": "follow", "prior_match": true, "valid": false, "targets": false, "term": false, "empty": true, "summary": false, "pages": false, "passed": false, "refs": 0, "seconds": 4.55}
