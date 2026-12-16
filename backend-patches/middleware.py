@@ -2375,6 +2375,27 @@ async def connect_mcp_server(
     return client, tool_specs
 
 
+def compact_qwen_web_messages(messages, budget=15500, source_ids=None, query=None):
+    """Bound web excerpts on the model side only. Keep links and source IDs intact."""
+    from qwen_chat.context import compact_web_messages
+
+    return compact_web_messages(messages, budget=budget, source_ids=source_ids, query=query)
+
+
+async def run_chat_tools(model_id, calls, tools, execute):
+    """Parallelize only independent WebUI web reads within a Qwen batch."""
+    from qwen_chat.web import run_qwen_chat_tools
+
+    return await run_qwen_chat_tools(model_id, calls, tools, execute)
+
+
+async def qwen_web_search(query, count=None, *, news=None):
+    """Use the installed WebUI provider and domain policy for native Qwen chat."""
+    from qwen_chat.web import qwen_web_search as _qwen_web_search
+
+    return await _qwen_web_search(query, count=count, news=news)
+
+
 async def process_chat_payload(request, form_data, user, metadata, model):
     # Ensure chat_id is always a string — external API clients may omit it.
     if not isinstance(metadata.get('chat_id'), str):
@@ -2512,6 +2533,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         reasoning_format=get_reasoning_format(model),
     )
     form_data['messages'] = sanitize_tool_pairs(form_data['messages'])
+    if model.get('id') == 'qwen4-35b-a3b':
+        compact_qwen_web_messages(form_data['messages'], budget=3500)
 
     system_message = get_system_message(form_data.get('messages', []))
     if system_message:  # Chat Controls/User Settings
@@ -3040,6 +3063,48 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 model,
                 is_note_chat=is_note_chat,
             )
+            # Wrap only the permission-checked built-in for this request, including resumed calls.
+            if model.get('id') == 'qwen4-35b-a3b':
+                from qwen_chat.context import extract_latest_user_query
+                from qwen_chat.tool_selection import select_qwen_builtin_tools
+
+                builtin_tools = select_qwen_builtin_tools(
+                    builtin_tools,
+                    query=extract_latest_user_query(form_data.get('messages', [])),
+                    features=features,
+                    has_files=bool(metadata.get('files')),
+                    has_knowledge=bool(get_attached_knowledge(model, metadata)),
+                    is_note_chat=is_note_chat,
+                )
+
+            if model.get('id') == 'qwen4-35b-a3b' and 'search_web' in builtin_tools:
+                from qwen_chat.news import News
+                news = News()
+                original_search = builtin_tools['search_web']['callable']
+
+                async def search_for_qwen(**kwargs):
+                    result = await qwen_web_search(news=news, **kwargs)
+                    return result if result is not None else await original_search(**kwargs)
+
+                builtin_tools['search_web'] = {**builtin_tools['search_web'], 'callable': search_for_qwen}
+
+                if 'fetch_url' in builtin_tools:
+                    original_fetch = builtin_tools['fetch_url']['callable']
+
+                    async def fetch_for_qwen(**kwargs):
+                        article = await news.fetch(kwargs.get('url'))
+                        if article:
+                            return article
+                        try:
+                            text = await asyncio.wait_for(original_fetch(**kwargs), timeout=10)
+                        except asyncio.TimeoutError:
+                            return json.dumps({'error': 'Page timed out. Use a different source.'})
+                        if not text or not text.strip():
+                            return json.dumps({'error': 'Empty page. Use a different source.'})
+                        return text
+
+                    builtin_tools['fetch_url'] = {**builtin_tools['fetch_url'], 'callable': fetch_for_qwen}
+
             for name, tool_dict in builtin_tools.items():
                 if name not in tools_dict:
                     tools_dict[name] = tool_dict
@@ -4579,6 +4644,22 @@ async def streaming_chat_response_handler(response, ctx):
             def full_output():
                 return prior_output + output if prior_output else output
 
+            from qwen_chat.visibility import (
+                filter_output_for_user,
+                should_hide_trace,
+                wrap_event_emitter_for_user,
+            )
+
+            hide_qwen_trace = should_hide_trace(model_id, getattr(user, 'role', None))
+            event_emitter = wrap_event_emitter_for_user(
+                event_emitter,
+                model_id=model_id,
+                user_role=getattr(user, 'role', None),
+            )
+
+            def visible_output():
+                return filter_output_for_user(full_output(), hide_trace=hide_qwen_trace)
+
             def get_message_error_content(error):
                 if isinstance(error, HTTPException):
                     error = error.detail
@@ -4687,7 +4768,11 @@ async def streaming_chat_response_handler(response, ctx):
                             joined_content = ''.join(content_parts)
                             joined_part_count = len(content_parts)
 
-                        current_stream_output = stream_output if stream_output is not None else full_output()
+                        current_stream_output = (
+                            filter_output_for_user(stream_output, hide_trace=hide_qwen_trace)
+                            if stream_output is not None
+                            else visible_output()
+                        )
                         await save_response_stream(
                             request.app.state.redis,
                             response_stream_task_id,
@@ -5530,6 +5615,7 @@ async def streaming_chat_response_handler(response, ctx):
                         await response.background()
 
                 tool_call_iterations = 0
+                qwen_web_iterations = 0
                 max_tool_call_iterations = getattr(
                     request.state,
                     'max_tool_call_iterations',
@@ -5538,6 +5624,7 @@ async def streaming_chat_response_handler(response, ctx):
                 if model_id == 'htmp-erp-agent-staging':
                     max_tool_call_iterations = 1
                 tool_call_sources = []  # Track citation sources from tool results
+                qwen_web_ids = None
                 all_tool_call_sources = []  # Accumulated sources across all iterations
                 user_message = get_last_user_message(form_data['messages'])
 
@@ -5562,6 +5649,15 @@ async def streaming_chat_response_handler(response, ctx):
                     tool_call_iterations += 1
 
                     response_tool_calls = tool_calls.pop(0)
+                    if (
+                        model_id == 'qwen4-35b-a3b'
+                        and response_tool_calls
+                        and all(
+                            tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
+                            for tc in response_tool_calls
+                        )
+                    ):
+                        qwen_web_iterations += 1
                     ask_user_stage = stage_ask_user_tool_call(response_tool_calls, output, output_id)
                     if ask_user_stage:
                         if ask_user_stage['error']:
@@ -5693,10 +5789,12 @@ async def streaming_chat_response_handler(response, ctx):
                         for tool_call in response_tool_calls
                         if tool_call.get('function', {}).get('name') == 'delegate_task'
                     ]
-                    tool_results = {}
-                    for tool_call in response_tool_calls:
-                        if tool_call.get('function', {}).get('name') != 'delegate_task':
-                            tool_results[id(tool_call)] = await execute_tool_call(tool_call)
+                    regular_calls = [
+                        call for call in response_tool_calls
+                        if call.get('function', {}).get('name') != 'delegate_task'
+                    ]
+                    regular_results = await run_chat_tools(model_id, regular_calls, tools, execute_tool_call)
+                    tool_results = {id(call): result for call, result in zip(regular_calls, regular_results)}
                     tool_results.update(
                         zip(
                             [id(tool_call) for tool_call in delegate_calls],
@@ -5875,11 +5973,30 @@ async def streaming_chat_response_handler(response, ctx):
                             )
                             source_context = source_context.strip()
                             if source_context:
-                                rag_content = await rag_template(
-                                    await Config.get('rag.template'),
-                                    source_context,
-                                    user_message,
-                                )
+                                # The general RAG template includes company document rules.
+                                # Pure web turns use the same citation IDs as the UI, attached to each result.
+                                qwen_web_ids = None
+                                if (
+                                    model_id == 'qwen4-35b-a3b' and not metadata.get('sources')
+                                    and all(item.get('metadata') and all(m.get('url') for m in item['metadata'])
+                                            for item in all_tool_call_sources)
+                                ):
+                                    qwen_web_ids = source_ids
+                                    rag_content = (
+                                        'Dùng trường source_id trong kết quả web để trích dẫn [số] ngay sau từng ý. '
+                                        'Chỉ dùng đúng số của nguồn hỗ trợ ý đó. Bỏ ý thiếu căn cứ. '
+                                        'Không giải thích mã nguồn, quy trình tìm kiếm hay thêm mục lưu ý chung. '
+                                        'Nếu chưa đọc bài, chọn tối đa ba bài gốc phù hợp nhất và mở cùng một lượt. '
+                                        'Khi đã có đủ dữ kiện, trả lời ngay. Chỉ tìm tiếp nếu thiếu thông tin quan trọng. '
+                                        'Viết rõ bối cảnh, tác động và ứng dụng '
+                                        'cụ thể theo từng nhóm khi phù hợp.'
+                                    )
+                                else:
+                                    rag_content = await rag_template(
+                                        await Config.get('rag.template'),
+                                        source_context,
+                                        user_message,
+                                    )
                                 if RAG_SYSTEM_CONTEXT:
                                     form_data['messages'] = add_or_update_system_message(
                                         rag_content,
@@ -5925,6 +6042,13 @@ async def streaming_chat_response_handler(response, ctx):
                         # Prevent tool-call loops on the staging ERP profile.
                         if model_id == 'htmp-erp-agent-staging':
                             new_form_data['tool_choice'] = 'none'
+                        elif (
+                            model_id == 'qwen4-35b-a3b' and qwen_web_iterations >= 3
+                            and all(tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
+                                    for tc in response_tool_calls)
+                        ):
+                            new_form_data.pop('tools', None)
+                            new_form_data.pop('tool_choice', None)
                         elif isinstance(form_data.get('tool_choice'), dict):
                             new_form_data['tool_choice'] = 'auto'
 
@@ -5956,6 +6080,24 @@ async def streaming_chat_response_handler(response, ctx):
                                         elif part.get('type') == 'input_image':
                                             image_urls.append(part.get('image_url', ''))
                                     message['content'] = ''.join(text_parts)
+
+                            if model_id == 'qwen4-35b-a3b':
+                                compact_qwen_web_messages(
+                                    tool_messages,
+                                    source_ids=qwen_web_ids,
+                                    query=user_message,
+                                )
+                                if qwen_web_ids:
+                                    for message in tool_messages:
+                                        if message.get('role') == 'assistant':
+                                            message.pop('reasoning_content', None)
+                                            message.pop('thinking', None)
+                                    if 'tools' not in new_form_data:
+                                        tool_messages.append({
+                                            'role': 'user',
+                                            'content': 'Hãy tổng hợp ngay từ các nguồn đã có, dẫn [số] theo source_id. '
+                                                       'Không gọi thêm công cụ. Trả lời đầy đủ yêu cầu ban đầu.',
+                                        })
 
                             new_form_data['messages'] = [
                                 *form_data['messages'],
@@ -6254,7 +6396,7 @@ async def streaming_chat_response_handler(response, ctx):
                 if usage.get('completion_tokens') and turn_elapsed > 0:
                     usage['response_token/s'] = round(usage['completion_tokens'] / turn_elapsed, 2)
 
-                current_output = full_output()
+                current_output = visible_output()
                 title = await Chats.get_chat_title_by_id(metadata['chat_id']) if save_to_chat else ''
                 data = {
                     'done': True,
@@ -6319,7 +6461,7 @@ async def streaming_chat_response_handler(response, ctx):
                             metadata['message_id'],
                             {
                                 'done': True,
-                                'output': full_output(),
+                                'output': visible_output(),
                             },
                         )
                     await clear_response_stream(request.app.state.redis, response_stream_task_id)

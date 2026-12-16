@@ -9,9 +9,13 @@ without paid search APIs or ChatGPT Plus subscriptions, while:
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from html import unescape
+import ipaddress
 import os
 import re
+import socket
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -51,13 +55,92 @@ def _safe_http_url(raw: Any) -> str:
     return url
 
 
+def _is_public_hostname(hostname: str) -> bool:
+    """Reject localhost, internal domains, and private/loopback/link-local IPs (SSRF guard)."""
+    host = str(hostname or "").strip().lower().rstrip(".")
+    if not host or host in ("localhost", "searxng", "open-webui", "vllm", "qdrant", "redis", "tika"):
+        return False
+    if host.endswith((".local", ".internal", ".lan", ".home", ".corp")):
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_global
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+            if not ip.is_global:
+                return False
+        except ValueError:
+            return False
+    return True
+
+
+def _extract_readable_html_text(html_text: str, max_chars: int = 1200) -> str:
+    """Extract clean article text from HTML without external dependencies."""
+    if not html_text:
+        return ""
+    cleaned = re.sub(r"<(?:script|style|noscript|svg|header|footer|nav|aside)[^>]*>[\s\S]*?</(?:script|style|noscript|svg|header|footer|nav|aside)>", " ", html_text, flags=re.I)
+    paragraphs = re.findall(r"<p[^>]*>([\s\S]*?)</p>", cleaned, flags=re.I)
+    chunks = []
+    for p in paragraphs:
+        txt = unescape(re.sub(r"<[^>]+>", " ", p))
+        txt = re.sub(r"\s+", " ", txt).strip()
+        if len(txt) >= 40:
+            chunks.append(txt)
+        if sum(len(c) for c in chunks) >= max_chars:
+            break
+    if chunks:
+        return " ".join(chunks)[:max_chars]
+    plain = unescape(re.sub(r"<[^>]+>", " ", cleaned))
+    return re.sub(r"\s+", " ", plain).strip()[:max_chars]
+
+
+def fetch_public_page_excerpt(url: str, *, timeout: float = 3.5, max_chars: int = 1200) -> str:
+    """Safely fetch and extract readable text from a public http/https article."""
+    safe_url = _safe_http_url(url)
+    if not safe_url:
+        return ""
+    parsed = urlparse(safe_url)
+    if not _is_public_hostname(parsed.hostname or ""):
+        return ""
+    try:
+        import httpx
+
+        with httpx.Client(
+            timeout=timeout,
+            follow_redirects=False,
+            trust_env=False,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; HTMP-AI-Assistant/1.0)"},
+        ) as client:
+            resp = client.get(safe_url)
+            if resp.status_code != 200:
+                return ""
+            ctype = (resp.headers.get("content-type") or "").lower()
+            if "text/html" not in ctype and "text/plain" not in ctype:
+                return ""
+            raw_html = resp.text[:200_000]
+            return _extract_readable_html_text(raw_html, max_chars=max_chars)
+    except Exception:
+        return ""
+
+
 @dataclass
 class WebSearchSkill:
     """Self-hosted SearXNG web search skill with ACL and verified URL citations."""
 
     searxng_url: str = DEFAULT_SEARXNG_URL
     search_fn: Callable[[str, int, str], list[dict]] | None = None
-    max_results: int = 5
+    fetch_page_fn: Callable[[str], str] | None = None
+    max_results: int = 6
+    enrich_top_n: int = 3
     language: str = "vi"
     allowed_roles: tuple[str, ...] = ("admin", "analyst", "planner", "manager", "researcher")
 
@@ -108,6 +191,23 @@ class WebSearchSkill:
         payload = resp.json()
         return list(payload.get("results") or ())[:limit]
 
+    def _enrich_results(self, items: list[dict]) -> list[dict]:
+        """Enrich top search hits with readable article excerpts so the LLM can answer in depth."""
+        if not items or self.enrich_top_n <= 0:
+            return items
+        fetcher = self.fetch_page_fn if self.fetch_page_fn is not None else (
+            fetch_public_page_excerpt if self.search_fn is None else None
+        )
+        if fetcher is None:
+            return items
+        targets = items[: self.enrich_top_n]
+        with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+            excerpts = list(pool.map(lambda it: fetcher(it["url"]), targets))
+        for item, excerpt in zip(targets, excerpts):
+            if isinstance(excerpt, str) and len(excerpt.strip()) > len(item.get("snippet") or ""):
+                item["page_excerpt"] = excerpt.strip()[:1200]
+        return items
+
     def retrieve(self, query: str, user: dict | None, *, context: dict | None = None, limit: int | None = None) -> dict:
         if not self.acl_check(user, context):
             return {"status": "forbidden", "results": [], "sources": []}
@@ -124,7 +224,10 @@ class WebSearchSkill:
             )
         except Exception:
             return {"status": "backend_error", "error": "web_search_unavailable", "results": [], "sources": []}
-        return self.verify({"status": "answered", "results": raw or []})
+        verified = self.verify({"status": "answered", "results": raw or []})
+        if verified.get("status") == "answered" and verified.get("results"):
+            verified["results"] = self._enrich_results(verified["results"])
+        return verified
 
     def execute(self, query: str, user: dict | None, *, context: dict | None = None, limit: int | None = None) -> dict:
         return self.retrieve(query, user, context=context, limit=limit)
@@ -145,7 +248,7 @@ class WebSearchSkill:
                 continue
             seen_urls.add(url)
             title = str(raw.get("title") or url).strip()[:200]
-            snippet = re.sub(r"\s+", " ", str(raw.get("content") or raw.get("snippet") or "")).strip()[:500]
+            snippet = re.sub(r"\s+", " ", str(raw.get("content") or raw.get("snippet") or "")).strip()[:800]
             if not snippet and not title:
                 continue
             idx = len(cleaned)

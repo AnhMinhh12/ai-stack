@@ -1,0 +1,151 @@
+"""Dated discovery for public news. Never send the user's query to a feed."""
+import asyncio
+import html
+import json
+import logging
+import re
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+VN = timezone(timedelta(hours=7))
+log = logging.getLogger(__name__)
+
+
+def topic_for(query, today, catalog):
+    text = ' '.join(query.lower().split())
+    if text.startswith('tin ') and not text.startswith(('tin tức ', 'tin mới ')):
+        text = 'tin tức ' + text[4:]
+    if not re.search(r'\b(news|headlines|tin tức|bản tin|tin mới|thời sự)\b', text):
+        return None
+    if re.search(r'\b(yesterday|last|week|month|tomorrow|hôm qua|tuần|tháng trước|ngày mai|site:)\b', text):
+        return None
+    # Only accelerate broad current topics. Leave residual terms (e.g. companies,
+    # geographic constraints and historical dates) for the original search.
+    for fmt in ('%d/%m/%Y', '%Y-%m-%d', '%d-%m-%Y', '%B %d, %Y', '%B %d %Y', '%d %B %Y'):
+        text = text.replace(today.strftime(fmt).lower(), ' ')
+    text = re.sub(r'\b(news|headlines|tin tức|bản tin|tin mới|thời sự|latest|today|current|hôm nay|mới nhất|nổi bật|cập nhật|ngày|tổng hợp|nhất)\b', ' ', text)
+    text = ' '.join(text.strip(' ,:.–-').split())
+    return next((t for t in catalog if text in t['terms']), None)
+
+
+def entries(data, feed, today):
+    from defusedxml.ElementTree import fromstring
+
+    return dated_rows(fromstring(data), feed, today)
+
+
+def dated_rows(root, feed, today):
+    for item in root.findall('./channel/item')[:60]:
+        try:
+            stamp = parsedate_to_datetime(item.findtext('pubDate') or '')
+            if not stamp.tzinfo:
+                continue
+            stamp = stamp.astimezone(VN)
+            link = (item.findtext('link') or '').strip()
+            parts = urlsplit(link)
+            if stamp.date() != today or parts.scheme != 'https' or parts.netloc != urlsplit(feed).netloc:
+                continue
+            title = (item.findtext('title') or '').strip()
+            if not title or not parts.path.strip('/'):
+                continue
+            desc = html.unescape(re.sub('<[^>]+>', ' ', item.findtext('description') or ''))
+            yield dict(link=link, title=title[:200], snippet=' '.join(desc.split())[:160],
+                       published_at=stamp.isoformat(), evidence='rss')
+        except (TypeError, ValueError, OverflowError):
+            continue
+
+
+def download(url, maximum):
+    from open_webui.retrieval.web.utils import validate_url, get_ssrf_safe_requests_session
+
+    validate_url(url)
+    with get_ssrf_safe_requests_session(store_cookies=False) as session:
+        with session.get(url, timeout=(2, 4), stream=True, allow_redirects=False) as response:
+            if response.status_code != 200:
+                raise ValueError('non-200')
+            data = bytearray()
+            for chunk in response.iter_content(32768):
+                data.extend(chunk)
+                if len(data) > maximum:
+                    raise ValueError('oversized')
+            return bytes(data)
+
+
+def read_feed(feed, today, domains):
+    from open_webui.retrieval.web.main import get_filtered_results
+    from open_webui.retrieval.web.utils import validate_url
+
+    if domains and not get_filtered_results([{'url': feed}], domains):
+        return []
+    rows = list(entries(download(feed, 1500000), feed, today))
+    if domains:
+        rows = get_filtered_results(rows, domains)
+    for row in rows[:10]:
+        validate_url(row['link'])
+    return rows[:10]
+
+
+def extract(data):
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(data, 'html.parser')
+    for node in soup.select('script,style,nav,footer,aside,form,noscript,[hidden]'):
+        node.decompose()
+    for selector in ('[itemprop=articleBody]', '.entry-content', 'article'):
+        root = soup.select_one(selector)
+        if root:
+            paragraphs = [p.get_text(' ', strip=True) for p in root.select('p')]
+            text = '\n'.join(dict.fromkeys(p for p in paragraphs if len(p) >= 35))
+            if len(text) >= 350:
+                return text
+    return None
+
+
+class News:
+    """One instance per chat request. Only previously validated links can use the fast reader."""
+    def __init__(self):
+        self.links = {}
+        self.tasks = {}
+
+    async def search(self, query, limit, domains):
+        today = datetime.now(VN).date()
+        catalog = json.loads(Path(__file__).with_name('feeds.json').read_text())
+        topic = topic_for(query, today, catalog)
+        if not topic:
+            return []
+        async def load(feed):
+            try:
+                return await asyncio.wait_for(asyncio.to_thread(read_feed, feed, today, domains), 5)
+            except Exception as exc:
+                log.warning('News feed unavailable: %s', type(exc).__name__)
+                return []
+        tasks = []
+        for feed in topic['feeds']:
+            if feed not in self.tasks:
+                self.tasks[feed] = asyncio.create_task(load(feed))
+            tasks.append(self.tasks[feed])
+        groups = await asyncio.gather(*tasks)
+        results = {}
+        for i in range(10):
+            for group in groups:
+                if i < len(group):
+                    results.setdefault(group[i]['link'], group[i])
+        rows = list(results.values())[:limit]
+        self.links.update({r['link']: r['published_at'] for r in rows})
+        return rows
+
+    async def fetch(self, url):
+        if url not in self.links:
+            return None
+        try:
+            from open_webui.models.config import Config
+            maximum = await Config.get('web.fetch.max_content_length')
+            text = await asyncio.wait_for(asyncio.to_thread(lambda: extract(download(url, 3000000))), 6)
+            if text:
+                result = f'Published (RSS, UTC+7): {self.links[url]}\n{text}'
+                return result[:maximum] if maximum else result
+        except Exception as exc:
+            log.warning('News article unavailable: %s', type(exc).__name__)
+        return None

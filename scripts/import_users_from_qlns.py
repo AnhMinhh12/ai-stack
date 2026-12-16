@@ -44,7 +44,7 @@ except ImportError:
 
 DEFAULT_PASSWORD = "Htmp1234"
 DEFAULT_ROLE = "user"
-APPROVED_MODELS = ("htmp-erp-agent-staging", "htmp_erp_agent_pipe", "qwen2.5-14b")
+APPROVED_MODELS = ("htmp-erp-agent-staging", "htmp_erp_agent_pipe", "qwen4-35b-a3b")
 
 ROOT_DIR = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path("/app/backend")
 CONTAINER_DB = Path("/app/backend/data/webui.db")

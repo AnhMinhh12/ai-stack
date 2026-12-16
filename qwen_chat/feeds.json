@@ -1,0 +1,7 @@
+[
+  {"terms":["công nghệ","technology","tech","khoa học công nghệ"],"feeds":["https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss","https://techcrunch.com/feed/"]},
+  {"terms":["kinh tế","kinh doanh"],"feeds":["https://vnexpress.net/rss/kinh-doanh.rss"]},
+  {"terms":["thế giới"],"feeds":["https://vnexpress.net/rss/the-gioi.rss"]},
+  {"terms":["thể thao"],"feeds":["https://vnexpress.net/rss/the-thao.rss"]},
+  {"terms":["sức khỏe"],"feeds":["https://vnexpress.net/rss/suc-khoe.rss"]}
+]

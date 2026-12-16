@@ -1,0 +1,133 @@
+"""Context-aware builtin tool selection for Qwen chat.
+
+Prunes irrelevant Open WebUI builtin tool schemas before sending them to
+Qwen4-35B-A3B so each turn saves thousands of input tokens without losing
+access to web, files, knowledge, history, code, image, or note tools when
+actually needed.
+
+Only filters tools already authorized by Open WebUI's permission checks.
+Set env QWEN_TOOL_SELECTION_ENABLED=0 to bypass for instant rollback.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from typing import Any
+
+TOOL_GROUPS: dict[str, frozenset[str]] = {
+    "web": frozenset({"search_web", "fetch_url"}),
+    "time": frozenset({"get_current_timestamp", "calculate_timestamp"}),
+    "files": frozenset({"list_chat_files", "grep_chat_files", "query_chat_files", "view_file"}),
+    "knowledge": frozenset(
+        {
+            "list_knowledge",
+            "list_knowledge_bases",
+            "search_knowledge_bases",
+            "search_knowledge_files",
+            "grep_knowledge_files",
+            "view_knowledge_file",
+            "query_knowledge_files",
+            "query_knowledge_bases",
+            "view_skill",
+        }
+    ),
+    "chats": frozenset({"search_chats", "view_chat"}),
+    "memory": frozenset(
+        {
+            "list_memory_paths",
+            "read_memory_path",
+            "search_memories",
+            "add_memory",
+            "update_memory",
+            "replace_memory_content",
+            "delete_memory",
+            "list_memories",
+        }
+    ),
+    "code": frozenset({"execute_code"}),
+    "image": frozenset({"generate_image", "edit_image"}),
+    "notes": frozenset({"search_notes", "view_note", "write_note", "replace_note_content"}),
+    "channels": frozenset(
+        {"search_channels", "search_channel_messages", "view_channel_message", "view_channel_thread"}
+    ),
+    "calendar": frozenset(
+        {"search_calendar_events", "create_calendar_event", "update_calendar_event", "delete_calendar_event"}
+    ),
+    "tasks": frozenset({"create_tasks", "update_task"}),
+    "automations": frozenset(
+        {"create_automation", "update_automation", "list_automations", "toggle_automation", "delete_automation"}
+    ),
+    "subagents": frozenset({"delegate_task", "timer"}),
+    "notifications": frozenset({"notify"}),
+    "user_input": frozenset({"ask_user"}),
+}
+
+_KNOWN_BUILTIN_TOOLS = frozenset().union(*TOOL_GROUPS.values())
+
+_FILE_INTENT_RE = re.compile(
+    r"\b(?:file|tệp|tài liệu đính kèm|excel|xlsx|csv|pdf|docx|word|pptx|attachment|đính kèm)\b",
+    re.IGNORECASE,
+)
+_KNOWLEDGE_INTENT_RE = re.compile(
+    r"\b(?:knowledge|kho tri thức|tài liệu công ty|quy trình|quy định|hướng dẫn nội bộ|chính sách công ty|sổ tay)\b",
+    re.IGNORECASE,
+)
+_CHAT_HISTORY_INTENT_RE = re.compile(
+    r"\b(?:hội thoại trước|cuộc trò chuyện trước|chat trước|đoạn chat cũ|lần trước mình|hôm qua mình hỏi|previous chat|earlier chat)\b",
+    re.IGNORECASE,
+)
+_MEMORY_INTENT_RE = re.compile(
+    r"\b(?:ghi nhớ|nhớ giúp|lưu vào bộ nhớ|bộ nhớ của tôi|quên đi|memory|remember that)\b",
+    re.IGNORECASE,
+)
+_NOTE_INTENT_RE = re.compile(r"\b(?:ghi chú|note|notes)\b", re.IGNORECASE)
+_CALENDAR_INTENT_RE = re.compile(r"\b(?:lịch họp|lịch trình|calendar|sự kiện lịch)\b", re.IGNORECASE)
+_CHANNEL_INTENT_RE = re.compile(r"\b(?:kênh chat|channel|tin nhắn kênh)\b", re.IGNORECASE)
+
+
+def select_qwen_builtin_tools(
+    builtin_tools: dict[str, Any],
+    *,
+    query: str = "",
+    features: dict[str, Any] | None = None,
+    has_files: bool = False,
+    has_knowledge: bool = False,
+    is_note_chat: bool = False,
+) -> dict[str, Any]:
+    """Return the subset of already-authorized builtin_tools relevant to this turn."""
+    if os.environ.get("QWEN_TOOL_SELECTION_ENABLED", "1").strip().lower() in ("0", "false", "off", "no"):
+        return builtin_tools
+
+    features = features or {}
+    text = (query or "").strip()
+
+    allowed_groups: set[str] = {"web", "time"}
+
+    if has_files or _FILE_INTENT_RE.search(text):
+        allowed_groups.add("files")
+    if has_knowledge or _KNOWLEDGE_INTENT_RE.search(text):
+        allowed_groups.add("knowledge")
+    if _CHAT_HISTORY_INTENT_RE.search(text):
+        allowed_groups.add("chats")
+    if features.get("memory") and _MEMORY_INTENT_RE.search(text):
+        allowed_groups.add("memory")
+    if features.get("code_interpreter") or has_files:
+        allowed_groups.add("code")
+    if features.get("image_generation"):
+        allowed_groups.add("image")
+    if is_note_chat or _NOTE_INTENT_RE.search(text):
+        allowed_groups.add("notes")
+    if _CALENDAR_INTENT_RE.search(text):
+        allowed_groups.add("calendar")
+    if _CHANNEL_INTENT_RE.search(text):
+        allowed_groups.add("channels")
+
+    allowed_names = set().union(*(TOOL_GROUPS[g] for g in allowed_groups))
+
+    selected: dict[str, Any] = {}
+    for name, spec in builtin_tools.items():
+        # Preserve any unknown/custom tools untouched; only prune known Open WebUI builtins.
+        if name not in _KNOWN_BUILTIN_TOOLS or name in allowed_names:
+            selected[name] = spec
+    return selected

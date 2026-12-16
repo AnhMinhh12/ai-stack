@@ -420,3 +420,42 @@ version/digest trong release manifest, vì nội dung trang và default có th�
 | 2026-09-09 | Phân loại benchmark 2026-09-04 là historical evidence, không phải SLO proof; tách UI design reference khỏi tài liệu vận hành |
 | 2026-09-04 | Audit hạ trạng thái benchmark, RAG isolation và backup/restore về blocked |
 | 2026-09-03 | Loại Celery/semantic cache/fail-open khỏi kiến trúc hiện tại |
+
+### Menu ERP/MES và Qwen – Hỏi đáp (16/12/2026)
+
+Sau khi đăng ký profile ERP và xác minh vLLM phục vụ `qwen4-35b-a3b`, chạy
+`docker exec -i open-webui python3 -B - < scripts/register_qwen_chat.py`
+rồi `docker compose restart open-webui` để nạp policy. Lần tạo Qwen4 đầu tiên sao chép quyền đọc cá nhân từ Qwen2.5. Các lần sau giữ nguyên quyền. Trên DB mới, cấp quyền theo danh sách tài khoản được duyệt.
+
+Từ 16/12/2026, script trên cũng cấu hình `defaultFeatureIds` có `web_search`, bật công cụ web và gọi hàm native cho Qwen. Tải lại trang, mở chat mới và kiểm tra nút tìm web. Quyền web của tài khoản và cấu hình tìm kiếm toàn hệ thống vẫn áp dụng. Muốn tắt mặc định, bỏ web_search trong Default Features của Qwen và tránh chạy lại script khi chưa điều chỉnh cấu hình. Kết quả tìm kiếm có thể trễ so với giá giao dịch.
+
+Để cập nhật riêng Qwen đã đăng ký, chạy `docker exec -i open-webui python3 -B - --web-only < scripts/register_qwen_chat.py` rồi `docker compose restart open-webui`. Chế độ này thay hướng dẫn web cũ, giữ phần prompt tùy chỉnh khác và bật lại tìm web mặc định. Kiểm tra trên chat mới với một câu tổng hợp rộng và một phép tính đơn giản. Đối chiếu nguồn đã mở, ngày sự kiện và nội dung từng ý trước khi đánh giá chất lượng.
+
+### Kiểm tra tìm kiếm Qwen ngày 16/12/2026
+
+Trong `backend-patches/middleware.py`, sau khi Open WebUI cấp công cụ web, Qwen4 trực tiếp dùng trình tìm DuckDuckGo của Open WebUI với 8 kết quả mặc định và tối đa 10. Nếu DDGS ở chế độ auto và thiếu kết quả hợp lệ, thử thêm nhóm Bing, Brave, Yahoo qua DDGS. Giữ bộ lọc miền và kiểm tra URL của WebUI. Bỏ liên kết tương đối như `/go/v1/...`, không tự gán tên miền. Khi đổi engine khác, dùng tìm kiếm mặc định của engine đó. Không thay giới hạn toàn hệ thống.
+
+Trong chat mới, so sánh một câu cần thông tin cập nhật với một phép tính. Kiểm tra trạng thái từng search_web, fetch_url, độ dài văn bản thực đọc và các trích dẫn. Trang trống hoặc hết thời gian chờ 10 giây báo lỗi để Qwen có thể chọn trang khác. Không xem trạng thái completed là chứng cứ nội dung chính xác. Sau 3 vòng với lượt cuối chỉ gọi web, yêu cầu tổng hợp. Giới hạn phần văn bản web gửi cho model khoảng 15.500 ký tự và dành khoảng 3.500 ký tự cho kết quả web trong lịch sử. Đây là ước tính ký tự, hội thoại dài vẫn có thể vượt 16.384 token. Giao diện giữ kết quả công cụ gốc. Chạy `python3 -B -m unittest tests.test_qwen_chat` và restart Open WebUI sau khi đổi middleware.
+
+Khi nguồn chỉ gồm kết quả web và không kèm tài liệu, Qwen dùng hướng dẫn trích dẫn riêng. Middleware lấy số do `get_source_context` cấp cho từng URL, gắn `source_id` vào dữ liệu đưa cho model. Với tài liệu nội bộ, giữ mẫu RAG hiện hành. Đối chiếu mã trích dẫn với URL và nội dung bài, vì việc số nằm đúng phạm vi chưa chứng minh nhận định chính xác.
+
+
+Ngày 16/12/2026, Qwen chạy tối đa ba lệnh đồng thời trong một nhóm chỉ gồm search_web và fetch_url tích hợp đã được cấp quyền. Nhóm lẫn công cụ khác tiếp tục chạy tuần tự. Giữ thứ tự kết quả và mã nguồn trích dẫn. Khi đo độ trễ, ghi riêng thời gian chờ công cụ, thời điểm bắt đầu nhận nội dung và tổng thời gian. Các lệnh chạy đồng thời có thời gian chồng nhau. Chế độ suy luận vẫn là low. Kiểm tra bằng tests.test_qwen_chat, đặc biệt ca test_web_parallelism_is_bounded_ordered_and_scoped.
+
+### Đo backend Qwen bằng câu hỏi công khai (16/12/2026)
+
+Chạy từ gốc repo khi tải thấp. Script chạy trong tiến trình Python riêng, chọn tài khoản user có tên chứa “test” và quyền đọc trực tiếp model, dùng phiên tạm, thu sự kiện trong bộ nhớ. Kiểm tra quy ước tài khoản test trước khi dùng ở môi trường khác. Chỉ giữ dòng PROBE để tránh ghi log ứng dụng.
+
+```bash
+set -o pipefail
+docker exec -i open-webui python3 -B - math:web math math math:web ram article facts < scripts/eval_qwen_chat.py 2>&1 | grep '^PROBE '
+```
+
+Mặc định dùng bộ công cụ được cấp. Hậu tố `:web` chỉ giữ hai công cụ web đã cấp trong tiến trình đo. Ca web dùng truy vấn cố định và danh sách URL công khai giới hạn. Không so thời gian của các lượt có số vòng hoặc lỗi khác nhau để kết luận tăng tốc. Xem [phương pháp và giới hạn](docs/QWEN_BASELINE.md).
+
+### Tin theo ngày của Qwen (16/12/2026)
+
+- Chỉ kích hoạt sau khi Open WebUI cấp search_web cho Qwen và cấu hình là DuckDuckGo Auto. [News](qwen_chat/news.py) chọn chủ đề từ [feeds.json](qwen_chat/feeds.json), đọc RSS cố định, kiểm tra tên miền, URL và ngày đăng UTC+7. Không gửi chuỗi truy vấn cho RSS. Nếu không khớp hoặc không có bài, truy vấn gốc đi qua DDGS như trước. Tắt web khi xử lý nội dung nội bộ.
+- Chỉ các link đã xác thực trong cùng request được đọc nhanh khi có quyền fetch_url. Áp dụng kiểm tra URL Open WebUI, không theo chuyển hướng, giới hạn RSS 1.500.000 byte và HTML 3.000.000 byte. Khi không trích được nội dung sẽ thử bộ đọc tích hợp. Không coi link RSS là bằng chứng đã đọc. Từ ba bài có nhãn thời gian RSS và ID trở lên, bỏ ứng viên RSS chưa đọc khỏi context tổng hợp. UI vẫn giữ nguồn ban đầu.
+- Lần đầu thêm mount qwen_chat cần tạo lại riêng Open WebUI với cùng image và volume bằng `docker compose up -d --no-deps --no-build --pull never open-webui`. Sau đó chỉ cần restart open-webui khi sửa Python. Tạm tắt RSS bằng cách lưu bản sao feeds.json và đặt nội dung thành `[]`, khôi phục JSON để bật lại. File được đọc mỗi lượt tìm.
+- Chạy `python3 -B -m unittest tests.test_qwen_news tests.test_qwen_chat tests.test_eval_qwen_chat`. Kiểm tra /health qua Nginx, thử chat nháp và mở kết quả công cụ. Đối chiếu trường published_at và phần Published (RSS, UTC+7) với ngày bài gốc. Nếu cả hai feed timeout trong tiến trình độc lập, kiểm tra cả thời gian import thư viện Open WebUI khi khởi động lạnh.

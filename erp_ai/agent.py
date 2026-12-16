@@ -39,9 +39,11 @@ QUY TẮC CHỌN TOOL:
 - Khi có `summary` và `has_more=true`, dùng số tổng từ `summary`, không tự cộng nhẩm hoặc ước lượng/chia tỷ lệ khi backend chưa có chỉ tiêu tính sẵn.
 
 ĐỊNH DẠNG ĐẦU RA CUỐI CÙNG:
-Xuất DUY NHẤT 1 đối tượng JSON (không Markdown/prose kèm theo):
-{"answer":"tóm tắt ngắn gọn 1-2 câu tiếng Việt","source_ids":["ID nguồn từ trường sources"]}.
-Khi chưa có dữ liệu hoặc thiếu bộ lọc, nêu rõ ngay trong `"answer"` với `"source_ids": []`. Không tạo URL."""
+Xuất DUY NHẤT 1 đối tượng JSON (không có văn bản ngoài JSON):
+{"answer":"nội dung trả lời tiếng Việt tự nhiên","source_ids":["ID nguồn từ trường sources"]}.
+- Với kết quả bảng số liệu ERP/MES: viết tóm tắt ngắn gọn 1–2 câu.
+- Với tra cứu tài liệu nội bộ (`search_internal_docs`) hoặc tìm kiếm Internet (`web_search`): viết đầy đủ, mạch lạc, chia ý rõ ràng bằng gạch đầu dòng (`\n- ...`) dựa trên thông tin đã tìm được, không ép rút gọn còn 1–2 câu.
+Khi chưa có dữ liệu hoặc thiếu bộ lọc, nêu rõ ngay trong `"answer"` với `"source_ids": []`. Không tự viết URL trong `"answer"` (hệ thống tự gắn link nguồn từ `source_ids`)."""
 
 
 @dataclass(frozen=True)

@@ -312,9 +312,11 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(model_cfg['filter_ids'], [])
         self.assertFalse(model_cfg['use_knowledge'])
 
-    def test_profile_picker_allows_only_staging_and_gpt(self):
+    def test_profile_picker_separates_erp_qwen_and_gpt(self):
         policy = json.loads((ROOT / 'config/model-picker-policy.json').read_text())
         self.assertEqual(policy['groups'].get('erp_staging'), ['htmp-erp-agent-staging'])
+        self.assertEqual(policy['groups']['qwen'], ['qwen4-35b-a3b'])
+        self.assertEqual(policy['groups']['gpt'], ['gpt-5.6-luna'])
         self.assertNotIn('htmp-nhanh', json.dumps(policy))
 
     async def test_backend_summary_aggregations(self):
@@ -726,7 +728,8 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         c1 = call(args=dict(ARGS, material='MAT-A'), ident='c1')
         c2 = call(args=dict(ARGS, material='MAT-B'), ident='c2')
         c3 = call(args=dict(ARGS, material='MAT-C'), ident='c3')
-        # Choose a tight context_chars so round 3/4 requires progressive compaction of older tool results.
+        from erp_ai.agent import SYSTEM
+        # Choose a tight context_chars relative to SYSTEM so round 4 requires progressive compaction.
         result = await self.run_script(
             [
                 {'tool_calls': [c1]},
@@ -734,7 +737,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
                 {'tool_calls': [c3]},
                 self.final,
             ],
-            limits=Limits(rounds=6, tools=10, db_queries=6, rows=50, result_chars=32000, context_chars=9950),
+            limits=Limits(rounds=6, tools=10, db_queries=6, rows=50, result_chars=32000, context_chars=len(SYSTEM) + 8400),
         )
         self.assertEqual(result['status'], 'answered')
         self.assertEqual(len(result['verified_results']), 3)

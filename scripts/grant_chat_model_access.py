@@ -12,7 +12,7 @@ import uuid
 OWNER_EMAIL = "hoanhminhz@gmail.com"
 USER_EMAILS = ("products@htmp.com.vn", "sales@htmp.com.vn")
 PICKER_MODELS = ("htmp-erp-agent-staging", "gpt-5.6-sol", "gpt-5.6-luna")
-BASE_MODELS = ("htmp_erp_agent_pipe", "qwen2.5-14b")
+BASE_MODELS = ("htmp_erp_agent_pipe", "qwen4-35b-a3b")
 MODEL_IDS = PICKER_MODELS + BASE_MODELS
 
 

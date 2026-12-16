@@ -64,6 +64,7 @@ services:
       - ingestion
       - data
       - observability
+      - search
     restart: always
     environment:
       - OPENAI_API_BASE_URLS=${OPENAI_API_BASE_URLS:-http://vllm:8000/v1}
@@ -135,6 +136,7 @@ services:
       # Server-side model allowlist: local Nhanh plus GPT-5.6 Sol and Luna.
       - ./backend-patches/models.py:/app/backend/open_webui/utils/models.py:ro
       - ./backend-patches/middleware.py:/app/backend/open_webui/utils/middleware.py:ro
+      - ./qwen_chat:/app/backend/qwen_chat:ro
       - ./ui-patches/D5GoHi-U.js:/app/build/_app/immutable/chunks/D5GoHi-U.js:ro
       - ./ui-patches/DoNOBSZH.js:/app/build/_app/immutable/chunks/DoNOBSZH.js:ro
       - ./ui-patches/Cskhiuvj.js:/app/build/_app/immutable/chunks/Cskhiuvj.js:ro
@@ -276,7 +278,7 @@ services:
     image: searxng/searxng:latest
     container_name: searxng
     networks:
-      - frontend
+      - search
     restart: always
     volumes:
       - ./config/searxng/settings.yml:/etc/searxng/settings.yml:ro
@@ -346,3 +348,5 @@ networks:
   observability:
     driver: bridge
     internal: true
+  search:
+    driver: bridge

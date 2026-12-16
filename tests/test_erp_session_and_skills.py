@@ -625,6 +625,17 @@ summary = f"Tổng số lượng {total:,} PCS; mã dẫn đầu là {rows[0]['m
         self.assertIn("https://docs.python.org/3.13/whatsnew/3.13.html", out["answer"])
         self.assertIn("Nguồn tham khảo:", out["answer"])
 
+        # SSRF guard blocks private/internal hostnames and HTML extractor pulls clean paragraphs
+        from erp_ai.web_search_skill import _extract_readable_html_text, _is_public_hostname
+        self.assertFalse(_is_public_hostname("localhost"))
+        self.assertFalse(_is_public_hostname("127.0.0.1"))
+        self.assertFalse(_is_public_hostname("192.168.31.10"))
+        self.assertFalse(_is_public_hostname("searxng"))
+        html_sample = "<html><script>alert(1)</script><body><p>Đoạn tin công nghệ rất chi tiết với nhiều số liệu mới nhất ngày 15/12/2026.</p></body></html>"
+        extracted = _extract_readable_html_text(html_sample)
+        self.assertIn("Đoạn tin công nghệ rất chi tiết", extracted)
+        self.assertNotIn("alert(1)", extracted)
+
 
 if __name__ == "__main__":
     unittest.main()

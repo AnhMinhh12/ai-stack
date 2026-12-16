@@ -12,7 +12,7 @@
   "models": [
     {
       "id": "htmp-erp-agent-staging",
-      "name": "ERP nhiều lượt — staging",
+      "name": "ERP/MES",
       "base_model_id": "htmp_erp_agent_pipe",
       "description": "Phiên bản thử nghiệm (staging) chạy Pipe trực tiếp tới Semantic/ERP runtime",
       "use_knowledge": false,
