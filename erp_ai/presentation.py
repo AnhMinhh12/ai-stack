@@ -635,10 +635,11 @@ def _configured_table_blocks(question, item, pres, report):
     revenue = summary.get("total_revenue")
     has_more = bool(result.get("has_more"))
     if not rows:
+        empty_ctx = _DefaultMissing({**safe_filters, "scope": scope})
         if total != 0 and pres.get("empty_unknown_text"):
-            label = pres["empty_unknown_text"].format(scope=scope)
+            label = pres["empty_unknown_text"].format_map(empty_ctx)
         else:
-            label = (pres.get("empty_text") or f"Không tìm thấy dữ liệu cho {scope}.").format(scope=scope)
+            label = (pres.get("empty_text") or f"Không tìm thấy dữ liệu cho {scope}.").format_map(empty_ctx)
     elif pres.get("summary_mode") == "warehouse_balance":
         unit = rows[0].get("dvt") or ""
         label = f"Tồn kho các kho của {scope}: tổng {_format_qty(quantity)}{' ' + unit if unit else ''} trên {len(rows)} kho."

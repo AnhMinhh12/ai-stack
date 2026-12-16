@@ -179,7 +179,8 @@
         "label_serial_trace",
         "lot_and_master_trace",
         "product_structure",
-        "employee_master"
+        "employee_master",
+        "mes_qc_ipqc_criterion_rates_period"
       ],
       "semantic_datasets": [
         "material_master",
