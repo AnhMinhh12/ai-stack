@@ -73,8 +73,12 @@ async def run_qwen_chat_tools(
     return [await execute(call) for call in calls]
 
 
+_SEARXNG_SESSION = None
+
+
 def _search_searxng_sync(query: str, limit: int, domains: list[str] | None = None) -> list[dict]:
     """Query the configured internal SearXNG JSON endpoint."""
+    global _SEARXNG_SESSION
     if os.environ.get("QWEN_SEARXNG_FALLBACK_ENABLED", "1").strip().lower() in ("0", "false", "off", "no"):
         return []
     base = (os.environ.get("HTMP_SEARXNG_URL") or "").strip()
@@ -83,10 +87,12 @@ def _search_searxng_sync(query: str, limit: int, domains: list[str] | None = Non
     import requests
     from open_webui.retrieval.web.main import get_filtered_results
 
-    resp = requests.get(
+    if _SEARXNG_SESSION is None:
+        _SEARXNG_SESSION = requests.Session()
+    resp = _SEARXNG_SESSION.get(
         f"{base.rstrip('/')}/search",
         params={"q": query, "format": "json", "safesearch": 1},
-        timeout=(2, 5),
+        timeout=(1.5, 4),
     )
     if resp.status_code != 200:
         return []
@@ -138,22 +144,46 @@ def rank_dated_results(query, rows):
 
 
 async def validated_rows(rows, check, minimum, *, grace=0.6, timeout=6):
-    """Keep provider order. A slow URL cannot invalidate an entire result batch."""
+    """Keep provider order. Deduplicate checks per host and isolate slow URLs."""
     if not rows:
         return []
-    checks = [asyncio.create_task(check(row["link"])) for row in rows]
+    from urllib.parse import urlsplit
+
+    def host_key(url):
+        try:
+            p = urlsplit(url)
+            if p.hostname:
+                return (p.scheme.lower(), p.hostname.lower(), p.port)
+        except Exception:
+            pass
+        return url
+
+    host_tasks = {}
+    row_tasks = []
+    for row in rows:
+        url = row["link"]
+        key = host_key(url)
+        task = host_tasks.get(key)
+        if task is None:
+            task = asyncio.create_task(check(url))
+            host_tasks[key] = task
+        row_tasks.append(task)
+    unique_tasks = list(host_tasks.values())
     try:
-        done, pending = await asyncio.wait(checks, timeout=grace)
-        enough = len({r["link"].split("#")[0] for r, t in zip(rows, checks)
-                      if t in done and t.result()}) >= minimum
+        done, pending = await asyncio.wait(unique_tasks, timeout=grace)
+        enough = len({r["link"].split("#")[0] for r, t in zip(rows, row_tasks)
+                      if t in done and not t.cancelled() and t.exception() is None and t.result()}) >= minimum
         if pending and not enough:
             await asyncio.wait(pending, timeout=max(0, timeout - grace))
-        return [row for row, task in zip(rows, checks) if task.done() and task.result()]
+        return [
+            row for row, task in zip(rows, row_tasks)
+            if task.done() and not task.cancelled() and task.exception() is None and task.result()
+        ]
     finally:
-        for task in checks:
+        for task in unique_tasks:
             if not task.done():
                 task.cancel()
-        await asyncio.gather(*checks, return_exceptions=True)
+        await asyncio.gather(*unique_tasks, return_exceptions=True)
 
 
 async def qwen_web_search(query, count=None, *, news=None, user_id=None, validated_links=None):

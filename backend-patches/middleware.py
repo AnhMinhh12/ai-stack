@@ -4920,13 +4920,19 @@ async def streaming_chat_response_handler(response, ctx):
 
                     joined_content = ''
                     joined_part_count = 0
+                    last_stream_save_at = 0.0
 
-                    async def save_current_response_stream(stream_output: list | None = None):
+                    async def save_current_response_stream(stream_output: list | None = None, *, force: bool = True):
                         nonlocal joined_content
                         nonlocal joined_part_count
+                        nonlocal last_stream_save_at
 
                         if not chat_id or not metadata.get('message_id'):
                             return
+                        now_mono = time.monotonic()
+                        if not force and stream_output is None and (now_mono - last_stream_save_at) < 0.4:
+                            return
+                        last_stream_save_at = now_mono
 
                         # content_parts is append-only, so its length tells us when the join is stale
                         if joined_part_count != len(content_parts):
@@ -4980,7 +4986,7 @@ async def streaming_chat_response_handler(response, ctx):
                                     'data': last_delta_data,
                                 }
                             )
-                            await save_current_response_stream()
+                            await save_current_response_stream(force=False)
                             delta_count = 0
                             last_delta_data = None
                             last_delta_type = None
@@ -5382,7 +5388,7 @@ async def streaming_chat_response_handler(response, ctx):
                                                         }
                                                     )
 
-                                            await save_current_response_stream()
+                                            await save_current_response_stream(force=False)
                                             data = None
                                             delta_type = 'tool_call'
 
@@ -5510,7 +5516,7 @@ async def streaming_chat_response_handler(response, ctx):
                                                 reasoning_item.setdefault('reasoning_details', []),
                                                 reasoning_detail_items,
                                             )
-                                            await save_current_response_stream()
+                                            await save_current_response_stream(force=False)
                                             data = None
 
                                     if value:

@@ -237,6 +237,15 @@ async def run(model_id, event_emitter, save_current_response_stream):
                 validated_rows(rows, check, minimum, grace=0.01, timeout=0.03 if minimum == 3 else 5), 1)
             self.assertEqual(valid, [rows[1], rows[3]])
 
+        called = []
+        async def track(url):
+            called.append(url)
+            return True
+        same_host = [{"link": "https://example.org/a"}, {"link": "https://example.org/b"}, {"link": "https://other.org/c"}]
+        res = await validated_rows(same_host, track, 3)
+        self.assertEqual(res, same_host)
+        self.assertEqual(len(called), 2)
+
     def test_web_budget_scope(self):
         from qwen_chat.context import apply_web_budget
         def run(*names, **body):
