@@ -2382,11 +2382,11 @@ def compact_qwen_web_messages(messages, budget=15500, source_ids=None, query=Non
     return compact_web_messages(messages, budget=budget, source_ids=source_ids, query=query)
 
 
-async def run_chat_tools(model_id, calls, tools, execute):
+async def run_chat_tools(model_id, calls, tools, execute, **options):
     """Parallelize only independent WebUI web reads within a Qwen batch."""
     from qwen_chat.web import run_qwen_chat_tools
 
-    return await run_qwen_chat_tools(model_id, calls, tools, execute)
+    return await run_qwen_chat_tools(model_id, calls, tools, execute, **options)
 
 
 async def qwen_web_search(query, count=None, *, news=None, user_id=None, validated_links=None):
@@ -3240,8 +3240,21 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     )
                     return result if result is not None else await original_search(**kwargs)
 
-                builtin_tools['search_web'] = {**builtin_tools['search_web'], 'callable': once_per_turn(search_for_qwen),
-                                                   'validated_links': validated_links}
+                # Keep the permission-checked tool and its parameter schema request-local.
+                search_spec = builtin_tools['search_web']['spec']
+                builtin_tools['search_web'] = {
+                    **builtin_tools['search_web'],
+                    'callable': once_per_turn(search_for_qwen),
+                    'validated_links': validated_links,
+                    'spec': {
+                        **search_spec,
+                        'description': (
+                            'Tìm thông tin công khai. Khi người dùng yêu cầu dẫn nguồn, phải tra cứu '
+                            'kể cả với kiến thức ổn định. Chỉ trích dẫn nguồn thực sự đã tra, '
+                            'không tự viết URL từ trí nhớ. Không gửi dữ liệu riêng tư.'
+                        ),
+                    },
+                }
 
                 if 'fetch_url' in builtin_tools:
                     original_fetch = builtin_tools['fetch_url']['callable']
@@ -5995,7 +6008,11 @@ async def streaming_chat_response_handler(response, ctx):
                                     **read['function'], 'status': 'in_progress',
                                 })
                             await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
-                            fetched = await run_chat_tools(model_id, reads, tools, execute_tool_call)
+                            fetched = await run_chat_tools(
+                                model_id, reads, tools, execute_tool_call,
+                                prefetch_query=build_context_query(form_data.get('messages') or [], user_message)
+                                if len(regular_calls) == 1 else '',
+                            )
                             response_tool_calls.extend(reads)
                             regular_calls.extend(reads)
                             regular_results.extend(fetched)
@@ -6189,8 +6206,8 @@ async def streaming_chat_response_handler(response, ctx):
                                 ):
                                     qwen_web_ids = source_ids
                                     rag_content = (
-                                        'Dùng trường source_id trong kết quả web để trích dẫn [số] ngay sau từng ý. '
-                                        'Chỉ dẫn nguồn hỗ trợ ý đó bằng [số]. Giao diện tự gắn link, không chép lại URL trừ khi được yêu cầu. Bỏ ý thiếu căn cứ. '
+                                        'Ghi mã source_id ngay sau từng ý, ví dụ [2] nếu source_id=2. '
+                                        'Chỉ dẫn nguồn hỗ trợ ý đó. Giao diện tự gắn link, không chép lại URL trừ khi được yêu cầu. Bỏ ý thiếu căn cứ. '
                                         'Không giải thích mã nguồn, quy trình tìm kiếm hay thêm mục lưu ý chung. '
                                         'Nếu chưa đọc bài, chọn tối đa ba bài gốc phù hợp nhất và mở cùng một lượt. '
                                         'Khi đã có đủ dữ kiện, trả lời ngay. Chỉ tìm tiếp nếu thiếu thông tin quan trọng. '
@@ -6328,7 +6345,7 @@ async def streaming_chat_response_handler(response, ctx):
                                         tool_messages.append({
                                             'role': 'user',
                                             'content': 'Trả lời trực tiếp theo độ dài người dùng yêu cầu, mặc định ngắn gọn. '
-                                                       'Nêu rõ nếu thiếu bằng chứng. Dẫn [số] '
+                                                       'Nêu rõ nếu thiếu bằng chứng. Dẫn nguồn bằng mã số trong ngoặc vuông, ví dụ [1], '
                                                        'theo source_id. Không gọi thêm công cụ.',
                                         })
 
@@ -6622,6 +6639,7 @@ async def streaming_chat_response_handler(response, ctx):
                 if model_id == 'qwen4-35b-a3b':
                     try:
                         from qwen_chat.language import (
+                            clean_translated_glosses,
                             cleanup_input,
                             merge_cleanup,
                             build_cjk_cleanup_messages,
@@ -6632,38 +6650,40 @@ async def streaming_chat_response_handler(response, ctx):
                         last_msg = find_last_message_text(output)
                         if last_msg and has_unexpected_cjk(last_msg[2], user_message):
                             msg_idx, part_idx, raw_text = last_msg
-                            affected_text = cleanup_input(raw_text)
-                            cleanup_form = {
-                                'model': model_id,
-                                'stream': False,
-                                'temperature': 0,
-                                'messages': build_cjk_cleanup_messages(affected_text),
-                                'chat_template_kwargs': {'reasoning_effort': 'none'},
-                            }
-                            cleanup_res = await generate_chat_completion(
-                                request,
-                                cleanup_form,
-                                user,
-                                bypass_system_prompt=True,
-                            )
-                            cleaned_candidate = None
-                            if isinstance(cleanup_res, dict):
-                                choices = cleanup_res.get('choices') or []
-                                if choices and isinstance(choices[0], dict):
-                                    cleaned_candidate = (choices[0].get('message') or {}).get('content')
-                            elif hasattr(cleanup_res, 'body'):
-                                try:
-                                    body_obj = json.loads(
-                                        cleanup_res.body.decode('utf-8')
-                                        if isinstance(cleanup_res.body, (bytes, bytearray))
-                                        else str(cleanup_res.body)
-                                    )
-                                    choices = body_obj.get('choices') or []
+                            cleaned_text = clean_translated_glosses(raw_text)
+                            if not cleaned_text:
+                                affected_text = cleanup_input(raw_text)
+                                cleanup_form = {
+                                    'model': model_id,
+                                    'stream': False,
+                                    'temperature': 0,
+                                    'messages': build_cjk_cleanup_messages(affected_text),
+                                    'chat_template_kwargs': {'reasoning_effort': 'none'},
+                                }
+                                cleanup_res = await generate_chat_completion(
+                                    request,
+                                    cleanup_form,
+                                    user,
+                                    bypass_system_prompt=True,
+                                )
+                                cleaned_candidate = None
+                                if isinstance(cleanup_res, dict):
+                                    choices = cleanup_res.get('choices') or []
                                     if choices and isinstance(choices[0], dict):
                                         cleaned_candidate = (choices[0].get('message') or {}).get('content')
-                                except Exception:
-                                    cleaned_candidate = None
-                            cleaned_text = merge_cleanup(raw_text, cleaned_candidate)
+                                elif hasattr(cleanup_res, 'body'):
+                                    try:
+                                        body_obj = json.loads(
+                                            cleanup_res.body.decode('utf-8')
+                                            if isinstance(cleanup_res.body, (bytes, bytearray))
+                                            else str(cleanup_res.body)
+                                        )
+                                        choices = body_obj.get('choices') or []
+                                        if choices and isinstance(choices[0], dict):
+                                            cleaned_candidate = (choices[0].get('message') or {}).get('content')
+                                    except Exception:
+                                        cleaned_candidate = None
+                                cleaned_text = merge_cleanup(raw_text, cleaned_candidate)
                             if cleaned_text:
                                 output[msg_idx]['content'][part_idx]['text'] = cleaned_text
                                 content_parts[:] = [cleaned_text]

@@ -1,0 +1,173 @@
+[
+  {
+    "concurrency": 1,
+    "wall_s": 2.06,
+    "latencies_s": [
+      1.59
+    ],
+    "p50_s": 1.59,
+    "p95_s": 1.59,
+    "before": {
+      "ram_used_gib": 92.05,
+      "ram_avail_gib": 29.64,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    },
+    "peak": {
+      "ram_used_gib": 92.05,
+      "ram_avail_gib": 29.64,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    },
+    "after": {
+      "ram_used_gib": 92.06,
+      "ram_avail_gib": 29.63,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    }
+  },
+  {
+    "concurrency": 3,
+    "wall_s": 6.16,
+    "latencies_s": [
+      1.69,
+      5.84,
+      4.93
+    ],
+    "p50_s": 4.93,
+    "p95_s": 5.84,
+    "before": {
+      "ram_used_gib": 92.08,
+      "ram_avail_gib": 29.61,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    },
+    "peak": {
+      "ram_used_gib": 92.08,
+      "ram_avail_gib": 29.61,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    },
+    "after": {
+      "ram_used_gib": 92.05,
+      "ram_avail_gib": 29.64,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    }
+  },
+  {
+    "concurrency": 5,
+    "wall_s": 9.46,
+    "latencies_s": [
+      2.88,
+      8.98,
+      4.45,
+      8.71,
+      6.42
+    ],
+    "p50_s": 6.42,
+    "p95_s": 8.98,
+    "before": {
+      "ram_used_gib": 92.05,
+      "ram_avail_gib": 29.64,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    },
+    "peak": {
+      "ram_used_gib": 92.27,
+      "ram_avail_gib": 29.42,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 2.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.1705
+      }
+    },
+    "after": {
+      "ram_used_gib": 92.15,
+      "ram_avail_gib": 29.54,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    }
+  },
+  {
+    "concurrency": 10,
+    "wall_s": 13.84,
+    "latencies_s": [
+      5.25,
+      13.59,
+      9.43,
+      11.42,
+      10.13,
+      4.91,
+      12.69,
+      11.73,
+      11.93,
+      11.42
+    ],
+    "p50_s": 11.42,
+    "p95_s": 13.59,
+    "before": {
+      "ram_used_gib": 92.15,
+      "ram_avail_gib": 29.54,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    },
+    "peak": {
+      "ram_used_gib": 92.23,
+      "ram_avail_gib": 29.46,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 7.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.5853
+      }
+    },
+    "after": {
+      "ram_used_gib": 92.11,
+      "ram_avail_gib": 29.58,
+      "swap_used_gib": 7.12,
+      "vllm": {
+        "num_requests_running": 0.0,
+        "num_requests_waiting": 0.0,
+        "kv_cache_usage_perc": 0.0
+      }
+    }
+  }
+]

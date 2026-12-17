@@ -176,5 +176,9 @@ class News:
                 result = f'Published (RSS, UTC+7): {self.links[url]}\n{text}'
                 return result[:maximum] if maximum else result
         except Exception as exc:
+            from qwen_chat.web import page_timeout_error
+            timeout = page_timeout_error(exc)
+            if timeout:
+                return timeout
             log.warning('News article unavailable: %s', type(exc).__name__)
         return None

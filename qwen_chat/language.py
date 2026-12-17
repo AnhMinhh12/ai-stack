@@ -90,6 +90,17 @@ def accept_cleaned_text(original: str, candidate: str | None) -> str | None:
     return cleaned
 
 
+def clean_translated_glosses(text: str) -> str | None:
+    """Use the existing quoted translation when it accounts for all Han text."""
+    if "`" in text:
+        return None
+    cleaned = re.sub(
+        r'\([\u4e00-\u9fff]+[ \t]+[-–—][ \t]+("[A-Za-zÀ-ỹ ]{2,100}"|“[A-Za-zÀ-ỹ ]{2,100}”)\)',
+        r'(\1)', text,
+    )
+    return cleaned if cleaned != text and not contains_cjk(cleaned) else None
+
+
 def cleanup_input(text: str) -> str:
     """Send only affected lines, retaining their order without surrounding whitespace."""
     return "\n".join(line.strip() for line in text.splitlines() if contains_cjk(line))

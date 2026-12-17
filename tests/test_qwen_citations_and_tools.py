@@ -23,6 +23,11 @@ class QwenCitationsTests(unittest.TestCase):
         )
         self.assertEqual(extract_citation_ids(text), [1, 2, 3, 4])
 
+    def test_inline_lists_and_indentation_survive_citation_cleanup(self):
+        code = "Ví dụ `[3, 1, 2]` và ``xs[9]``\n```python\n    print(xs[9])\n```"
+        self.assertEqual(extract_citation_ids(code + " [9]"), [9])
+        self.assertEqual(strip_missing_citations(code + "[9]", {})[0], code)
+
     def test_verify_citations_supports_article_and_flags_missing_and_mismatch(self):
         messages = [
             {

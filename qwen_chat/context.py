@@ -310,6 +310,13 @@ def compact_web_messages(messages, budget: int = 15500, source_ids=None, query: 
         for msg in web
         if msg["tool_call_id"] in page_ids and msg["content"].startswith(_RSS_HEADER_PREFIX)
     }
+    # Remove only snippets already present verbatim in a fetched article.
+    # Keep search IDs, links and distinct evidence even for the same URL.
+    fetched_text = {
+        page_ids[m["tool_call_id"]]: m["content"]
+        for m in web if m["tool_call_id"] in page_ids and len(m["content"]) <= budget // (2 * len(web))
+        and not m["content"].lstrip().startswith("{")
+    }
     seen_candidates = set()
     for msg in web:
         if names[msg["tool_call_id"]] == "fetch_url":
@@ -348,6 +355,8 @@ def compact_web_messages(messages, budget: int = 15500, source_ids=None, query: 
                         item.pop("snippet", None)
                 elif source_ids and row.get("link") in source_ids:
                     item["source_id"] = source_ids[row["link"]]
+                    if item["snippet"] and item["snippet"] in fetched_text.get(item["source_id"], ""):
+                        item.pop("snippet")
                 if len(json.dumps(kept + [item], ensure_ascii=False)) > search_limit:
                     continue
                 kept.append(item)

@@ -18,6 +18,13 @@ from qwen_chat.language import (
 
 
 class TestQwenLanguageGuard(unittest.TestCase):
+    def test_translated_gloss_keeps_existing_wording_and_citations(self):
+        from qwen_chat.language import clean_translated_glosses
+        text = '**Tên** (改善 – "thay đổi để tốt hơn") [4]'
+        self.assertEqual(clean_translated_glosses(text), '**Tên** ("thay đổi để tốt hơn") [4]')
+        for unsafe in (text + " 漢", "`" + text + "`", "(改善 – 123)", "(改善)"):
+            self.assertIsNone(clean_translated_glosses(unsafe))
+
     def test_detects_unexpected_cjk_on_vietnamese_prompt(self):
         prompt = "So sánh PostgreSQL và Redis theo 3 tiêu chí bằng bảng markdown."
         dirty = "| Tiêu chí | PostgreSQL | Redis |\n| Lưu trữ | 持久化 trên đĩa | Trong RAM |"

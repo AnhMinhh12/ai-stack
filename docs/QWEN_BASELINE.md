@@ -1,4 +1,39 @@
-# Qwen – Hỏi đáp · 16/12/2026
+# Qwen – Hỏi đáp · 17/12/2026
+
+## Qwen Hỏi đáp ngày 17/12/2026 sau FP8 KV
+
+Đo backend bằng [benchmark_qwen_suite.py](../scripts/benchmark_qwen_suite.py), tài khoản thử quyền user, session tạm trong tiến trình riêng của Open WebUI. Mốc đầu là delta nội dung từ model, không đo DOM. Dùng cùng máy GB10, `qwen4-35b-a3b`, MTP 3, KV FP8, context 32.768, `QWEN_FAST_TEXT=0`. Nguồn web, cache và độ dài câu trả lời thay đổi theo lượt. Mỗi câu chạy một lần ở mỗi mốc.
+
+- Đối chứng 10 câu trước sửa ở `f3c1686`. Trung vị tổng 10,24 giây (trung bình hai giá trị giữa), trung vị chữ đầu 4,68 giây. Ba câu web có trung vị tổng 11,33 giây và chữ đầu 8,24 giây. Script cũ lấy phần tử gần nhất nên in p50 tổng 9,14 giây.
+- Kiểm tra chờ trang thứ ba bằng ba tác vụ giả lập mất 0,4 / 0,6 / 5 giây, mỗi trang có 60 lần cụm từ truy vấn hai từ. Tắt `QWEN_EARLY_PREFETCH` mất 5,008 giây cho ba trang. Bật mất 1,053 giây cho hai trang và một thông báo bỏ qua. Không suy rộng mức giảm này cho truy vấn thực tế.
+- Thử lặp truy vấn công khai Python 3.13 trong một tiến trình mới. Tìm kiếm 4,189 rồi 0,849 giây, mỗi lần 1.990 ký tự. Đọc trang What's New 0,698 rồi dưới 0,001 giây, mỗi lần 110.550 ký tự. Đây là phép đo lặp, chưa có tỷ lệ cache hit cho người dùng thực tế.
+
+### Đo 52 câu và tải đồng thời
+
+[Từng câu, đã bỏ nội dung](evidence/QWEN-20261217/questions.csv) · [Số đo tải](evidence/QWEN-20261217/load.json)
+
+Cột `run` đánh dấu `before` (10 câu cũ), `after` (52 câu sau sửa đọc HTML và chờ trang thứ ba), `final` (chạy lại có chọn lọc sau sửa timeout RSS, kiểm tra trích dẫn và bản dịch), `trial` (thử giới hạn 96 token ở lượt đầu), `tool` (thử mô tả công cụ trong tiến trình riêng) và `release` (xác minh sau khi nạp mô tả mới). Ô trống là chỉ số chưa thu trong lượt đó. Script trước sửa có thể bỏ qua từ khóa thiếu khi trả lời dài. Từ `after`, kiểm tra từ khóa trên toàn bộ câu trả lời và yêu cầu có mã trích dẫn đối chiếu được khi ca yêu cầu web.
+
+- `after` đạt 48/52 kiểm tra tự động, gồm 2/2 câu nối tiếp với lịch sử dựng sẵn. Trung vị chữ đầu 1,01 giây, trung vị tổng 6,75 giây, p95 tổng 27,55 giây. 50/52 câu nằm trong ngưỡng thời gian riêng. Dàn ý SOP mất 39,72 giây, tình huống URI kết nối DB giả lập mất 38,67 giây. Mốc p50 script tại thời điểm chạy chọn phần tử gần nhất (6,78 giây), đã chuyển sang tính trung vị hai phần tử giữa.
+- Trong 10 câu chung, trung vị tổng từ 10,24 lên 10,87 giây, chữ đầu từ 4,68 xuống 3,45 giây. Riêng ba câu web, trung vị tổng từ 11,33 lên 14,84 giây. Chưa chứng minh tốc độ tổng thể tăng. Năm câu trực tiếp trong bộ 52 có trung vị chữ đầu 0,67 giây, tổng 0,88 giây.
+- Bốn ca chưa đạt gồm `ext_python_dedup` (danh sách số bị hiểu là trích dẫn), `ext_know_kaizen` (còn chữ Hán cạnh bản dịch), `ext_priv_db_uri` (một chi tiết chưa được nguồn hỗ trợ theo bộ kiểm tra), `ext_web_py_release` (có liên kết Markdown nhưng không gọi web để kiểm chứng). Bộ chấm chỉ kiểm tra một số tín hiệu về nội dung và nguồn. Chưa xác minh thủ công mọi nhận định, lưu lượng đi ra ngoài trong từng ca bảo mật hay trải nghiệm trình duyệt.
+
+| Yêu cầu đồng thời | Trung vị (s) | Chậm nhất (s) | RAM dùng cao nhất lấy mẫu (GiB) |
+|---:|---:|---:|---:|
+| 1 | 1,59 | 1,59 | 92,05 |
+| 3 | 4,93 | 5,84 | 92,08 |
+| 5 | 6,42 | 8,98 | 92,27 |
+| 10 | 11,42 | 13,59 | 92,23 |
+
+19/19 phản hồi có nội dung, cùng một user thử, session khác nhau, tắt web và streaming. Năm prompt ngắn luân phiên, có lặp khi chạy 10 yêu cầu. Mỗi mức một đợt. Không dùng số liệu này để suy ra tải web hoặc số người đồng thời tối đa.
+
+### Kiểm tra lại theo nhóm
+
+- `final` đạt 6/7. Ba ca Python 3.13 (PEP), tin công nghệ và thời tiết đều dẫn bài đã đọc, chữ đầu lần lượt 9,17 / 10,84 / 9,09 giây, tổng 11,74 / 21,02 / 10,72 giây. Khoảng cách từ kết thúc vòng model đầu đến lúc bắt đầu vòng sau là 4,49 / 4,76 / 2,66 giây, bao gồm cả xử lý ngoài model. Ba ca danh sách Python, Kaizen và URI giả lập đã đạt trong lần chạy lại. Câu ngày phát hành Python vẫn dùng link từ trí nhớ.
+- `trial` đạt 6/7 với `--initial-budget 96`. Ca email hiện chữ sau 2,47 giây so với 5,98 giây, nhưng ca biên bản họp mất tổng 22,30 giây so với 9,60 giây. Câu ngày phát hành tiếp tục thiếu chứng cứ web. Một phần phép thử trùng với tiến trình thử mô tả công cụ, chưa tách được ảnh hưởng tải. Giữ nguyên suy luận low ở lượt đầu. Không áp dụng trần 96 cho runtime.
+- `tool` đạt 3/3 khi làm rõ yêu cầu kiểm chứng nguồn công khai trong mô tả `search_web` riêng của Qwen. Phép tính không gọi web, hai ca lịch sử phần mềm (Python và Git) có mã nguồn. Bổ sung biến thể Git (`variant` trong phép thử, sau đó là `source_history`) vào tập extended, hiện có 53 câu. Các lượt chạy lại tách biệt với kết quả 48/52.
+
+- `release` đạt 6/6 sau khi nạp mô tả mới. Phép tính và email hiện chữ sau 0,89 và 1,26 giây. Bốn ca web (PEP, ngày phát hành Python, lịch sử Git và câu nối tiếp về PEP) hiện chữ sau 5,46–7,26 giây, hoàn thành sau 5,99–17,91 giây. Ba ca đầu dẫn bài đã đọc. Ca nối tiếp có thêm một nguồn chỉ có đoạn trích. Các trường hợp này khác tập ba câu web đối chứng, không dùng để tính tỷ lệ tăng tốc chung.
 
 ## GB10 MTP 32k 17/12/2026
 

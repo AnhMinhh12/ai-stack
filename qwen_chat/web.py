@@ -47,6 +47,7 @@ async def run_qwen_chat_tools(
     *,
     max_per_batch: int = DEFAULT_BATCH_CONCURRENCY,
     max_global: int = DEFAULT_GLOBAL_CONCURRENCY,
+    prefetch_query: str = "",
 ):
     """Parallelize only independent WebUI web reads within a Qwen batch."""
 
@@ -64,12 +65,49 @@ async def run_qwen_chat_tools(
         batch_slots = asyncio.Semaphore(max(1, max_per_batch))
         global_slots = _get_global_semaphore(max_global)
 
-        async def read(call):
-            async with batch_slots:
-                async with global_slots:
-                    return await execute(call)
+        # Only speculative reads for one search can skip the lowest-ranked page.
+        from qwen_chat.context import _tokenize
+        terms = _tokenize(prefetch_query) if prefetch_query else set()
+        speculative = (len(calls) == 3 and len(terms) >= 2
+                       and all(c["function"]["name"] == "fetch_url" for c in calls)
+                       and os.getenv("QWEN_EARLY_PREFETCH", "1") == "1")
+        enough = asyncio.Event()
+        useful = 0
 
-        return await asyncio.gather(*(read(call) for call in calls))
+        async def read(index, call):
+            nonlocal useful
+            async with batch_slots, global_slots:
+                result = await execute(call)
+                if speculative and index < 2:
+                    text = result[1]
+                    if (isinstance(text, str) and len(text.strip()) >= 800
+                            and not text.lstrip().startswith(("{", "[", "Published (RSS"))
+                            and len(terms & _tokenize(text[:6000])) >= 2):
+                        useful += 1
+                        if useful == 2:
+                            enough.set()
+                return result
+
+        async def optional_read(call):
+            task = asyncio.create_task(read(2, call))
+            ready = asyncio.create_task(enough.wait())
+            try:
+                await asyncio.wait((task, ready), return_when=asyncio.FIRST_COMPLETED)
+                if not task.done():
+                    await asyncio.wait((task,), timeout=0.45)
+                if task.done():
+                    return task.result()
+                log.info("Qwen skipped slow third prefetch after two relevant pages")
+                params = json.loads(call["function"]["arguments"])
+                return (params, json.dumps({"error": "Optional read skipped. Fetch explicitly if needed."}),
+                        tools["fetch_url"], "builtin", False)
+            finally:
+                for child in (task, ready):
+                    child.cancel()
+                await asyncio.gather(task, ready, return_exceptions=True)
+
+        return await asyncio.gather(*(optional_read(call) if speculative and i == 2 else read(i, call)
+                                      for i, call in enumerate(calls)))
     return [await execute(call) for call in calls]
 
 
@@ -237,6 +275,9 @@ async def qwen_web_search(query, count=None, *, news=None, user_id=None, validat
             log.info("qwen_search cache_hit=1")
             return json.dumps(valid, ensure_ascii=False)
 
+    if key:
+        log.info("qwen_search cache_hit=0")
+
     # In auto mode try the local aggregator first. Explicit DDGS selections
     # keep their existing priority and use the aggregator only as fallback.
     prefer_local = (backend == "auto" and os.getenv("HTMP_SEARXNG_URL")
@@ -336,9 +377,26 @@ def html_to_readable_text(data: bytes | str) -> str:
     return "\n".join(" ".join(line.split()) for line in raw.splitlines() if line.strip())
 
 
+def page_timeout_error(exc: Exception) -> str | None:
+    """Recognize timed-out reads even when requests wraps a streaming error."""
+    from requests.exceptions import Timeout
+    from urllib3.exceptions import TimeoutError as HTTPTimeout
+
+    cause = exc
+    seen = set()
+    while cause is not None and id(cause) not in seen:
+        seen.add(id(cause))
+        if isinstance(cause, (TimeoutError, Timeout, HTTPTimeout)):
+            log.info("Qwen page timed out without retry")
+            return json.dumps({"error": "Page timed out. Use a different source."})
+        cause = cause.__cause__ or cause.__context__
+    return None
+
+
 async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> str | None:
     """Fetch an HTML page once with SSRF checks, preserving table/block separators.
 
+    Timeouts return a tool error to avoid a second HTTP attempt.
     Returns None for non-HTML responses (e.g. PDF/JSON) or errors so callers can
     fall back to Open WebUI's default fetch_url without duplicating HTML downloads.
     """
@@ -348,6 +406,7 @@ async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> s
 
     cache_key = f"readable:{url}"
     cached = ARTICLE_CACHE.get(cache_key)
+    log.info("qwen_article cache_hit=%d", bool(cached))
     if cached:
         return cached
     try:
@@ -382,6 +441,9 @@ async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> s
             ARTICLE_CACHE.set(cache_key, text, ARTICLE_TTL_SECONDS)
         return text
     except Exception as exc:
+        timeout = page_timeout_error(exc)
+        if timeout:
+            return timeout
         log.warning("Readable page fetch skipped (%s)", type(exc).__name__)
         return None
 

@@ -13,7 +13,7 @@ import json
 import re
 from typing import Any, Iterable
 
-_CODE_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
+_CODE_BLOCK_RE = re.compile(r"```.*?```|``[^`\n]+``|`[^`\n]+`", re.DOTALL)
 _CITATION_GROUP_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\](?!\s*\()")
 _SOURCE_ID_LINE_RE = re.compile(r"^source_id=(\d+)\n", re.MULTILINE)
 
@@ -186,6 +186,12 @@ def strip_missing_citations(answer: str, evidence_map: dict[int, dict[str, Any]]
             return ""
         return "[" + ", ".join(kept) + "]"
 
-    cleaned = _CITATION_GROUP_RE.sub(_replace, answer)
-    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
-    return cleaned, report
+    # Preserve literal indices, lists and indentation in code spans.
+    parts = []
+    start = 0
+    for code in _CODE_BLOCK_RE.finditer(answer):
+        parts.append(_CITATION_GROUP_RE.sub(_replace, answer[start:code.start()]))
+        parts.append(code.group())
+        start = code.end()
+    parts.append(_CITATION_GROUP_RE.sub(_replace, answer[start:]))
+    return "".join(parts), report

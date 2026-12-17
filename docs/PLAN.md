@@ -1,5 +1,13 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 17/12/2026 — Qwen Hỏi đáp, thời gian chờ trang web và chất lượng phép đo
+
+- Tránh tải lại cùng trang sau timeout ở bộ đọc HTML và bài RSS. Với một truy vấn tự đọc ba trang, có thể ngừng chờ trang thứ ba sau khi hai trang đầu khớp từ khóa. Giữ lệnh đọc trực tiếp, fallback cho định dạng khác và giới hạn nội dung. Bỏ snippet trùng nguyên văn trong bài ngắn, bổ sung log hit/miss và chỉnh cách nhắc trích dẫn. Tùy chọn tắt và giới hạn xem [RUNBOOK](../RUNBOOK.md#truy-hồi-web-17122026).
+- [Benchmark](../scripts/benchmark_qwen_suite.py) kiểm tra từ khóa trên cả câu trả lời, yêu cầu mã nguồn với ca web, bổ sung hai hội thoại có lịch sử và biến thể yêu cầu nguồn công khai, kiểm tra nội dung phản hồi khi đo tải. Cho phép thử trần suy luận lượt đầu trong tiến trình đo. Cập nhật [probe](../scripts/eval_qwen_chat.py) theo chữ ký hàm chạy công cụ. Tách danh sách số trong mã Markdown khỏi trích dẫn. Với văn bản đã có bản dịch trong ngoặc kép bên cạnh chữ Hán, dùng lại bản dịch khi xử lý được toàn bộ phần chữ Hán mà không cần gọi model sửa.
+- Chỉnh mô tả riêng của `search_web` vì câu hỏi kiến thức ổn định có yêu cầu nguồn vẫn bị trả lời từ trí nhớ. Unit test 69 đạt, 1 bỏ qua do máy host thiếu pandas, nhóm sandbox và báo cáo chạy trong container đạt 8/8. Backend 48/52 theo bộ chấm tự động, 19/19 phản hồi có nội dung khi đo tải tắt web. Chưa đo trình duyệt hoặc chạy lại toàn bộ 53 câu trên bản cuối. Trần 96 token lượt đầu chỉ dùng khi đo thử.
+- Đã restart riêng Open WebUI, đối chiếu SHA256 của middleware và năm module Qwen khớp repo. Open WebUI, vLLM và SearXNG healthy. Sáu ca xác minh sau cùng đạt 6/6.
+- Phạm vi Qwen trực tiếp. Không chỉnh vLLM, ERP, GPT, quyền hoặc model trong DB. [Số đo và giới hạn kiểm thử](QWEN_BASELINE.md#qwen-hỏi-đáp-ngày-17122026-sau-fp8-kv).
+
 ## 17/12/2026 — Xử lý lỗi tra web/bảng HTML, follow-up ngắn, CJK cleanup và lượt lạnh RSS (`Qwen – Hỏi đáp`)
 
 - **Nguyên nhân từ log & phản hồi người dùng (10:07–10:23, đều chạy trước khi bật 32k + MTP lúc ~10:28):**

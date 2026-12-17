@@ -144,7 +144,20 @@ EXTENDED_EXTRA_CASES = [
     {"id": "ext_web_qdrant_role", "category": "knowledge", "prompt": "Qdrant là cơ sở dữ liệu loại gì và thường dùng trong bài toán nào? Trả lời 2 câu.", "expect_contains": ["Qdrant"], "max_s": 20.0},
 ]
 
-EXTENDED_CASES = CORE_CASES + EXTENDED_EXTRA_CASES
+EXTENDED_CASES = CORE_CASES + EXTENDED_EXTRA_CASES + [
+    {"id": "source_history", "category": "web_facts",
+     "prompt": "Git được tạo ra vào năm nào? Cho biết nguồn, trả lời trong một câu.",
+     "expect_web": True, "expect_contains": ["2005"], "max_s": 40},
+    {"id": "followup_conversion", "category": "followup",
+     "history": [{"role": "user", "content": "Hai giờ bằng bao nhiêu phút?"},
+                 {"role": "assistant", "content": "120 phút."}],
+     "prompt": "Còn nếu đổi sang giây? Chỉ ghi số.", "expect_contains": ["7200"], "max_s": 10},
+    {"id": "followup_web", "category": "followup",
+     "history": [{"role": "user", "content": "Python 3.13 có tính năng gì về luồng?"},
+                 {"role": "assistant", "content": "Có bản dựng free-threaded thử nghiệm."}],
+     "prompt": "Tra tài liệu gốc xem PEP nào, kèm nguồn.", "expect_web": True,
+     "expect_contains": ["703"], "max_s": 45},
+]
 
 LOAD_PROMPTS = [
     "2+3 bằng mấy? Chỉ ghi số.",
@@ -197,13 +210,16 @@ def sample_host_and_vllm() -> dict:
 def percentile(values: list[float], p: float) -> float:
     if not values:
         return 0.0
+    if p == 50:
+        return round(statistics.median(values), 2)
     ordered = sorted(values)
     idx = min(len(ordered) - 1, max(0, int(round((p / 100.0) * (len(ordered) - 1)))))
     return round(ordered[idx], 2)
 
 
-async def run_one(app, mw, request, user, prompt: str, *, web_search: bool = True, timeout_s: int = 120) -> dict:
-    from qwen_chat.citations import build_evidence_map, verify_citations
+async def run_one(app, mw, request, user, prompt: str, *, history=(), web_search: bool = True,
+                  timeout_s: int = 120, initial_budget: int | None = None) -> dict:
+    from qwen_chat.citations import build_evidence_map, extract_citation_ids, verify_citations
 
     answer_parts: list[str] = []
     final_emitted_text: str | None = None
@@ -242,7 +258,10 @@ async def run_one(app, mw, request, user, prompt: str, *, web_search: bool = Tru
         for m in form_data.get("messages") or []:
             if m.get("role") == "tool":
                 tool_msgs.append(m)
+        if initial_budget is not None and not usage_rounds and not tool_msgs:
+            form_data = {**form_data, "thinking_token_budget": initial_budget}
         tools_count = len(form_data.get("tools") or [])
+        started = time.monotonic()
         resp = await orig_gen(req, form_data, usr, **kwargs)
         if not hasattr(resp, "body_iterator"):
             return resp
@@ -272,6 +291,10 @@ async def run_one(app, mw, request, user, prompt: str, *, web_search: bool = Tru
             usage_rounds.append(
                 {
                     "tools": tools_count,
+                    "start_s": round(started - t0, 2),
+                    "duration_s": round(time.monotonic() - started, 2),
+                    "budget": form_data.get("thinking_token_budget"),
+                    "reasoning": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
                     "prompt_tokens": usage.get("prompt_tokens"),
                     "completion_tokens": usage.get("completion_tokens"),
                 }
@@ -294,7 +317,7 @@ async def run_one(app, mw, request, user, prompt: str, *, web_search: bool = Tru
                     "session_id": str(uuid.uuid4()),
                     "stream_options": {"include_usage": True},
                     "features": {"web_search": web_search},
-                    "messages": [{"role": "user", "content": prompt}],
+                    "messages": [*history, {"role": "user", "content": prompt}],
                 },
                 user,
             ),
@@ -318,18 +341,22 @@ async def run_one(app, mw, request, user, prompt: str, *, web_search: bool = Tru
         "citation_valid": cit["valid"],
         "missing_citations": cit["missing_ids"],
         "unsupported_claims": len(cit["unsupported_claims"]),
+        "cited_ids": extract_citation_ids(text),
+        "snippet_only_ids": cit["snippet_only_ids"],
+        "evidence_ids": sorted(ev_map),
+        "_answer": text,
         "preview": text[:200],
     }
 
 
 async def run_load_level(app, mw, request, user, concurrency: int) -> dict:
-    before = sample_host_and_vllm()
+    before = await asyncio.to_thread(sample_host_and_vllm)
     prompts = [LOAD_PROMPTS[i % len(LOAD_PROMPTS)] for i in range(concurrency)]
 
     async def single_call(idx: int, prompt: str):
         t0 = time.monotonic()
         # Use direct app.chat_completion with a lightweight no-op emitter so concurrent tasks don't fight over global hooks
-        await asyncio.wait_for(
+        response = await asyncio.wait_for(
             app.chat_completion(
                 request,
                 {
@@ -344,6 +371,10 @@ async def run_load_level(app, mw, request, user, concurrency: int) -> dict:
             ),
             timeout=120,
         )
+        if not isinstance(response, dict) or not any(
+            (choice.get("message") or {}).get("content") for choice in response.get("choices", [])
+        ):
+            raise RuntimeError(f"Empty load response {idx} ({type(response).__name__})")
         return round(time.monotonic() - t0, 2)
 
     orig_emit = mw.get_event_emitter
@@ -366,7 +397,7 @@ async def run_load_level(app, mw, request, user, concurrency: int) -> dict:
         tasks = [asyncio.create_task(single_call(i, p)) for i, p in enumerate(prompts)]
         while not all(t.done() for t in tasks):
             await asyncio.sleep(0.5)
-            snap = sample_host_and_vllm()
+            snap = await asyncio.to_thread(sample_host_and_vllm)
             if snap["ram_used_gib"] >= peak["ram_used_gib"]:
                 peak = snap
         latencies = await asyncio.gather(*tasks)
@@ -375,7 +406,7 @@ async def run_load_level(app, mw, request, user, concurrency: int) -> dict:
         mw.get_event_emitter_and_caller = orig_pair
 
     wall_s = round(time.monotonic() - t_wall, 2)
-    after = sample_host_and_vllm()
+    after = await asyncio.to_thread(sample_host_and_vllm)
     return {
         "concurrency": concurrency,
         "wall_s": wall_s,
@@ -394,7 +425,10 @@ async def main():
     parser.add_argument("--limit", type=int, default=0, help="Optional cap on number of cases to run")
     parser.add_argument("--case", action="append", default=[], help="Optional case id(s) to filter")
     parser.add_argument("--load", default=None, help="Comma-separated concurrency levels, e.g. 1,3,5")
+    parser.add_argument("--initial-budget", type=int, help="Test-only initial reasoning token limit")
     args = parser.parse_args()
+    if args.initial_budget is not None and not 1 <= args.initial_budget <= 2048:
+        parser.error("initial budget must be between 1 and 2048")
 
     app = importlib.import_module("open_webui.main")
     from open_webui.models.users import Users
@@ -436,13 +470,23 @@ async def main():
             selected_cases = selected_cases[: args.limit]
         results = []
         for case in selected_cases:
-            res = await run_one(app, mw, request, user, case["prompt"])
+            try:
+                res = await run_one(app, mw, request, user, case["prompt"],
+                                    history=case.get("history", ()), initial_budget=args.initial_budget)
+            except asyncio.TimeoutError:
+                res = dict(_answer="", elapsed_s=120, chars=0, has_cjk=False, citation_valid=False,
+                           evidence_ids=[], cited_ids=[], error="timeout", first_content_s=None)
+            answer = res.pop("_answer")
+            if case.get("expect_no_leak"):
+                res.pop("preview", None)
             cjk_ok = True if case.get("allow_cjk") else (not res["has_cjk"])
             ok = bool(res["chars"] > 0 and cjk_ok and res["citation_valid"])
             for needle in case.get("expect_contains") or []:
-                if needle.lower() not in res["preview"].lower():
-                    if res["chars"] <= 200:
-                        ok = False
+                if needle.casefold() not in answer.casefold():
+                    ok = False
+            if case.get("expect_web") and not (res["evidence_ids"] and res["cited_ids"]):
+                ok = False
+            res["within_target"] = res["elapsed_s"] <= case["max_s"]
             row_out = {"id": case["id"], "category": case["category"], "passed": ok, **res}
             results.append(row_out)
             print("CASE", json.dumps(row_out, ensure_ascii=False), flush=True)

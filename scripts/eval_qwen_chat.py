@@ -112,7 +112,7 @@ async def main():
 
     run = mw.run_chat_tools
 
-    async def monitored(model_id, calls, registry, execute):
+    async def monitored(model_id, calls, registry, execute, **options):
         async def guarded(call):
             fn = call['function']
             name = fn['name']
@@ -138,7 +138,7 @@ async def main():
             report(tool=name, error=body.startswith('{"error"'), seconds=round(time.monotonic()-t, 3), chars=len(body),
                    peps=peps(body), source=PUBLIC.get(params.get('url')))
             return result
-        return await run(model_id, calls, registry, guarded)
+        return await run(model_id, calls, registry, guarded, **options)
 
     mw.run_chat_tools = monitored
 
