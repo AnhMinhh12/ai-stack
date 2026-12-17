@@ -74,3 +74,23 @@ class QwenVisibilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(user_events[2]["data"]["done"])
         self.assertEqual(user_events[3]["type"], "chat:completion")
         self.assertEqual([i["type"] for i in user_events[3]["data"]["output"]], ["message"])
+
+    async def test_remaps_output_index_and_emits_step_status(self):
+        events = []
+
+        async def sink(ev):
+            events.append(ev)
+
+        emitter = wrap_event_emitter_for_user(sink, model_id=QWEN_MODEL_ID, user_role="user")
+        await emitter({"type": "response:completion", "data": {"type": "response.output_item.added", "output_index": 0, "item": {"type": "function_call", "id": "c1", "name": "search_web"}}})
+        await emitter({"type": "response:completion", "data": {"type": "response.output_item.added", "output_index": 1, "item": {"type": "function_call", "id": "c2", "name": "fetch_url", "arguments": '{"url": "https://www.codemath.vn/a"}'}}})
+        await emitter({"type": "response:completion", "data": {"type": "response.output_item.added", "output_index": 5, "item": {"type": "message"}}})
+        await emitter({"type": "response:completion", "data": {"type": "response.output_text.delta", "output_index": 5, "delta": "Xin "}})
+        await emitter({"type": "response:completion", "data": {"type": "response.output_text.delta", "output_index": 5, "delta": "chào"}})
+
+        statuses = [e["data"]["description"] for e in events if e["type"] == "status"]
+        self.assertIn("Đang tìm kiếm trên web...", statuses)
+        self.assertIn("Đang đọc codemath.vn...", statuses)
+        self.assertEqual(statuses[-1], "")
+        visible = [e["data"] for e in events if e["type"] == "response:completion"]
+        self.assertTrue(all(d["output_index"] == 0 for d in visible))

@@ -130,6 +130,19 @@ async def run(model_id, event_emitter, save_current_response_stream):
         tools.pop("fetch_url")
         self.assertFalse(read())
 
+    def test_plan_web_reads_demotes_homepages(self):
+        from qwen_chat.web import plan_web_reads
+        urls = ["https://home.example/", "https://a.example/post", "https://b.example/post", "https://c.example/post"]
+        tools = {
+            "search_web": {"type": "builtin", "tool_id": "builtin:search_web", "validated_links": set(urls)},
+            "fetch_url": {"type": "builtin", "tool_id": "builtin:fetch_url"},
+        }
+        calls = [{"function": {"name": "search_web"}}]
+        results = [({}, json.dumps([{"link": u, "title": "TIMO 2026"} for u in urls]))]
+        ids = iter(range(10))
+        reads = plan_web_reads(calls, results, tools, approval_mode="full", make_id=lambda p: p + str(next(ids)), query="TIMO 2026")
+        self.assertEqual([json.loads(r["function"]["arguments"])["url"] for r in reads], urls[1:])
+
     def test_plan_web_reads_allows_same_host_rss(self):
         from qwen_chat.web import plan_web_reads
         rss_urls = ["https://news.example.org/a", "https://news.example.org/b",

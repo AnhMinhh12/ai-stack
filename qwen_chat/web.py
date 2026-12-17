@@ -356,7 +356,7 @@ async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> s
         return None
 
 
-def plan_web_reads(calls, results, tools, *, approval_mode, make_id):
+def plan_web_reads(calls, results, tools, *, approval_mode, make_id, query: str | None = None):
     """Expand a search-only batch into at most one article per host, in rank order."""
     from itertools import zip_longest
     from urllib.parse import urlsplit
@@ -380,11 +380,16 @@ def plan_web_reads(calls, results, tools, *, approval_mode, make_id):
             continue
         if isinstance(rows, list):
             groups.append(rows)
-    reads, hosts, seen = [], set(), set()
-    for group in zip_longest(*groups):
-        for row in group:
+    q_tokens = set()
+    if query:
+        from qwen_chat.context import _tokenize
+        q_tokens = _tokenize(query)
+
+    candidates = []
+    for rank, group in enumerate(zip_longest(*groups)):
+        for sub, row in enumerate(group):
             url = row.get("link") if isinstance(row, dict) else None
-            if not isinstance(url, str) or url not in eligible or url in seen:
+            if not isinstance(url, str) or url not in eligible:
                 continue
             try:
                 parsed = urlsplit(url)
@@ -394,13 +399,28 @@ def plan_web_reads(calls, results, tools, *, approval_mode, make_id):
             except ValueError:
                 continue
             is_rss = row.get("evidence") == "rss"
-            if not is_rss and host in hosts:
-                continue
-            hosts.add(host)
-            seen.add(url)
-            reads.append({"id": make_id("call"), "type": "function", "function": {
-                "name": "fetch_url", "arguments": json.dumps({"url": url}, ensure_ascii=False),
-            }})
-            if len(reads) == DEFAULT_BATCH_CONCURRENCY:
-                return reads
+            is_homepage = (not is_rss) and (not parsed.path.strip("/"))
+            overlap = 0
+            if q_tokens and not is_rss:
+                from qwen_chat.context import _tokenize
+                text = f"{row.get('title') or ''} {row.get('snippet') or ''} {parsed.path}"
+                overlap = len(q_tokens & _tokenize(text))
+                # Skip clearly off-topic results when the query has meaningful keywords.
+                if overlap == 0 and len(q_tokens) >= 2:
+                    continue
+            candidates.append((1 if is_homepage else 0, 0 if is_rss else -overlap, rank, sub, url, host, is_rss))
+
+    candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+
+    reads, hosts, seen = [], set(), set()
+    for _, _, _, _, url, host, is_rss in candidates:
+        if url in seen or (not is_rss and host in hosts):
+            continue
+        hosts.add(host)
+        seen.add(url)
+        reads.append({"id": make_id("call"), "type": "function", "function": {
+            "name": "fetch_url", "arguments": json.dumps({"url": url}, ensure_ascii=False),
+        }})
+        if len(reads) == DEFAULT_BATCH_CONCURRENCY:
+            return reads
     return reads

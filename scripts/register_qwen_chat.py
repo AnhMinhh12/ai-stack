@@ -41,6 +41,7 @@ def configure_web(db, now):
     if "web_search" not in defaults:
         defaults.append("web_search")
     params["function_calling"] = "native"
+    params.setdefault("temperature", 0.3)
     system = (params.get("system") or "").strip()
     for policy in (WEB_POLICY, PREVIOUS_WEB_POLICY, OLD_WEB_POLICY):
         system = system.replace(policy, "").strip()

@@ -5972,12 +5972,14 @@ async def streaming_chat_response_handler(response, ctx):
                     ]
                     tools_start = time.monotonic()
                     regular_results = await run_chat_tools(model_id, regular_calls, tools, execute_tool_call)
-                    if model_id == 'qwen4-35b-a3b' and qwen_web_iterations == 1 and not prefetched and citations_enabled:
+                    if model_id == 'qwen4-35b-a3b' and qwen_web_iterations <= 2 and not prefetched and citations_enabled:
+                        from qwen_chat.context import build_context_query
                         from qwen_chat.web import plan_web_reads
 
                         reads = plan_web_reads(
                             response_tool_calls, regular_results, tools,
                             approval_mode=tool_approval_mode, make_id=output_id,
+                            query=build_context_query(form_data.get('messages') or [], user_message),
                         )
                         if reads:
                             prefetched = len(reads)
@@ -6294,11 +6296,12 @@ async def streaming_chat_response_handler(response, ctx):
 
                                 compact_qwen_web_messages(
                                     tool_messages,
+                                    budget=22000,
                                     source_ids=qwen_web_ids,
                                     query=build_context_query(form_data.get('messages') or [], user_message),
                                 )
                                 read_count = count_successful_fetches(tool_messages)
-                                if metadata.get('qwen_fast_text') and qwen_web_ids and read_count:
+                                if qwen_web_ids and read_count and not metadata.get('files'):
                                     apply_web_budget(new_form_data, tool_messages)
                                 if (
                                     qwen_web_iterations >= 2
