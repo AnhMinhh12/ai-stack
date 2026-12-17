@@ -429,7 +429,9 @@ ANALYZE_TOOL_SPEC: dict[str, Any] = {
         "Chạy mã Python trong sandbox chỉ đọc an toàn để phân tích chính xác các file người dùng đính kèm "
         "(.xlsx, .csv, .docx, .pdf, .txt, .json). Truyền code='' ở lần đầu để xem danh sách file, tên sheet, "
         "cột và dữ liệu mẫu; sau đó viết code Python dùng sẵn pd, np, read_excel(0), list_excel_sheets(0), "
-        "read_csv(0), read_docx(0), read_pdf(0), read_text(0) và in kết quả bằng print(...)."
+        "read_csv(0), read_docx(0) (trả về dict {'paragraphs': [...], 'tables': [[...]]}), "
+        "read_pdf(0) (trả về list [{'page': 1, 'text': '...'}], chỉ trích xuất text bằng pypdf, không OCR PDF scan ảnh), "
+        "read_text(0) và in kết quả bằng print(...)."
     ),
     "parameters": {
         "type": "object",

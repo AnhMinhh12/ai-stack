@@ -13,12 +13,30 @@ MODEL = "qwen4-35b-a3b"
 SUITE = Path(__file__).resolve().parents[1] / "docs/evidence/QWEN-UI-100/suite.json"
 
 # Measure in the page, so the SSH round trip is not counted on every delta.
-WATCH = """index => {
+WATCH = """() => {
     const start = performance.now();
-    let first = null, previous = null, timer = null;
+    const seen = new Set(
+        [...document.querySelectorAll('.chat-assistant')]
+            .map(el => el.closest('[id^="message-"]')?.id)
+            .filter(Boolean)
+    );
+    let first = null, previous = null, timer = null, targetId = null;
     window.qaResult = null;
     const check = () => {
-        const msg = document.querySelectorAll('.chat-assistant')[index];
+        const nodes = [...document.querySelectorAll('.chat-assistant')];
+        let msg = null;
+        if (targetId) {
+            msg = document.getElementById(targetId)?.querySelector('.chat-assistant') || null;
+        } else {
+            for (let k = nodes.length - 1; k >= 0; k--) {
+                const pid = nodes[k].closest('[id^="message-"]')?.id;
+                if (pid && !seen.has(pid)) {
+                    targetId = pid;
+                    msg = nodes[k];
+                    break;
+                }
+            }
+        }
         if (!msg) return;
         const blocks = [...msg.querySelectorAll('.markdown-prose')].filter(
             x => !x.closest('details') && x.innerText.trim());
@@ -119,7 +137,7 @@ async def exercise(page, origin, group, batch, gate, output):
                 arrived = True
                 await asyncio.wait_for(gate.wait(), 120)
             posted.clear()
-            await page.evaluate(WATCH, i)
+            await page.evaluate(WATCH)
             await page.evaluate('document.querySelector("#send-message-button").click()')
             await asyncio.wait_for(posted.wait(), 10)
             await page.wait_for_function("!!window.qaResult", polling=250, timeout=120000)
