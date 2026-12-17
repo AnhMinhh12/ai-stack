@@ -56,7 +56,7 @@ def wrap_event_emitter_for_user(event_emitter, *, model_id: str | None, user_rol
 
     async def filtered_emitter(event: dict[str, Any]):
         nonlocal status_active
-        if not isinstance(event, dict) or event.get("type") != "chat:completion":
+        if not isinstance(event, dict) or event.get("type") not in ("chat:completion", "response:completion"):
             return await event_emitter(event)
 
         data = event.get("data")

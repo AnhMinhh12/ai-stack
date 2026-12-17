@@ -181,6 +181,8 @@ async def main():
                             answer.append(delta['content'])
                 yield chunk
             report(first_s=first, duration_s=round(time.monotonic()-start, 3),
+                   reasoning_tokens=(usage.get('completion_tokens_details') or {}).get('reasoning_tokens'),
+                   thinking_budget=form_data.get('thinking_token_budget'),
                    tokens=[usage.get(k) for k in ('prompt_tokens', 'completion_tokens')])
         response.body_iterator = stream()
         return response

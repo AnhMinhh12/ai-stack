@@ -38,11 +38,12 @@ class NewsTests(IsolatedAsyncioTestCase):
         news = News()
         def read(feed, today, domains):
             return [dict(link=feed + str(i), published_at=str(today)) for i in range(5)]
+        feed_count = len(CATALOG[0]['feeds'])
         with patch('qwen_chat.news.read_feed', side_effect=read) as mock:
-            rows = await news.search('tech news', 2, [])
+            rows = await news.search('tech news', feed_count, [])
             self.assertEqual([r['link'] for r in rows], [f+'0' for f in CATALOG[0]['feeds']])
             await news.search('technology news', 1, [])
-            self.assertEqual(mock.call_count, 2)
+            self.assertEqual(mock.call_count, feed_count)
             self.assertIsNone(await News().fetch(rows[0]['link']))
         with patch('qwen_chat.news.read_feed', return_value=[]):
             self.assertEqual(await News().search('tech news', 5, []), [])

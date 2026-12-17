@@ -33,9 +33,10 @@ services:
         --host 0.0.0.0
         --port 8000
         --gpu-memory-utilization 0.62
-        --max-model-len 16384
+        --max-model-len 32768
         --max-num-seqs 12
         --enable-prefix-caching
+        --speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'
         --served-model-name qwen4-35b-a3b
         --enable-auto-tool-choice
         --tool-call-parser qwen4

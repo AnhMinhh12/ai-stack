@@ -51,7 +51,7 @@ def build_cjk_cleanup_messages(text: str) -> list[dict[str, str]]:
                 "Bạn là biên tập viên tiếng Việt. Hãy sửa văn bản đầu vào bằng cách thay thế mọi từ hoặc cụm chữ Hán "
                 "(tiếng Trung) bị lẫn bằng từ tiếng Việt tự nhiên tương ứng. Giữ nguyên tuyệt đối cấu trúc Markdown, "
                 "bảng, code, số liệu, ngày tháng, tên riêng và mọi mã trích dẫn như [1], [2]. "
-                "Chỉ xuất lại văn bản đã sửa, không thêm lời giải thích."
+                "Giữ nguyên số dòng, thứ tự và mọi ký tự ngoài cụm chữ Hán. Chỉ xuất lại văn bản đã sửa."
             ),
         },
         {"role": "user", "content": text},
@@ -88,3 +88,29 @@ def accept_cleaned_text(original: str, candidate: str | None) -> str | None:
     if len(cleaned) < max(10, int(len(original.strip()) * 0.5)):
         return None
     return cleaned
+
+
+def cleanup_input(text: str) -> str:
+    """Send only affected lines, retaining their order without surrounding whitespace."""
+    return "\n".join(line.strip() for line in text.splitlines() if contains_cjk(line))
+
+
+def merge_cleanup(original: str, candidate: str | None) -> str | None:
+    """Reject misaligned edits and preserve unedited lines and Markdown delimiters."""
+    if not isinstance(candidate, str) or contains_cjk(candidate):
+        return None
+    lines = original.splitlines(keepends=True)
+    affected = [idx for idx, line in enumerate(lines) if contains_cjk(line)]
+    replacements = candidate.strip().splitlines()
+    if not affected or len(replacements) != len(affected):
+        return None
+    for idx, replacement in zip(affected, replacements):
+        old = lines[idx].strip()
+        new = replacement.strip()
+        # Only allow replacing the Han spans. Never accept extra numbers, URLs or links.
+        chunks = re.split(r"[\u4e00-\u9fff]+", old)
+        pattern = r"[A-Za-zÀ-ỹ\s'’-]{1,120}".join(re.escape(part) for part in chunks)
+        if not new or not re.fullmatch(pattern, new):
+            return None
+        lines[idx] = lines[idx].replace(old, new, 1)
+    return "".join(lines)

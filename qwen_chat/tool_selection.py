@@ -149,3 +149,29 @@ def select_qwen_builtin_tools(
         if name not in _KNOWN_BUILTIN_TOOLS or name in allowed_names:
             selected[name] = spec
     return selected
+
+
+def configure_text_latency(body, *, has_files, has_knowledge):
+    """Use Qwen4 direct decoding for text, respecting explicit inference options."""
+    if has_files or has_knowledge or os.getenv("QWEN_FAST_TEXT", "1") != "1":
+        return
+    if any(isinstance(m.get("content"), list) for m in body.get("messages", [])):
+        return
+    if "reasoning_effort" in body or "reasoning" in body or "thinking_token_budget" in body:
+        return
+    options = body.get("chat_template_kwargs") or {}
+    if not isinstance(options, dict) or "enable_thinking" in options or "reasoning_effort" in options:
+        return
+    body["chat_template_kwargs"] = {"reasoning_effort": "none", **options}
+    return True
+
+
+def restore_tool_reasoning(body):
+    """Discard only the fast default injected for the initial text response."""
+    options = dict(body.get("chat_template_kwargs") or {})
+    if options.get("reasoning_effort") == "none":
+        options.pop("reasoning_effort")
+        if options:
+            body["chat_template_kwargs"] = options
+        else:
+            body.pop("chat_template_kwargs", None)

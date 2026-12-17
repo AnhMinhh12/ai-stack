@@ -12,6 +12,8 @@ import asyncio
 import json
 import logging
 import os
+import re
+from datetime import date
 import weakref
 
 from qwen_chat.privacy import blocked_query_payload, inspect_web_query
@@ -72,7 +74,7 @@ async def run_qwen_chat_tools(
 
 
 def _search_searxng_sync(query: str, limit: int, domains: list[str] | None = None) -> list[dict]:
-    """Query internal SearXNG JSON API as a fallback when DDGS yields too few links."""
+    """Query the configured internal SearXNG JSON endpoint."""
     if os.environ.get("QWEN_SEARXNG_FALLBACK_ENABLED", "1").strip().lower() in ("0", "false", "off", "no"):
         return []
     base = (os.environ.get("HTMP_SEARXNG_URL") or "").strip()
@@ -83,7 +85,7 @@ def _search_searxng_sync(query: str, limit: int, domains: list[str] | None = Non
 
     resp = requests.get(
         f"{base.rstrip('/')}/search",
-        params={"q": query, "format": "json"},
+        params={"q": query, "format": "json", "safesearch": 1},
         timeout=(2, 5),
     )
     if resp.status_code != 200:
@@ -109,7 +111,52 @@ def _search_searxng_sync(query: str, limit: int, domains: list[str] | None = Non
     return raw_rows[: max(limit, 8)]
 
 
-async def qwen_web_search(query, count=None, *, news=None):
+_FULL_DATE = re.compile(r"(?<!\d)(?:(\d{1,2})[./-](\d{1,2})[./-](20\d\d)|(20\d\d)-(\d{1,2})-(\d{1,2}))(?!\d)")
+
+
+def _dates(text):
+    for day, month, year, iso_year, iso_month, iso_day in _FULL_DATE.findall(text):
+        try:
+            yield date(int(year or iso_year), int(month or iso_month), int(day or iso_day))
+        except ValueError:
+            continue
+
+
+def rank_dated_results(query, rows):
+    """Prefer matching full dates, retain undated and older links for verification."""
+    targets = set(_dates(query))
+    if len(targets) != 1:
+        return rows
+
+    def priority(row):
+        dates = set(_dates(row.get("title") or ""))
+        if not dates:
+            dates = set(_dates(row.get("link") or ""))
+        return 0 if targets & dates else 2 if dates else 1
+
+    return sorted(rows, key=priority)
+
+
+async def validated_rows(rows, check, minimum, *, grace=0.6, timeout=6):
+    """Keep provider order. A slow URL cannot invalidate an entire result batch."""
+    if not rows:
+        return []
+    checks = [asyncio.create_task(check(row["link"])) for row in rows]
+    try:
+        done, pending = await asyncio.wait(checks, timeout=grace)
+        enough = len({r["link"].split("#")[0] for r, t in zip(rows, checks)
+                      if t in done and t.result()}) >= minimum
+        if pending and not enough:
+            await asyncio.wait(pending, timeout=max(0, timeout - grace))
+        return [row for row, task in zip(rows, checks) if task.done() and task.result()]
+    finally:
+        for task in checks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*checks, return_exceptions=True)
+
+
+async def qwen_web_search(query, count=None, *, news=None, user_id=None, validated_links=None):
     """Use the installed WebUI provider and domain policy for native Qwen chat."""
     from open_webui.retrieval.web.utils import validate_url
     from open_webui.routers.retrieval import get_retrieval_config, search_duckduckgo
@@ -124,15 +171,20 @@ async def qwen_web_search(query, count=None, *, news=None):
         return None
     limit = min(10, max(1, int(count if count is not None else 8)))
     backend = config.DDGS_BACKEND or "auto"
+    providers = [backend, DEFAULT_DDGS_FALLBACK] if backend == "auto" else [backend]
+    found = {}
     if news is not None and backend == "auto":
         try:
             dated = await news.search(query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST)
             if dated:
-                return json.dumps(dated, ensure_ascii=False)
+                if validated_links is not None:
+                    validated_links.update(row["link"] for row in dated)
+                if len(dated) >= min(limit, 4):
+                    return json.dumps(dated, ensure_ascii=False)
+                for row in dated:
+                    found.setdefault(row["link"].split("#")[0], row)
         except Exception as exc:
             log.warning("Qwen dated search unavailable (%s)", type(exc).__name__)
-    providers = [backend, DEFAULT_DDGS_FALLBACK] if backend == "auto" else [backend]
-    found = {}
 
     async def usable_url(url):
         if not isinstance(url, str) or not url.startswith(("https://", "http://")):
@@ -143,51 +195,141 @@ async def qwen_web_search(query, count=None, *, news=None):
         except Exception:
             return False
 
+    from qwen_chat.cache import SEARCH_CACHE, SEARCH_TTL_SECONDS
+
+    key = search_cache_key(user_id, query, limit, backend, config.WEB_SEARCH_DOMAIN_FILTER_LIST)
+    cached = SEARCH_CACHE.get(key) if key else None
+    if cached:
+        valid = await validated_rows(cached, usable_url, min(5, len(cached)))
+        if len(valid) >= min(5, len(cached)):
+            if validated_links is not None:
+                validated_links.update(row["link"] for row in valid)
+            log.info("qwen_search cache_hit=1")
+            return json.dumps(valid, ensure_ascii=False)
+
+    # In auto mode try the local aggregator first. Explicit DDGS selections
+    # keep their existing priority and use the aggregator only as fallback.
+    prefer_local = (backend == "auto" and os.getenv("HTMP_SEARXNG_URL")
+                    and os.getenv("QWEN_SEARXNG_FIRST", "1") == "1")
+    if prefer_local:
+        providers.insert(0, None)
+    else:
+        providers.append(None)
     for provider in providers:
+        if provider is None and len(found) >= min(limit, 3):
+            break
         try:
-            rows = await asyncio.wait_for(
-                asyncio.to_thread(
-                    search_duckduckgo,
-                    query,
-                    max(limit, 8),
-                    config.WEB_SEARCH_DOMAIN_FILTER_LIST,
-                    concurrent_requests=config.WEB_SEARCH_CONCURRENT_REQUESTS,
-                    backend=provider,
-                ),
-                timeout=12,
-            )
-            valid = await asyncio.wait_for(asyncio.gather(*(usable_url(r.link) for r in rows)), timeout=6)
-        except Exception as exc:
-            log.warning("Qwen search provider %s failed (%s)", provider, type(exc).__name__)
-            continue
-        for row, ok in zip(rows, valid):
-            if ok:
-                found.setdefault(
-                    row.link.split("#")[0],
-                    {"title": row.title, "link": row.link, "snippet": row.snippet},
+            if provider is None:
+                rows = await asyncio.wait_for(
+                    asyncio.to_thread(_search_searxng_sync, query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST),
+                    timeout=6,
                 )
+            else:
+                hits = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        search_duckduckgo, query, max(limit, 8), config.WEB_SEARCH_DOMAIN_FILTER_LIST,
+                        concurrent_requests=config.WEB_SEARCH_CONCURRENT_REQUESTS, backend=provider,
+                    ),
+                    timeout=12,
+                )
+                rows = [{"title": r.title, "link": r.link, "snippet": r.snippet} for r in hits]
+            valid = await validated_rows(rows, usable_url, min(limit, 5))
+        except Exception as exc:
+            log.warning("Qwen search provider %s failed (%s)", provider or "searxng", type(exc).__name__)
+            continue
+        for row in valid:
+            found.setdefault(row["link"].split("#")[0], {
+                "title": row["title"], "link": row["link"], "snippet": row["snippet"],
+            })
         if len(found) >= min(limit, 5):
             break
 
-    if len(found) < min(limit, 3):
-        try:
-            sx_rows = await asyncio.wait_for(
-                asyncio.to_thread(_search_searxng_sync, query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST),
-                timeout=6,
-            )
-            sx_valid = await asyncio.wait_for(
-                asyncio.gather(*(usable_url(r["link"]) for r in sx_rows)),
-                timeout=5,
-            )
-            for row, ok in zip(sx_rows, sx_valid):
-                if ok:
-                    found.setdefault(
-                        row["link"].split("#")[0],
-                        {"title": row["title"], "link": row["link"], "snippet": row["snippet"]},
-                    )
-        except Exception as exc:
-            log.warning("Qwen SearXNG fallback failed (%s)", type(exc).__name__)
-
     if not found:
         return json.dumps({"error": "No usable web links. Try a different public query or source."})
-    return json.dumps(list(found.values())[:limit], ensure_ascii=False)
+    ranked = rank_dated_results(query, list(found.values()))[:limit]
+    if validated_links is not None:
+        validated_links.update(row["link"] for row in ranked)
+    if key:
+        SEARCH_CACHE.set(key, ranked, SEARCH_TTL_SECONDS)
+    return json.dumps(ranked, ensure_ascii=False)
+
+
+def once_per_turn(search):
+    """Share identical public search calls only inside this request."""
+    calls = {}
+
+    async def shared(**kwargs):
+        key = json.dumps(kwargs, sort_keys=True, ensure_ascii=False)
+        if key not in calls:
+            calls[key] = asyncio.create_task(search(**kwargs))
+        task = calls[key]
+        try:
+            return await task
+        finally:
+            if task.cancelled() or task.exception() is not None:
+                if calls.get(key) is task:
+                    calls.pop(key)
+
+    return shared
+
+
+def search_cache_key(user_id, query, limit, backend, domains):
+    """Partition search metadata by identity, local calendar day and provider policy."""
+    import hashlib
+    from datetime import datetime
+    from qwen_chat.news import VN
+
+    if not user_id:
+        return None
+    values = [user_id, datetime.now(VN).date().isoformat(), query, limit, backend, domains]
+    return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
+
+
+def plan_web_reads(calls, results, tools, *, approval_mode, make_id):
+    """Expand a search-only batch into at most one article per host, in rank order."""
+    from itertools import zip_longest
+    from urllib.parse import urlsplit
+
+    if approval_mode != "full" or os.getenv("QWEN_WEB_PREFETCH", "1") != "1" or not calls:
+        return []
+    for name in ("search_web", "fetch_url"):
+        tool = tools.get(name) or {}
+        if tool.get("type") != "builtin" or tool.get("tool_id") != f"builtin:{name}" or tool.get("direct"):
+            return []
+    if any(c.get("function", {}).get("name") != "search_web" for c in calls):
+        return []
+    eligible = tools["search_web"].get("validated_links") or set()
+    groups = []
+    for _, body, *_ in results:
+        if not isinstance(body, str):
+            continue
+        try:
+            rows = json.loads(body)
+        except ValueError:
+            continue
+        if isinstance(rows, list):
+            groups.append(rows)
+    reads, hosts, seen = [], set(), set()
+    for group in zip_longest(*groups):
+        for row in group:
+            url = row.get("link") if isinstance(row, dict) else None
+            if not isinstance(url, str) or url not in eligible or url in seen:
+                continue
+            try:
+                parsed = urlsplit(url)
+                host = parsed.hostname
+                if parsed.scheme != "https" or not host or parsed.username is not None or parsed.port not in (None, 443):
+                    continue
+            except ValueError:
+                continue
+            is_rss = row.get("evidence") == "rss"
+            if not is_rss and host in hosts:
+                continue
+            hosts.add(host)
+            seen.add(url)
+            reads.append({"id": make_id("call"), "type": "function", "function": {
+                "name": "fetch_url", "arguments": json.dumps({"url": url}, ensure_ascii=False),
+            }})
+            if len(reads) == DEFAULT_BATCH_CONCURRENCY:
+                return reads
+    return reads

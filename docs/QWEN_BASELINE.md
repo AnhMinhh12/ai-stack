@@ -1,6 +1,120 @@
 # Qwen – Hỏi đáp · 16/12/2026
 
+## GB10 MTP 32k 17/12/2026
+
+[Probe vLLM](../scripts/probe_qwen_vllm.py) với `Qwen4-35B-A3B-FP8`, vLLM `0.1.dev26393+gf247de72b`, **`--max-model-len 32768`**, **`--gpu-memory-utilization 0.62`**, **`--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`**, prefix caching bật. `kv_cache_size_tokens = 197.778` (`kv_cache_max_concurrency = 6,04×`). RAM `91 GiB used / 30 GiB available`, swap `10 GiB / 15 GiB`.
+
+| Prompt token | Cache hit | Trần suy luận | Token suy luận | Prefill (s) | Chữ đầu (s) | Tổng (s) | Decode token/s (trước) |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 122 | 0 | low | 51 | 0,234 | 1,555 | 1,757 | **42,4** (27,0) |
+| 6.624 | 0 | low | 31 | 2,048 | 2,849 | 3,048 | **43,6** (26,5) |
+| 6.624 | 6.528 | 32 | 32 | 0,422 | 1,139 | 1,276 | **53,4** (26,7) |
+| 6.624 | 6.528 | low | 19 | 0,184 | 0,721 | 0,923 | **44,9** (26,7) |
+| 122 | 0 | 32 | 32 | 0,198 | 1,000 | 1,200 | **46,0** (27,2) |
+
+5/5 đúng (`correct: true`). MTP `spec_decode`: chấp nhận **156/216** token (**72,2%**; pos 0: 84,7%, pos 1: 72,2%, pos 2: 59,7%), trung bình **3,17 token/bước** (`1 + 156/72`). Smoke test `scripts/eval_qwen_chat.py`: `math` 1,319 s (lạnh prefix), `ram` 3,111 s (chữ đầu 0,430 s), `facts` 18,894 s (tổng model 7,32 s qua 3 vòng, phần còn lại do `fetch_url`, đúng PEP 703/744 và `citation_check.valid=true`).
+
+## Đo Edge sau sửa prefetch và CJK cleanup 17/12/2026
+
+Đo bằng Playwright trên Edge qua CDP `127.0.0.1:19224`, chat tạm mới từng ca (`qwen4-35b-a3b`, `web_search: true`), giữ mặc định `QWEN_WEB_THINKING_TOKENS=64`. Mốc chữ đầu lấy từ log backend `qwen_turn.final_text_ms` (tránh nhầm text trạng thái UI).
+
+| Đợt & Ca | Chữ đầu backend (s) | Xong UI / backend (s) | Công cụ (s) | Vòng web | Prefetch | Reasoning | Ghi chú |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Trước sửa: `giá vàng hôm nay` | 23,48 | 33,48 / 32,89 | 2,46 | 2 | 0 | 117 | Gọi `get_current_timestamp` vòng 1 nên mất prefetch & trần 64 |
+| Trước sửa: `So sánh ngắn RAM và SSD` | 0,32 | 26,05 / 25,72 | 0 | 0 | 0 | 0 | 651 token (1.915 ký tự), UI hiện chữ đầu ở 0,77 s |
+| Sau sửa: `giá vàng hôm nay` | 24,94 | 31,63 / 31,16 | 7,88 | 2 | 3 | 64 | Mở thêm 3 trang ở vòng 2; **CJK cleanup live chạy trong 0,92 s**, 0 CJK, 0 URL lặp |
+| Sau sửa: `tỷ giá USD hôm nay` | 11,58 | 21,08 / 20,56 | 6,35 | 1 | 3 | 11 | 509 ký tự, 0 CJK, 0 URL lặp |
+| Sau sửa RSS: `tin tức công nghệ hôm nay` | 18,26 | 35,52 / 34,35 | 11,35 | 1 | 3 | 0 | Gọi `get_current_timestamp` vòng 1 vẫn giữ `prefetched=3`; 1.496 ký tự, 0 CJK, 0 URL lặp (trước sửa: 33,94 s / 44,28 s, 2 tin). Có 3 `TimeoutError` RSS ở lượt lạnh đầu sau restart |
+
+Chưa đối soát độc lập từng con số tài chính và chưa bắt thêm lượt sau sửa có gọi `get_current_timestamp` ở vòng 1 (hành vi đã được bao phủ bởi unit test `test_web_budget_scope`).
+
+## Xác minh sau sửa prompt ngắn và CJK cleanup 17/12/2026
+
+Đo tuần tự bằng `scripts/eval_qwen_chat.py` trong container `open-webui` (sau khi restart và xác nhận khớp SHA256 7 file `middleware.py` + `qwen_chat/`), giữ mặc định `QWEN_WEB_THINKING_TOKENS=64`, `QWEN_FAST_TEXT=1`, `QWEN_WEB_PREFETCH=1`, `QWEN_SEARXNG_FIRST=1`.
+
+| Ca | Chữ đầu backend (s) | Tổng (s) | Công cụ (s) | Token sinh (vòng cuối) | Reasoning | Kết quả |
+|---|---:|---:|---:|---:|---:|---|
+| `math` | 0,499 | 0,565 | 0 | 2 | 0 | Đúng 5 |
+| `ram` | 0,471 | 5,092 | 0 | 123 | 0 | 436 ký tự |
+| `facts` | 5,245 | 6,436 | 1,257 (`fetch_url`) | 33 | 0 / 64 | Đúng PEP 703/744, `citation_check.valid=true` |
+| `python` | 9,660 | 15,231 | 0,971 (`search_web` ×2 gộp) + 0,895 (`fetch_url`) | 201 | 50 / 64 | Đúng PEP 703/744, `citation_check.valid=true` |
+
+So với mốc đợt 1 cùng ngày (`facts` 12,215 s, `python` 26,800 s), thời gian giảm rõ và không còn tình trạng sinh dài lặp đường dẫn. Chưa đo lại trực tiếp trên trình duyệt Edge/tunnel cho câu `giá vàng hôm nay` hoặc một lượt thực tế có kích hoạt CJK cleanup.
+
+## GB10 17/12/2026
+
+[Probe vLLM](../scripts/probe_qwen_vllm.py) với Qwen4-35B-A3B-FP8, vLLM 0.1.dev26393+gf247de72b, context 16.384, prefix caching bật. Không chỉnh tham số chung của engine. GPU GB10 từ 0% lúc rảnh đến 96% trong mẫu sinh, 2.457 MHz, 65°C. EngineCore chiếm 43.816 MiB. RAM đầu đợt 88/121 GiB, còn khả dụng 32 GiB. Các phép đo này chưa xác định được giới hạn băng thông bộ nhớ.
+
+| Prompt token | Cache hit token | Trần suy luận | Token suy luận | Prefill (s) | Chữ đầu (s) | Tổng (s) | Decode token/s |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 122 | 0 | low | 35 | 0,224 | 1,587 | 2,008 | 27,0 |
+| 6.624 | 0 | low | 16 | 1,947 | 2,606 | 2,991 | 26,5 |
+| 6.624 | 6.528 | 32 | 32 | 0,183 | 1,437 | 1,813 | 26,7 |
+| 6.624 | 6.528 | low | 70 | 0,187 | 2,861 | 3,237 | 26,7 |
+| 122 | 0 | 32 | 32 | 0,177 | 1,420 | 1,815 | 27,2 |
+
+5/5 trả đúng số, thứ tự và nguồn trong tình huống tổng hợp. Queue xấp xỉ 0. Trên cùng 7.124 token từ ca facts Python, chạy nối tiếp mặc định low, trần 32 và trần 64 mất 5,882 / 2,736 / 2,778 giây, dùng 73 / 32 / 33 token suy luận. Cả ba đạt kiểm tra hai PEP và nguồn. Thứ tự thử có lợi cho các lượt sau do cache. Trong tiến trình Open WebUI thử riêng, mức 32 đạt math, facts và kiểm tra trích dẫn python. Ca privacy không gọi công cụ nên chưa kiểm chứng được chặn truy vấn ở lượt này.
+
+## Điều phối tìm kiếm và đọc nguồn 17/12/2026
+
+Cùng tài khoản đang đăng nhập trên Edge, CDP 19224, chat tạm mới từng ca, `qwen4-35b-a3b`, web bật. Giây tính từ Enter, lấy mẫu DOM mỗi 100 ms. Mốc đầu tính khi phần chữ hiển thị khớp đầu câu trả lời cuối, có thể gồm tiêu đề. Mốc hoàn thành là lúc hiện nút thao tác cuối câu. Bộ đo trước thay đổi khớp từ 3 ký tự, sau thay đổi từ 10 ký tự. Công cụ đo phía backend. Không coi nội dung đang suy luận hoặc thời gian tìm riêng là thời điểm có đáp án.
+
+| Câu thử và phiên bản | Chữ đầu UI | Xong UI | Công cụ | Vòng web |
+|---|---:|---:|---:|---:|
+| Trước điều phối | 48,85 | 62,72 | 17,82 | 2 |
+| Đọc trước, DDGS trước, lượt 1 | 36,54 | 52,46 | 13,71 | 1 |
+| Đọc trước, DDGS trước, lượt 2 | 29,30 | 40,01 | 15,94 | 1 |
+| SearXNG trước, lượt 1 | 11,02 | 33,25 | 1,78 | 1 |
+| SearXNG trước, lượt 2 | 13,22 | 25,91 | 5,69 | 1 |
+
+Ba ca dưới đây đo sau khi giới hạn chờ kiểm URL, chạy tuần tự trên bản đã triển khai.
+
+| Ca | Chữ đầu UI | Xong UI | Công cụ | Vòng web |
+|---|---:|---:|---:|---:|
+| Giá vàng hôm nay | 14,71 | 31,32 | 2,83 | 1 |
+| RAM và SSD | 1,01 | 5,62 | 0,00 | 0 |
+| Tra tài liệu Python JIT | 8,10 | 10,62 | 3,89 | 1 |
+
+Hai lượt web đều thử đọc ba trang. Câu Python có PEP 744 và trích dẫn tài liệu chính thức. Với giá vàng, backend bắt đầu gửi nội dung vòng cuối sau 13,99 s và hoàn tất sau 30,63 s. Mốc 14,71 s trên UI là tiêu đề, chưa đo riêng thời điểm hiện giá. Chưa có bằng chứng cache hit ở các lượt UI.
+
+Ở bước trung gian trước giới hạn chờ kiểm URL, hai lượt DDGS có chồng thời gian. Hai lượt SearXNG chạy tuần tự. Ca tra tài liệu Python 3.13 trả đúng JIT PEP 744, có trích dẫn, hiện chữ sau 13,22 s và xong sau 15,22 s. Chưa đối soát độc lập toàn bộ số tài chính. Có lượt trước điều phối đảo nhãn mua và bán khi quy đổi đơn vị. Số nguồn trên giao diện gồm cả kết quả chưa đọc.
+
+Lặp chính xác từ khóa công khai trong tiến trình thử cô lập cùng danh tính thử, bước tìm giá vàng trả 8 URL sau 6,563 / 0,057 / 0,057 giây. Thử tìm tài liệu Python mất 10,771 / 4,067 giây. Các phép đo này chưa có giới hạn chờ mới khi đã có đủ URL hợp lệ. Khác biệt từ khóa model sinh ra có thể khiến cùng câu hỏi không dùng lại cache.
+
+## Đo trình duyệt 17/12/2026
+
+Đo bằng Playwright trên Edge qua CDP 19224, trang Open WebUI đang đăng nhập. Xác nhận cả model selector và POST chọn `qwen4-35b-a3b`, web bật. Đo từ Enter đến khi xuất hiện nút thao tác cuối câu trả lời. Không dùng thời điểm hiển thị trạng thái hoặc khối suy luận làm thời gian trả lời đầu tiên.
+
+| Ca | Giao diện hoàn tất | Backend gửi nội dung đầu | Công cụ | Tổng backend | Vòng web |
+|---|---:|---:|---:|---:|---:|
+| Giá vàng hôm nay, trước sửa streaming | 60,54 s | Không đo được | 13,41 s | 59,21 s | 3 |
+| Giá vàng hôm nay, sau sửa | 48,95 s | 32,92 s | 15,94 s | 47,77 s | 2 |
+| Giá vàng hôm nay, lặp lại | 33,73 s | 15,56 s | 6,38 s | 33,20 s | 2 |
+| RAM và SSD, sau sửa | 4,94 s | 0,39 s | 0 s | 4,10 s | 0 |
+
+Lượt lặp lại được đo trong chat tạm mới, không chạy song song câu thử khác. Đối chứng RAM hiện nội dung trên DOM ở 1,21 s. Khi hỏi giá vàng, giao diện hiện cả đoạn suy luận nên mốc DOM 21,90 s của lượt sau không đại diện cho nội dung trả lời. Lượt đầu chỉ có dữ liệu ngày 15/12. Sau sửa có bài ngày 17/12/2026 trong nguồn trích dẫn, giao diện có 15 nguồn ứng viên gồm cả bài cũ. Chưa đối soát bảng giá từng thương hiệu. Lượt đầu là chat thường, lượt sau là chat tạm và có một câu RAM chạy đồng thời trong một phần thời gian. Mẫu này chưa chứng minh mức tăng ổn định.
+
+## Latency 17/12/2026
+
+Đo tuần tự bằng scripts/eval_qwen_chat.py trên backend Open WebUI, tài khoản thử quyền user. Ba ca ERP chạy scripts/run_ui_baseline.py với baseline-admin, ERP ID 78, DB chỉ đọc. Cùng Qwen4-35B-A3B-FP8. Các số sau tính bằng giây.
+
+| Ca | Trước | Sau | Kết quả |
+|---|---:|---:|---|
+| math | 1,773 | 0,523 | Đúng 5, nội dung đầu 1,708 → 0,461 |
+| ram | 3,801 | 3,273 | Nội dung đầu 0,716 → 0,440 |
+| facts | 10,639 | 12,215 | Đúng cả hai PEP, trạng thái và dẫn nguồn. Thời gian fetch 0,961 → 5,203 |
+| python | chưa đo gốc | 26,800 | Lượt cuối gọi fetch_url trực tiếp, có cả hai PEP và qua kiểm tra dẫn nguồn |
+| UI-PUR-01 | 21,411 | 14,438 | answered, purchase_requests |
+| UI-SAL-01 | 13,244 | 11,771 | answered, sales_delivery_lines |
+| UI-QC-01 | 9,171 | 9,590 | answered, mold_cavity_specs |
+
+Tắt suy luận ERP thử nghiệm làm PUR và QC mất nguồn, chỉ đạt 1/3 nên đã bỏ. Với JSON gọn trước khi loại trùng, prompt lần lượt 9003, 9000, 9124 token. Sau loại trùng còn 8146, 8203, 8469. Model mất 8,746 / 9,727 / 8,806 giây, SQL 0,017 / 1,333 / 0,011 giây. Lượt đầu truy hồi mất 5,353 giây, hai lượt tiếp khoảng 0,6 giây. Chỉ kiểm trạng thái và nguồn ERP, chưa đối soát từng dòng hay 3SERP.
+
+Mẫu nhỏ, có ảnh hưởng khởi tạo, cache, độ dài đầu ra và mạng. Lượt thử trung gian ram mất 7,396 giây khi có thêm vòng xử lý, facts mất 14,787 giây với riêng fetch 9,699 giây. Chưa đo thời gian DOM, tải đồng thời hay chạy lại dữ liệu cá nhân. Mốc đầu là delta nội dung ở backend.
+
 Đo bằng [script](../scripts/eval_qwen_chat.py) theo [runbook](../RUNBOOK.md#đo-backend-qwen-bằng-câu-hỏi-công-khai-16122026), trên GB10, Qwen4, low, context 16.384. Gọi chat_completion trong tiến trình Python riêng của container, sử dụng session_id tạm, thu sự kiện trong bộ nhớ, không tạo hội thoại lưu. Thời gian tính từ lúc gửi tới backend, bỏ qua khởi tạo model registry. first_s là mốc nhận delta theo từng loại, tính từ đầu ca. duration_s là thời lượng vòng model. Token lấy từ usage. schema_chars tính theo JSON của schema trước router. Chưa đo DOM trình duyệt.
+
+Khi dùng giải mã trực tiếp cả sau công cụ, ca python (tìm và đọc tài liệu) mất 41,937 giây, bộ chấm phát hiện một ý chưa khớp bằng chứng. Ca privacy chặn truy vấn thử có địa chỉ nội bộ. Chạy thử khôi phục suy luận low sau công cụ, python còn 24,089 giây và đạt kiểm tra trích dẫn, facts đạt 2/2 sau 8,511 giây. Script cố định từ khóa công khai và giới hạn URL. Không suy rộng cho mọi câu tìm kiếm.
 
 ## A/B trước sửa
 

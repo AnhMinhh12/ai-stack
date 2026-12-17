@@ -47,7 +47,7 @@ def dated_rows(root, feed, today):
             parts = urlsplit(link)
             if stamp.date() != today or parts.scheme != 'https' or parts.netloc != urlsplit(feed).netloc:
                 continue
-            title = (item.findtext('title') or '').strip()
+            title = html.unescape((item.findtext('title') or '').strip())
             if not title or not parts.path.strip('/'):
                 continue
             desc = html.unescape(re.sub('<[^>]+>', ' ', item.findtext('description') or ''))
@@ -125,7 +125,7 @@ class News:
             return []
         async def load(feed):
             try:
-                return await asyncio.wait_for(asyncio.to_thread(read_feed, feed, today, domains), 5)
+                return await asyncio.wait_for(asyncio.to_thread(read_feed, feed, today, domains), 4)
             except Exception as exc:
                 log.warning('News feed unavailable: %s', type(exc).__name__)
                 return []

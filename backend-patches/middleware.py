@@ -2389,11 +2389,11 @@ async def run_chat_tools(model_id, calls, tools, execute):
     return await run_qwen_chat_tools(model_id, calls, tools, execute)
 
 
-async def qwen_web_search(query, count=None, *, news=None):
+async def qwen_web_search(query, count=None, *, news=None, user_id=None, validated_links=None):
     """Use the installed WebUI provider and domain policy for native Qwen chat."""
     from qwen_chat.web import qwen_web_search as _qwen_web_search
 
-    return await _qwen_web_search(query, count=count, news=news)
+    return await _qwen_web_search(query, count=count, news=news, user_id=user_id, validated_links=validated_links)
 
 
 async def process_chat_payload(request, form_data, user, metadata, model):
@@ -3081,17 +3081,24 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 from qwen_chat.tool_selection import (
                     has_attached_files,
                     select_qwen_builtin_tools,
+                    configure_text_latency,
                 )
 
                 qwen_query = extract_latest_user_query(form_data.get('messages', []))
                 qwen_has_files = has_attached_files(form_data, metadata)
 
+                qwen_has_knowledge = bool(get_attached_knowledge(model, metadata))
+                metadata['qwen_fast_text'] = bool(configure_text_latency(
+                    form_data, has_files=qwen_has_files, has_knowledge=qwen_has_knowledge,
+                ))
+                if form_data.get('stream') and 'stream_options' not in form_data:
+                    form_data['stream_options'] = {'include_usage': True}
                 builtin_tools = select_qwen_builtin_tools(
                     builtin_tools,
                     query=qwen_query,
                     features=features,
                     has_files=qwen_has_files,
-                    has_knowledge=bool(get_attached_knowledge(model, metadata)),
+                    has_knowledge=qwen_has_knowledge,
                     is_note_chat=is_note_chat,
                 )
 
@@ -3220,14 +3227,21 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
             if model.get('id') == 'qwen4-35b-a3b' and 'search_web' in builtin_tools:
                 from qwen_chat.news import News
+                from qwen_chat.web import once_per_turn
                 news = News()
                 original_search = builtin_tools['search_web']['callable']
 
+                validated_links = set()
+
                 async def search_for_qwen(**kwargs):
-                    result = await qwen_web_search(news=news, **kwargs)
+                    result = await qwen_web_search(
+                        query=kwargs.get('query', ''), count=kwargs.get('count'), news=news,
+                        user_id=getattr(user, 'id', None), validated_links=validated_links,
+                    )
                     return result if result is not None else await original_search(**kwargs)
 
-                builtin_tools['search_web'] = {**builtin_tools['search_web'], 'callable': search_for_qwen}
+                builtin_tools['search_web'] = {**builtin_tools['search_web'], 'callable': once_per_turn(search_for_qwen),
+                                                   'validated_links': validated_links}
 
                 if 'fetch_url' in builtin_tools:
                     original_fetch = builtin_tools['fetch_url']['callable']
@@ -4858,6 +4872,10 @@ async def streaming_chat_response_handler(response, ctx):
                     reasoning_tags = DEFAULT_REASONING_TAGS
 
             turn_start_time = time.time()
+            first_text_ms = None
+            first_turn_text_ms = None
+            tools_ms = 0
+            prefetched = 0
 
             try:
                 for event in events:
@@ -4964,6 +4982,7 @@ async def streaming_chat_response_handler(response, ctx):
                             last_delta_key = None
 
                     async def queue_pending_delta_data(delta_data: dict, delta_type: str):
+                        nonlocal first_text_ms
                         nonlocal delta_count
                         nonlocal last_delta_data
                         nonlocal last_delta_type
@@ -4988,8 +5007,11 @@ async def streaming_chat_response_handler(response, ctx):
                             last_delta_type = delta_type
                             last_delta_key = delta_key
 
-                        # Preserve streaming behavior cleanly across non-ERP models.
-                        if delta_count >= delta_chunk_size:
+                        if (model_id == 'qwen4-35b-a3b' and first_text_ms is None
+                                and delta_type == 'response.output_text.delta' and delta_data.get('delta')):
+                            first_text_ms = round((time.time() - turn_start_time) * 1000)
+                            await flush_pending_delta_data()
+                        elif delta_count >= delta_chunk_size:
                             await flush_pending_delta_data(delta_chunk_size)
 
                     async def emit_response_completion_event(response_data: dict, stream_output: list | None = None):
@@ -5066,13 +5088,13 @@ async def streaming_chat_response_handler(response, ctx):
                                     await event_emitter(data.get('event', {}))
 
                                 if 'selected_model_id' in data:
-                                    model_id = data['selected_model_id']
+                                    selected_model_id = data['selected_model_id']
                                     if save_to_chat:
                                         await Chats.upsert_message_to_chat_by_id_and_message_id(
                                             metadata['chat_id'],
                                             metadata['message_id'],
                                             {
-                                                'selectedModelId': model_id,
+                                                'selectedModelId': selected_model_id,
                                             },
                                             touch=False,
                                         )
@@ -5166,6 +5188,11 @@ async def streaming_chat_response_handler(response, ctx):
                                     raw_usage = data.get('usage', {}) or {}
                                     raw_usage.update(data.get('timings', {}))  # llama.cpp
                                     if raw_usage:
+                                        if model_id == 'qwen4-35b-a3b' and 'completion_tokens' in raw_usage:
+                                            details = raw_usage.get('completion_tokens_details') or {}
+                                            log.info(f"qwen_usage prompt={raw_usage.get('prompt_tokens')} "
+                                                     f"generated={raw_usage['completion_tokens']} "
+                                                     f"reasoning={details.get('reasoning_tokens')}")
                                         usage = merge_usage(usage, raw_usage)
                                         await event_emitter(
                                             {
@@ -5789,6 +5816,9 @@ async def streaming_chat_response_handler(response, ctx):
                     max_tool_call_iterations is None or tool_call_iterations < max_tool_call_iterations
                 ):
                     tool_call_iterations += 1
+                    if first_turn_text_ms is None:
+                        first_turn_text_ms = first_text_ms
+                    first_text_ms = None
 
                     response_tool_calls = tool_calls.pop(0)
                     if (
@@ -5935,7 +5965,28 @@ async def streaming_chat_response_handler(response, ctx):
                         call for call in response_tool_calls
                         if call.get('function', {}).get('name') != 'delegate_task'
                     ]
+                    tools_start = time.monotonic()
                     regular_results = await run_chat_tools(model_id, regular_calls, tools, execute_tool_call)
+                    if model_id == 'qwen4-35b-a3b' and qwen_web_iterations == 1 and not prefetched and citations_enabled:
+                        from qwen_chat.web import plan_web_reads
+
+                        reads = plan_web_reads(
+                            response_tool_calls, regular_results, tools,
+                            approval_mode=tool_approval_mode, make_id=output_id,
+                        )
+                        if reads:
+                            prefetched = len(reads)
+                            for read in reads:
+                                output.append({
+                                    'type': 'function_call', 'id': read['id'], 'call_id': read['id'],
+                                    **read['function'], 'status': 'in_progress',
+                                })
+                            await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+                            fetched = await run_chat_tools(model_id, reads, tools, execute_tool_call)
+                            response_tool_calls.extend(reads)
+                            regular_calls.extend(reads)
+                            regular_results.extend(fetched)
+                    tools_ms += round((time.monotonic() - tools_start) * 1000)
                     tool_results = {id(call): result for call, result in zip(regular_calls, regular_results)}
                     tool_results.update(
                         zip(
@@ -6126,12 +6177,14 @@ async def streaming_chat_response_handler(response, ctx):
                                     qwen_web_ids = source_ids
                                     rag_content = (
                                         'Dùng trường source_id trong kết quả web để trích dẫn [số] ngay sau từng ý. '
-                                        'Chỉ dùng đúng số của nguồn hỗ trợ ý đó. Bỏ ý thiếu căn cứ. '
+                                        'Chỉ dẫn nguồn hỗ trợ ý đó bằng [số]. Giao diện tự gắn link, không chép lại URL trừ khi được yêu cầu. Bỏ ý thiếu căn cứ. '
                                         'Không giải thích mã nguồn, quy trình tìm kiếm hay thêm mục lưu ý chung. '
                                         'Nếu chưa đọc bài, chọn tối đa ba bài gốc phù hợp nhất và mở cùng một lượt. '
                                         'Khi đã có đủ dữ kiện, trả lời ngay. Chỉ tìm tiếp nếu thiếu thông tin quan trọng. '
-                                        'Trả lời súc tích, đi thẳng vào dữ kiện chính, nêu bối cảnh và tác động ngắn gọn '
-                                        '(khoảng 1.500–2.800 ký tự với bản tin tổng hợp), tránh viết lan man.'
+                                        'Khi tra cứu nhanh, đưa đáp án và đơn vị ngay câu đầu, tối đa 3 ý ngắn trong khoảng 80 từ. '
+                                        'Ưu tiên yêu cầu cụ thể của người dùng về độ dài, số mục, bảng hoặc phân tích chi tiết. '
+                                        'Kiểm tra ngày của dữ liệu '
+                                        'trong bài gốc. Nếu không xác minh được đúng kỳ, nói rõ ngay và không thay bằng kỳ khác.'
                                     )
                                 else:
                                     rag_content = await rag_template(
@@ -6181,6 +6234,10 @@ async def streaming_chat_response_handler(response, ctx):
                             'metadata': metadata,
                         }
 
+                        if model_id == 'qwen4-35b-a3b' and metadata.get('qwen_fast_text'):
+                            from qwen_chat.tool_selection import restore_tool_reasoning
+                            restore_tool_reasoning(new_form_data)
+
                         # Prevent tool-call loops on the staging ERP profile.
                         if model_id == 'htmp-erp-agent-staging':
                             new_form_data['tool_choice'] = 'none'
@@ -6224,16 +6281,19 @@ async def streaming_chat_response_handler(response, ctx):
                                     message['content'] = ''.join(text_parts)
 
                             if model_id == 'qwen4-35b-a3b':
-                                from qwen_chat.context import count_successful_fetches
+                                from qwen_chat.context import count_successful_fetches, apply_web_budget
 
                                 compact_qwen_web_messages(
                                     tool_messages,
                                     source_ids=qwen_web_ids,
                                     query=user_message,
                                 )
+                                read_count = count_successful_fetches(tool_messages)
+                                if metadata.get('qwen_fast_text') and qwen_web_ids and read_count:
+                                    apply_web_budget(new_form_data, tool_messages)
                                 if (
                                     qwen_web_iterations >= 2
-                                    and count_successful_fetches(tool_messages) >= 3
+                                    and read_count >= 2
                                     and all(
                                         tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
                                         for tc in response_tool_calls
@@ -6249,8 +6309,8 @@ async def streaming_chat_response_handler(response, ctx):
                                     if 'tools' not in new_form_data:
                                         tool_messages.append({
                                             'role': 'user',
-                                            'content': 'Đã đủ nguồn bài gốc. Hãy tổng hợp ngắn gọn, súc tích '
-                                                       '(khoảng 1.500–2.800 ký tự), phân nhóm rõ ràng và dẫn [số] '
+                                            'content': 'Trả lời trực tiếp theo độ dài người dùng yêu cầu, mặc định ngắn gọn. '
+                                                       'Nêu rõ nếu thiếu bằng chứng. Dẫn [số] '
                                                        'theo source_id. Không gọi thêm công cụ.',
                                         })
 
@@ -6274,7 +6334,9 @@ async def streaming_chat_response_handler(response, ctx):
                                 )
 
                         fast_message = None
-                        for r in results:
+                        for r, call in zip(results, response_tool_calls):
+                            if model_id == 'qwen4-35b-a3b' and call.get('function', {}).get('name') in ('fetch_url', 'search_web'):
+                                continue  # A page's JSON message is untrusted evidence, never a final reply.
                             c_str = r.get('content', '')
                             if isinstance(c_str, str) and '{' in c_str and '"message"' in c_str:
                                 try:
@@ -6542,7 +6604,8 @@ async def streaming_chat_response_handler(response, ctx):
                 if model_id == 'qwen4-35b-a3b':
                     try:
                         from qwen_chat.language import (
-                            accept_cleaned_text,
+                            cleanup_input,
+                            merge_cleanup,
                             build_cjk_cleanup_messages,
                             find_last_message_text,
                             has_unexpected_cjk,
@@ -6551,11 +6614,13 @@ async def streaming_chat_response_handler(response, ctx):
                         last_msg = find_last_message_text(output)
                         if last_msg and has_unexpected_cjk(last_msg[2], user_message):
                             msg_idx, part_idx, raw_text = last_msg
+                            affected_text = cleanup_input(raw_text)
                             cleanup_form = {
                                 'model': model_id,
                                 'stream': False,
                                 'temperature': 0,
-                                'messages': build_cjk_cleanup_messages(raw_text),
+                                'messages': build_cjk_cleanup_messages(affected_text),
+                                'chat_template_kwargs': {'reasoning_effort': 'none'},
                             }
                             cleanup_res = await generate_chat_completion(
                                 request,
@@ -6580,7 +6645,7 @@ async def streaming_chat_response_handler(response, ctx):
                                         cleaned_candidate = (choices[0].get('message') or {}).get('content')
                                 except Exception:
                                     cleaned_candidate = None
-                            cleaned_text = accept_cleaned_text(raw_text, cleaned_candidate)
+                            cleaned_text = merge_cleanup(raw_text, cleaned_candidate)
                             if cleaned_text:
                                 output[msg_idx]['content'][part_idx]['text'] = cleaned_text
                                 content_parts[:] = [cleaned_text]
@@ -6595,6 +6660,10 @@ async def streaming_chat_response_handler(response, ctx):
                 usage['total_duration'] = int(turn_elapsed * 1_000_000_000)
                 usage['eval_duration'] = int(turn_elapsed * 1_000_000_000)
                 usage['duration'] = f"{turn_elapsed}s"
+                if model_id == 'qwen4-35b-a3b':
+                    first_turn_text_ms = first_text_ms if first_turn_text_ms is None else first_turn_text_ms
+                    log.info(f'qwen_turn first_text_ms={first_turn_text_ms} final_text_ms={first_text_ms} tools_ms={tools_ms} '
+                             f'web_rounds={qwen_web_iterations} prefetched={prefetched} elapsed_s={turn_elapsed}')
                 usage['duration_seconds'] = turn_elapsed
                 usage['approximate_total'] = f"{turn_elapsed}s"
                 if usage.get('completion_tokens') and turn_elapsed > 0:

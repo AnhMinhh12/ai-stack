@@ -1,5 +1,48 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 17/12/2026 — Nâng context vLLM lên 32.768 và bật Speculative Decoding (MTP)
+
+- Đợt test nhiều người dùng (09:57–10:19, 15 lượt Qwen hoàn tất) phát hiện **3 lỗi HTTP 400** vượt `--max-model-len 16384` (prompt `21.736–22.691` token), và các lượt sinh dài 1.500–2.300 token mất 60–105 s do trần decode **~27 token/s** trên GB10.
+- Cập nhật `docker-compose.yml` cho riêng dịch vụ `vllm`: tăng `--max-model-len` từ `16384` lên **`32768`** và thêm `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'` (tận dụng 1.565 tensor MTP có sẵn trong checkpoint `Qwen/Qwen4-35B-A3B-FP8`, không cần tải model ngoài; giữ nguyên `--gpu-memory-utilization 0.62`).
+- Recreate riêng `vllm` (`running healthy`, `restarts=0`, biên dịch JIT lần đầu cho `Qwen4ExpMTP` thành công). `kv_cache_size_tokens = 197.778` (`kv_cache_max_concurrency = 6,04×` ở 32k). RAM `free -h`: `91 GiB used / 30 GiB available`, swap tăng tạm từ `6,5 GiB` lên `10 GiB` (cần theo dõi thêm khi tải cao).
+- Đo trực tiếp qua `scripts/probe_qwen_vllm.py` ([chi tiết](QWEN_BASELINE.md#gb10-mtp-32k-17122026)): tốc độ decode tăng từ **26,5–27,2** lên **42,4–53,4 token/s (~1,7×–2,0×)**, **5/5 đúng**, tỷ lệ chấp nhận MTP **72,2%** (156/216 token, trung bình **3,17 token/bước**). Smoke test qua `scripts/eval_qwen_chat.py` (`math`, `ram`, `facts`) đạt `correct_math=true`, đúng PEP 703/744 và `citation_check.valid=true`. Chưa test riêng lượt gửi ảnh (vision) hay hồi quy ERP live sau khi bật MTP.
+
+## 17/12/2026 — Thay nguồn RSS công nghệ và sửa prefetch RSS
+
+- Lượt `tin tức công nghệ hôm nay` (09:49) mất **44,28 s** (chữ đầu **33,94 s**, `tools_ms=17,30 s`, `web_rounds=3`, `prefetched=0`) và chỉ trả **2 tin** vì `techcrunch.com/feed/` trả `403` / timeout 5 s, VnExpress sáng sớm mới có 2 bài, và `qwen_chat/web.py` trả về `dated` mà không đưa URL vào `validated_links` (khiến `plan_web_reads` không chạy).
+- Cập nhật `qwen_chat/feeds.json` (thay `techcrunch.com/feed/` bằng `thanhnien.vn`, `dantri.com.vn`, `genk.vn` cùng `vnexpress.net`), giải mã HTML tiêu đề (`html.unescape`) và đặt timeout RSS `4 s` ở `qwen_chat/news.py`. Cập nhật `qwen_chat/web.py` thêm URL RSS vào `validated_links`, bổ sung tìm kiếm khi có `< 4` bài RSS trong ngày, và cho phép `plan_web_reads` đọc nhiều bài khác URL cùng hostname khi là RSS.
+- Cập nhật `tests/test_qwen_news.py` và thêm `test_plan_web_reads_allows_same_host_rss` trong `tests/test_chat_latency.py`. Unit test Qwen/latency đạt **59/59** (`1 skipped`). Đã `docker compose restart open-webui`, trạng thái `healthy`.
+- Đo lại `tin tức công nghệ hôm nay` trên Edge ([chi tiết](QWEN_BASELINE.md#đo-edge-sau-sửa-prefetch-và-cjk-cleanup-17122026)): chữ đầu backend giảm **33,94 s → 18,26 s**, tổng giảm **44,28 s → 34,35 s** (UI 35,52 s), `web_rounds=1`, `prefetched=3`, `reasoning=0` (dù model có gọi `get_current_timestamp` ở vòng 1 — xác nhận luôn bản sửa trước đó!), độ dài tăng lên **1.496 ký tự**, `0` CJK, `0` URL lặp. Ghi nhận: có 3 log `News feed unavailable: TimeoutError` ở lượt lạnh đầu tiên sau restart (đo song song `read_feed` cho thấy `genk.vn` chậm hơn do 10 vòng `validate_url` tuần tự).
+
+## 17/12/2026 — Sửa điều kiện prefetch và trần suy luận web khi có tool đồng hồ
+
+- Đo live trên Edge (CDP `19224`) phát hiện khi model gọi `get_current_timestamp` ở vòng 1 (`giá vàng hôm nay`), cả hai tối ưu bị bỏ qua (`prefetched=0` do `middleware.py` kiểm tra `tool_call_iterations == 1`; `reasoning=117` vượt trần 64 do `apply_web_budget` chỉ cho phép `search_web`/`fetch_url`).
+- Sửa `backend-patches/middleware.py` dùng `qwen_web_iterations == 1 and not prefetched` và sửa `qwen_chat/context.py` cho phép `TOOL_GROUPS["web"] | TOOL_GROUPS["time"]` (tái sử dụng phân loại từ `qwen_chat/tool_selection.py`). Thêm test ở `tests/test_chat_latency.py`.
+- Unit test Qwen/latency đạt **58/58** (`1 skipped`). Đã `docker compose restart open-webui`, trạng thái `healthy`.
+- Đo lại trên Edge ([chi tiết](QWEN_BASELINE.md#đo-edge-sau-sửa-prefetch-và-cjk-cleanup-17122026)): `prefetched=3` và trần `reasoning ≤ 64` hoạt động ở cả 2 ca. `tỷ giá USD hôm nay` đạt **11,58 s** chữ đầu backend / **21,08 s** xong UI (`web_rounds=1, reasoning=11`). `giá vàng hôm nay` đạt **24,94 s** chữ đầu backend / **31,63 s** xong UI (`web_rounds=2` do model chủ động mở thêm 3 trang, `tools_ms=7,88 s`, `reasoning=64`, 332 ký tự, 0 URL lặp). Đặc biệt, lượt này **kích hoạt thực tế CJK cleanup theo dòng** và hoàn tất chỉ trong **0,92 s** (so với **66,6 s** trước đó), kết quả còn 0 chữ Hán.
+
+## 17/12/2026 — Xác minh bản sửa CJK cleanup theo dòng và prompt web ngắn
+
+- Chạy lại bộ unit test Qwen/latency bị dừng ở cuối phiên trước: `tests/test_chat_latency.py`, `tests/test_qwen*.py`, `tests/test_eval_qwen_chat.py` đạt **58/58** (`1 skipped`). Bộ ERP cục bộ đạt **172/173** (1 lỗi sẵn từ trước ở `tests/test_erp_incident_changes.py:62` do `functions/htmp_docs_pipe.py` đã có trong Git); `eval_erp_golden.py --dry-run` đạt **219/219** (`p50=40 ms`), `generate_erp_grants.py --check` đạt **7/7**.
+- Giữ mặc định `QWEN_WEB_THINKING_TOKENS=64` (trong `qwen_chat/context.py`, không ghi đè env) vì đo thực tế trên GB10 cho thấy 32 và 64 gần tương đương (2,736 s so với 2,778 s) nhưng 64 có biên an toàn hơn. Đã `docker compose restart open-webui`, trạng thái `healthy`, khớp SHA256 cả 7 file `middleware.py` và `qwen_chat/`.
+- Đo live backend qua `scripts/eval_qwen_chat.py` ([chi tiết](QWEN_BASELINE.md#xác-minh-sau-sửa-prompt-ngắn-và-cjk-cleanup-17122026)): `math` **0,565 s** (chữ đầu 0,499 s), `ram` **5,092 s** (chữ đầu 0,471 s), `facts` **6,436 s** (chữ đầu 5,245 s, `fetch_url` 1,257 s, đúng 2 PEP và trích dẫn), `python` **15,231 s** (chữ đầu 9,660 s, `search_web` 0,971 s, `fetch_url` 0,895 s, `reasoning_tokens=50/64`, 201 token sinh, đúng 2 PEP và trích dẫn). Chưa đo lại riêng trên giao diện Edge/tunnel với câu `giá vàng hôm nay` hay lượt phát sinh chữ Hán thực tế.
+
+## 17/12/2026 — Tìm kiếm và đọc trang trong cùng vòng web Qwen
+
+- Đo được DDGS timeout rồi mới chuyển sang SearXNG. Đưa SearXNG lên trước ở chế độ Auto sau RSS, giữ DDGS dự phòng. Tách điều phối đọc trước tối đa ba hostname từ các URL đã kiểm ra qwen_chat/web.py. Dùng lại công cụ của WebUI, giữ phê duyệt, trích dẫn, kiểm tra URL và bộ lọc miền. Không chuyển trường message trong JSON từ web thành câu trả lời trực tiếp. Cache danh sách tìm kiếm 60 giây riêng theo danh tính và cấu hình. Giữ các kết quả đã kiểm khi một URL chậm. [Vận hành và hoàn tác](../RUNBOOK.md#truy-hồi-web-17122026).
+- [Thử trên Edge](QWEN_BASELINE.md#điều-phối-tìm-kiếm-và-đọc-nguồn-17122026) và log final_text_ms cho thấy vẫn còn thời gian chờ sinh nội dung. Chưa đạt 1–2 giây với web. Bộ Qwen, latency và eval đạt 55, bỏ qua 1. Đã restart riêng Open WebUI, healthy và đồng bộ SHA256 middleware, web, cache. Phạm vi lần này là Qwen hỏi đáp, không đổi ERP hay GPT.
+
+## 17/12/2026 — Kiểm tra độ trễ trên giao diện Qwen
+
+- Sửa biến model bị che khuất trong stream_body_handler của middleware khiến gửi từng đoạn lỗi khi không có selected_model_id. Áp dụng bộ lọc hiển thị Qwen cho cả response:completion để tránh lộ suy luận cho user thường. Bỏ số ký tự gợi ý trong các lượt đọc web, ưu tiên ứng viên có ngày khớp truy vấn tại qwen_chat/web.py. Không thêm luật theo chủ đề hay cache liên tài khoản.
+- Restart Open WebUI, healthy và khớp SHA256 ba file. Bộ Qwen và latency đạt 50, bỏ qua 1. [Đo trình duyệt](QWEN_BASELINE.md#đo-trình-duyệt-17122026) xác nhận câu ngắn có streaming. Tra cứu web vẫn vượt mục tiêu 10–15 giây, tốc độ phụ thuộc cả số vòng, thời gian công cụ và độ dài sinh. Luồng khác Qwen chỉ có kiểm thử hàng đợi delta cục bộ, chưa đo GPT trực tiếp.
+
+## 17/12/2026 — Giảm thời gian chờ Qwen và ERP/MES
+
+- Điều tra 8 lượt ngày 16/12 theo giờ Việt Nam. Lượt Qwen dài nhất 106,12 giây. Hai lượt ERP thiếu căn cứ mất 18,72 và 26,40 giây, không gọi DB. Chưa có số đo chữ đầu của các lượt cũ.
+- Qwen văn bản dùng giải mã trực tiếp ở vòng đầu khi không có cấu hình suy luận riêng, khôi phục low sau công cụ, đẩy phần văn bản đầu ngay, gộp tìm kiếm giống nhau trong lượt và tổng hợp sớm sau hai vòng có hai lần đọc thành công. ERP giữ suy luận low, rút gọn JSON và loại trường trùng trong metadata gửi model. Giữ nguyên quyền, SQL, GPT và model.
+- Đã restart riêng Open WebUI, kiểm tra healthy, /health và SHA256 khớp cả 5 file. [Đo trước/sau và giới hạn](QWEN_BASELINE.md#latency-17122026). Golden dry-run 219/219, grants 7/7. Ngoài sandbox 221 unit test có 219 đạt, 1 bỏ qua, 1 lỗi test_erp_incident_changes.py:62 vì danh sách Pipe cũ chưa tính htmp_docs_pipe.py đã có trong Git. Lượt sandbox bị timeout test provider giả lập, đã dừng. Chưa nghiệm thu tốc độ trên trình duyệt hoặc tái hiện đủ hội thoại thực tế.
+
 ## 16/12/2026 — Mở rộng hệ sinh thái Qwen: Sandbox Python phân tích file, Tạo file báo cáo/Biểu đồ & Vision native
 
 - **Sandbox Python chỉ đọc phân tích file đính kèm ([`qwen_chat/sandbox.py`](../qwen_chat/sandbox.py)):** bổ sung tool `analyze_attached_files` cho riêng `qwen4-35b-a3b` khi có file đính kèm (cờ rollback `QWEN_SANDBOX_ENABLED=0`). Kiểm tra AST chặn import/hàm nguy hiểm (`os`, `subprocess`, `socket`, `open`, thuộc tính nội bộ, ghi đĩa), xác minh quyền sở hữu file theo `user_id` trong `UPLOAD_DIR`, chạy trong tiến trình con cô lập với môi trường tối giản (không truyền biến bí mật), giới hạn CPU 15 s / RAM 1 GiB / timeout 20 s; hỗ trợ `.xlsx`, `.csv`, `.docx`, `.pdf`, `.txt`, `.json` với `pandas`, `numpy`, `scipy`, `openpyxl`, `python-docx`, `pypdf`.

@@ -1,5 +1,6 @@
 """Async runtime adapters; no credentials are returned or logged."""
 import json
+import logging
 import os
 import re
 import time
@@ -103,9 +104,17 @@ class QwenClient:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
             payload["parallel_tool_calls"] = False
+        start = time.monotonic()
         response = await self.client.post("chat/completions", json=payload)
         response.raise_for_status()
-        return _extract_inline_tool_calls(response.json()["choices"][0]["message"], tools)
+        data = response.json()
+        usage = data.get("usage") or {}
+        logging.getLogger(__name__).info(
+            "erp_model elapsed_ms=%d prompt_tokens=%s completion_tokens=%s reasoning_tokens=%s",
+            round((time.monotonic() - start) * 1000), usage.get("prompt_tokens"), usage.get("completion_tokens"),
+            (usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
+        )
+        return _extract_inline_tool_calls(data["choices"][0]["message"], tools)
 
 
 def _resolve_dsn() -> str:
@@ -133,8 +142,12 @@ async def query(sql, parameters, limits):
             stmt_ms = max(1000, min(max_stmt_ms, int(limits.seconds * 1000)))
             await cur.execute("SELECT set_config('statement_timeout', %s, true)", (str(stmt_ms),))
             await cur.execute("SELECT set_config('lock_timeout', '1000', true)")
-            await cur.execute(sql, parameters)
-            return await cur.fetchmany(limits.rows + 1)
+            start = time.monotonic()
+            try:
+                await cur.execute(sql, parameters)
+                return await cur.fetchmany(limits.rows + 1)
+            finally:
+                logging.getLogger(__name__).info("erp_sql elapsed_ms=%d", round((time.monotonic() - start) * 1000))
 
 
 async def _attach_complete_excel(result, question, user, backend, limits):

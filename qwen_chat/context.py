@@ -313,3 +313,18 @@ def compact_web_messages(messages, budget: int = 15500, source_ids=None, query: 
         if page["tool_call_id"] in page_ids:
             page["content"] = f"source_id={page_ids[page['tool_call_id']]}\n{text}"
         budget -= len(text)
+
+
+def apply_web_budget(body, messages):
+    """Bound hidden reasoning only after a web read (allowing read-only clock tools)."""
+    import os
+    from qwen_chat.tool_selection import TOOL_GROUPS
+
+    allowed = TOOL_GROUPS["web"] | TOOL_GROUPS["time"]
+    names = {call.get("function", {}).get("name") for message in messages
+             for call in message.get("tool_calls") or []}
+    if "fetch_url" not in names or names - allowed:
+        return
+    raw = os.getenv("QWEN_WEB_THINKING_TOKENS", "64").strip()
+    if raw.isdecimal() and len(raw) <= 4 and 0 < int(raw) <= 2048:
+        body.setdefault("thinking_token_budget", int(raw))
