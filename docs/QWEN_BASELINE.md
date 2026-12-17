@@ -76,6 +76,18 @@ Chạy lại 15 nhóm mục tiêu (18 lượt) trên Edge qua CDP (`18/18` đạ
 
 Mỗi mức chạy một đợt, lấy từ đầu danh sách 10 câu có 4 câu web. Mức 20 lặp danh sách hai lần. Các mức có thành phần khác nhau và có thể dùng lại cache. 39/39 phản hồi có nội dung và đủ chuỗi bắt buộc, tách riêng sự kiện theo từng tác vụ. Dữ liệu vLLM là của toàn dịch vụ. Đây là yêu cầu đồng thời từ cùng tài khoản thử, chưa đo số nhân viên độc lập. Không suy ra sức chứa tối đa. Mức 20 đã có hàng đợi, chưa tăng cấu hình GPU dùng chung với ERP.
 
+#### Đo lại tải hỗn hợp sau `d4b2773` (ngân sách web `14.000`, `prefetch_timeout=4s`, cache TTL `180/900s`)
+
+| Yêu cầu cùng lúc | Đạt / khớp | Trung vị tổng (trước → sau, s) | Chậm nhất (trước → sau, s) | KV cao nhất (trước → sau) | Chờ cao nhất (trước → sau) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 1/1 | 8,11 → 8,19 | 8,11 → 8,19 | 9,68% → 11,06% | 0 → 0 |
+| 3 | 3/3 | 6,22 → 5,38 | 7,22 → 7,71 | 25,35% → 17,51% | 0 → 0 |
+| 5 | 5/5 | 7,51 → 7,40 | 25,02 → 14,19 | 43,78% → 43,78% | 0 → 0 |
+| 10 | 10/10 | 9,37 → 8,11 | 27,34 → 23,68 | 52,07% → 76,96% | 0 → 1 |
+| 20 | 20/20 | 17,79 → 17,19 | 42,45 → 40,12 | 93,55% → 93,55% | 5 → 9 |
+
+39/39 phản hồi có nội dung, 39/39 khớp từ khóa bắt buộc, 0 lỗi, 0 CJK/Cyrillic ngoài ý muốn. Độ trễ trung vị giảm ở cả mức 3, 5, 10, 20; chậm nhất mức 5 giảm `43,3%` (`25,02 → 14,19 s`), mức 10 giảm `13,4%` (`27,34 → 23,68 s`). Ở mức 10–20, việc tải web/cache xong nhanh hơn khiến nhiều request hội tụ vào vLLM cùng lúc hơn (đỉnh mức 20: `11` đang chạy, `9` chờ, chạm ngưỡng `--max-num-seqs 12` và KV `93,55%` với `--gpu-memory-utilization 0.62`).
+
 ## Qwen Hỏi đáp ngày 17/12/2026 sau FP8 KV
 
 Đo backend bằng [benchmark_qwen_suite.py](../scripts/benchmark_qwen_suite.py), tài khoản thử quyền user, session tạm trong tiến trình riêng của Open WebUI. Mốc đầu là delta nội dung từ model, không đo DOM. Dùng cùng máy GB10, `qwen4-35b-a3b`, MTP 3, KV FP8, context 32.768, `QWEN_FAST_TEXT=0`. Nguồn web, cache và độ dài câu trả lời thay đổi theo lượt. Mỗi câu chạy một lần ở mỗi mốc.
