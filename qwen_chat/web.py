@@ -48,6 +48,7 @@ async def run_qwen_chat_tools(
     max_per_batch: int = DEFAULT_BATCH_CONCURRENCY,
     max_global: int = DEFAULT_GLOBAL_CONCURRENCY,
     prefetch_query: str = "",
+    prefetch_timeout: float | None = None,
 ):
     """Parallelize only independent WebUI web reads within a Qwen batch."""
 
@@ -60,6 +61,20 @@ async def run_qwen_chat_tools(
             and tool.get("tool_id") == f"builtin:{name}"
             and not tool.get("direct")
         )
+
+    def _timeout_result(call):
+        params = json.loads(call["function"]["arguments"])
+        return (params, json.dumps({"error": "Optional read timed out. Fetch explicitly if needed."}),
+                tools.get(call["function"]["name"]), "builtin", False)
+
+    async def _run_one(call):
+        if prefetch_timeout and prefetch_timeout > 0:
+            try:
+                return await asyncio.wait_for(execute(call), timeout=prefetch_timeout)
+            except asyncio.TimeoutError:
+                log.info("Qwen skipped slow prefetch after %.1fs", prefetch_timeout)
+                return _timeout_result(call)
+        return await execute(call)
 
     if model_id == QWEN_MODEL_ID and len(calls) > 1 and all(map(is_web, calls)):
         batch_slots = asyncio.Semaphore(max(1, max_per_batch))
@@ -77,7 +92,7 @@ async def run_qwen_chat_tools(
         async def read(index, call):
             nonlocal useful
             async with batch_slots, global_slots:
-                result = await execute(call)
+                result = await _run_one(call)
                 if speculative and index < 2:
                     text = result[1]
                     if (isinstance(text, str) and len(text.strip()) >= 800
@@ -108,6 +123,8 @@ async def run_qwen_chat_tools(
 
         return await asyncio.gather(*(optional_read(call) if speculative and i == 2 else read(i, call)
                                       for i, call in enumerate(calls)))
+    if model_id == QWEN_MODEL_ID and prefetch_timeout and len(calls) == 1 and is_web(calls[0]):
+        return [await _run_one(calls[0])]
     return [await execute(call) for call in calls]
 
 

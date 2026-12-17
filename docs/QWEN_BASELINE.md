@@ -45,6 +45,25 @@ Lượt đầu giảm 596 token đầu vào ở 5/6 ca. Tổng số token đầu
   - `extra53`, `ext_translate_vn_en`, `ext_python_dedup`, `dialog14a`: vẫn có xu hướng thêm nhiều phương án hoặc giải thích dài hơn mức ngắn gọn yêu cầu.
 - Dàn ý SOP (`ext_write_sop_outline`) trên UI dài **1.075 ký tự** (`5,45 s` chữ đầu / `16,50 s` tổng), giảm mạnh so với mốc ~3.800 ký tự trước đó. Hai ca từ chối suy đoán tương lai (`ext_honesty_lottery`, `unverifiable_future`) đều trả lời trung thực nhưng còn khá dài (`840–1.013` ký tự).
 
+### Đối chứng sau vòng tối ưu ngữ cảnh web & độ gọn (15 nhóm mục tiêu trên UI)
+
+Sau `92aeea7`, áp dụng đồng thời 3 chỉnh sửa (không đổi cấu hình vLLM, ERP, GPT hay quyền): giảm `QWEN_WEB_CONTEXT_BUDGET` mặc định `22.000 → 14.000` ký tự, hạ trần trích đoạn tập trung `6.000 → 4.000` ký tự/trang (chỉ tắt cho bảng markdown thật `| ...`, không bị vô hiệu bởi ` | ` thanh điều hướng) và JSON tìm kiếm `3.200 → 2.400` ký tự khi đã có trang đọc kèm; mở rộng điều kiện dừng sau 2 lượt web + đọc ≥ 2 trang cho cả `search_web` và `fetch_url`; tinh chỉnh câu nhắc hệ thống để trả lời ngắn gọn, mặc định 1 phương án tốt nhất và hạn chế chêm từ tiếng Anh.
+
+Chạy lại 15 nhóm mục tiêu (18 lượt) trên Edge qua CDP (`18/18` đạt, `0` lỗi thiếu từ khóa, `0` CJK ngoài ý muốn; `ext_write_meeting_min` hết báo giả sau khi đếm thẻ `<li>` trong [benchmark_qwen_ui.py](../scripts/benchmark_qwen_ui.py)):
+
+- **Nhóm ngắn gọn & chất lượng (8 ca):** tổng ký tự giảm **5.902 → 3.656 (-38,1%)**, trung vị **615 → 210 ký tự (-65,9%)**; tổng thời gian trung vị giảm **7,41 s → 3,11 s (-58,0%)**, chữ đầu trung vị **1,77 s → 1,30 s**.
+  - `ext_regex_date`: đã sinh đúng `^(0[1-9]|[12]\d|3[01])/(0[1-9]|1[0-2])/\d{4}$`.
+  - `ext_translate_vn_en`: `672 → 63` ký tự (`5,75 → 1,28 s`), chỉ 1 bản dịch.
+  - `extra53`: `322 → 41` ký tự (`7,08 → 2,41 s`), chỉ 1 tiêu đề.
+  - `dialog07b`: `153 → 32` ký tự (`1,58 → 0,94 s`), bỏ 3 phương án thừa và câu sai thì.
+  - `ext_write_polish_vn`: `559 → 202` ký tự (`7,73 → 2,75 s`), hết chêm `"delayed giao trễ"`.
+  - `ext_write_meeting_min`: `1.668 → 338` ký tự (`14,46 → 4,55 s`), đủ 4 mục cơ bản, hết báo giả `-`.
+  - `dialog14a`: `1.282 → 960` ký tự (`15,81 → 9,36 s`).
+  - `ext_write_sop_outline`: `1.075 → 1.801` ký tự (`5,45 → 2,83 s` chữ đầu, `16,50 → 18,99 s` tổng; vẫn thấp hơn nhiều mốc ~3.800 ký tự ban đầu).
+- **Nhóm web chậm nhất (7 ca):** tổng thời gian trung vị giảm **21,59 s → 16,88 s (-21,8%)**, chữ đầu trung vị **11,99 s → 10,53 s** (`6/7` ca nhanh hơn tổng thời gian; riêng `web_weather_hanoi` tăng `12,30 → 16,88 s` do `tools_ms=11,90 s` tải trang ngoài).
+  - Token đầu vào vòng tổng hợp (`qwen_usage`) giảm từ **`8.427–10.622`** xuống **`4.793–7.771`** token (`~30–40%`).
+  - Thời gian xử lý phía model (`first_text_ms - tools_ms`) ở 6 ca web 1 lượt hiện chỉ còn **2,54–4,47 s**; phần lớn độ trễ còn lại nằm ở thời gian tải mạng ngoài (`tools_ms`: `11,90 s` ở `web_weather_hanoi`, `10,72 s` ở `dialog18b`, `9,54 s` ở `extra52`, `5,55 s` ở `extra46`).
+
 ### Đo tải với streaming và công cụ web bật
 
 | Yêu cầu cùng lúc | Có nội dung | Trung vị tổng (s) | Chậm nhất (s) | KV cao nhất lấy mẫu | Chờ cao nhất lấy mẫu |

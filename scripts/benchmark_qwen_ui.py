@@ -35,6 +35,7 @@ WATCH = """index => {
             first_s: +first.toFixed(2), total_s: +now.toFixed(2),
             answer,
             tables: blocks.reduce((n,x)=>n+x.querySelectorAll('table').length,0),
+            lists: blocks.reduce((n,x)=>n+x.querySelectorAll('li').length,0),
             links: blocks.reduce((n,x)=>n+x.querySelectorAll('a[href^="http"]').length,0),
             details: msg.querySelectorAll('details').length
         };
@@ -127,8 +128,10 @@ async def exercise(page, origin, group, batch, gate, output):
                 raise ValueError("unexpected request sequence")
             answer = result.pop("answer")
             missing = [s for s in case.get("expect_contains", [])
-                       if s.casefold() not in answer.casefold() and not (s == "|" and result["tables"])]
-            cjk = bool(re.search(r"[\u4e00-\u9fff]", answer)) and not case.get("allow_cjk")
+                       if s.casefold() not in answer.casefold()
+                       and not (s == "|" and result["tables"])
+                       and not (s == "-" and result.get("lists"))]
+            cjk = bool(re.search(r"[\u4e00-\u9fff\u0400-\u04ff]", answer)) and not case.get("allow_cjk")
             row = dict(id=case["id"], batch=batch, messages=sent[-1], chars=len(answer),
                        missing=missing, unexpected_cjk=cjk, **result)
             output(row, answer)

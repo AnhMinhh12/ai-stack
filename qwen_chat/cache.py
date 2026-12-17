@@ -61,11 +61,11 @@ class TTLCache:
 
 
 RSS_FEED_TTL_SECONDS = 300.0
-ARTICLE_TTL_SECONDS = 600.0
+ARTICLE_TTL_SECONDS = 900.0
 
 RSS_CACHE = TTLCache(maxsize=64)
 ARTICLE_CACHE = TTLCache(maxsize=256)
 
 # Search metadata only. Full text is fetched with the current WebUI permissions.
 SEARCH_CACHE = TTLCache(maxsize=128)
-SEARCH_TTL_SECONDS = 60.0
+SEARCH_TTL_SECONDS = 180.0

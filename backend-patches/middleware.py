@@ -2548,8 +2548,12 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     if model.get('id') == 'qwen4-35b-a3b':
         compact_qwen_web_messages(form_data['messages'], budget=3500)
         form_data['messages'] = add_or_update_system_message(
-            'Ưu tiên đúng định dạng, số mục và độ dài được yêu cầu. Với yêu cầu ngắn, mỗi mục một ý, '
-            'không tự thêm mục con, phần mở đầu hay kết luận. Khi cần phân tích sâu, giữ đủ dẫn chứng và lập luận.',
+            'Luôn trả lời đầy đủ số lượng mục, ý và nội dung cốt lõi người dùng yêu cầu '
+            '(ví dụ hỏi top 3 thì đủ 3, hỏi top 5 thì đủ 5; không tự cắt bớt ý hay rút gọn quá mức). '
+            'Với yêu cầu dịch, đặt tiêu đề hoặc viết lại một câu/đoạn, chỉ đưa duy nhất một phương án tốt nhất, '
+            'không liệt kê thêm lựa chọn thay thế; tránh lặp lại, mở đầu/kết luận dài dòng '
+            'và không chêm từ tiếng Anh khi có từ tiếng Việt tự nhiên tương đương. '
+            'Khi người dùng yêu cầu phân tích sâu, trình bày đầy đủ dẫn chứng và lập luận.',
             form_data['messages'], append=True,
         )
 
@@ -6015,10 +6019,17 @@ async def streaming_chat_response_handler(response, ctx):
                                     **read['function'], 'status': 'in_progress',
                                 })
                             await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+                            _raw_pt = os.getenv('QWEN_PREFETCH_TIMEOUT', '4.0').strip()
+                            try:
+                                _pt_val = float(_raw_pt)
+                                _prefetch_timeout = max(1.0, min(15.0, _pt_val)) if _pt_val > 0 else None
+                            except ValueError:
+                                _prefetch_timeout = 4.0
                             fetched = await run_chat_tools(
                                 model_id, reads, tools, execute_tool_call,
                                 prefetch_query=build_context_query(form_data.get('messages') or [], user_message)
                                 if len(regular_calls) == 1 else '',
+                                prefetch_timeout=_prefetch_timeout,
                             )
                             response_tool_calls.extend(reads)
                             regular_calls.extend(reads)
@@ -6324,9 +6335,15 @@ async def streaming_chat_response_handler(response, ctx):
                                     count_successful_fetches,
                                 )
 
+                                _raw_budget = os.getenv('QWEN_WEB_CONTEXT_BUDGET', '14000').strip()
+                                _web_budget = (
+                                    max(6000, min(22000, int(_raw_budget)))
+                                    if _raw_budget.isdecimal() and len(_raw_budget) <= 5
+                                    else 14000
+                                )
                                 compact_qwen_web_messages(
                                     tool_messages,
-                                    budget=22000,
+                                    budget=_web_budget,
                                     source_ids=qwen_web_ids,
                                     query=build_context_query(form_data.get('messages') or [], user_message),
                                 )
@@ -6337,7 +6354,7 @@ async def streaming_chat_response_handler(response, ctx):
                                     qwen_web_iterations >= 2
                                     and read_count >= 2
                                     and all(
-                                        tc.get('function', {}).get('name') == 'fetch_url'
+                                        tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
                                         for tc in response_tool_calls
                                     )
                                 ):

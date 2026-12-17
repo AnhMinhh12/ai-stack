@@ -83,17 +83,39 @@ class PrefetchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(msgs[1]["content"]), [{"link": url, "source_id": 4}])
         self.assertEqual(msgs[2]["content"], "source_id=4\nabc def")
 
+    async def test_prefetch_timeout_drops_slow_straggler_without_blocking_fast_page(self):
+        tools = {"fetch_url": {"type": "builtin", "tool_id": "builtin:fetch_url", "direct": False}}
+        calls = [
+            {"id": "c1", "function": {"name": "fetch_url", "arguments": json.dumps({"url": "https://fast.example/a"})}},
+            {"id": "c2", "function": {"name": "fetch_url", "arguments": json.dumps({"url": "https://slow.example/b"})}},
+        ]
+
+        async def execute(call):
+            url = json.loads(call["function"]["arguments"])["url"]
+            if "slow" in url:
+                await asyncio.sleep(5)
+            return ({"url": url}, f"ok:{url}", tools["fetch_url"], "builtin", False)
+
+        results = await asyncio.wait_for(
+            run_qwen_chat_tools(QWEN_MODEL_ID, calls, tools, execute, prefetch_timeout=0.15),
+            timeout=1.0,
+        )
+        self.assertEqual(results[0][1], "ok:https://fast.example/a")
+        self.assertIn("timed out", results[1][1])
+
 
 class FocusTests(unittest.TestCase):
     def test_compact_relevant_neighbours_without_losing_tail(self):
         from qwen_chat.context import select_relevant_excerpt
         filler = 'Background material that is unrelated to this specific lookup.\n' * 400
-        body = filler + 'Release Alpha Beta version announcement.\nApplies from 2026.\n' + filler + 'Final qualification.'
+        body = 'Site | Docs\n' + filler + 'Release Alpha Beta version announcement.\nApplies from 2026.\n' + filler + 'Final qualification.'
         result = select_relevant_excerpt(body, 22000, 'Alpha Beta')
         for expected in ('Alpha Beta', 'Applies from 2026.', 'Final qualification.'):
             self.assertIn(expected, result)
-        self.assertLess(len(result), 7000)
+        self.assertLess(len(result), 5000)
         self.assertGreater(len(select_relevant_excerpt(body, 22000, 'unavailable')), 20000)
+        table_body = '| Col A | Col B |\n| --- | --- |\n' + filler + 'Release Alpha Beta.\n' + filler
+        self.assertGreater(len(select_relevant_excerpt(table_body, 22000, 'Alpha Beta')), 10000)
 
     def test_output_tools_scoped_and_followup(self):
         from qwen_chat.tool_selection import offer_output_tools

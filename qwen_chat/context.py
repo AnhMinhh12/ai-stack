@@ -215,18 +215,23 @@ def select_relevant_excerpt(text: str, max_chars: int, query: str = "") -> str:
             if try_add(idx) and idx + 1 < len(passages) and " | " in passages[idx + 1]:
                 try_add(idx + 1)
         # Keep neighbouring explanations ahead of unrelated lead paragraphs.
-        # Preserve full allocations for tables, RSS digests and weak matches.
-        focused = (available >= 6000 and not header and " | " not in body
+        # Preserve full allocations for markdown tables, RSS digests and weak matches.
+        has_md_table = "\n| " in body or body.lstrip().startswith("| ")
+        focused = (available >= 4000 and not header and not has_md_table
                    and max(score for score, _ in scored) >= 2)
+        focus_cap = min(4000, available) if focused else available
         if focused:
             for idx in sorted(chosen):
+                if used >= focus_cap:
+                    break
                 if idx + 1 < len(passages):
                     try_add(idx + 1)
-                if idx:
+                if idx and used < focus_cap:
                     try_add(idx - 1)
-            try_add(len(passages) - 1)
+            if used < focus_cap:
+                try_add(len(passages) - 1)
         for idx in range(len(passages)):
-            if used >= (min(6000, available) if focused else available):
+            if used >= focus_cap:
                 break
             try_add(idx)
     else:
@@ -302,7 +307,8 @@ def compact_web_messages(messages, budget: int = 15500, source_ids=None, query: 
 
     pages = []
     searches = [msg for msg in web if names[msg["tool_call_id"]] == "search_web"]
-    search_limit = min(3200, (budget // 2 if len(searches) < len(web) else budget) // max(1, len(searches)))
+    max_search_chars = 2400 if len(searches) < len(web) else 3200
+    search_limit = min(max_search_chars, (budget // 2 if len(searches) < len(web) else budget) // max(1, len(searches)))
     page_ids = {}
     for message in messages:
         for call in message.get("tool_calls") or []:

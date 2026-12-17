@@ -30,6 +30,21 @@ class TestQwenLanguageGuard(unittest.TestCase):
         table = "| " + prefix + "Giá变化 |"
         self.assertEqual(cleanup_input(table), table)
 
+    def test_detects_and_cleans_cyrillic_and_minor_prose_adjustments(self):
+        from qwen_chat.language import cleanup_input, merge_cleanup
+        self.assertTrue(contains_cjk("провер Bảng điều khiển"))
+        self.assertTrue(has_unexpected_cjk("провер Bảng điều khiển", "Kiểm tra an toàn máy"))
+        self.assertFalse(has_unexpected_cjk("Привет", "Dịch sang tiếng Nga"))
+        self.assertEqual(cleanup_input("- провер Bảng điều khiển: ok."), "- провер Bảng điều khiển: ok.")
+        self.assertEqual(
+            merge_cleanup("- провер Bảng điều khiển: ok.", "- Kiểm tra bảng điều khiển: ok."),
+            "- Kiểm tra bảng điều khiển: ok.",
+        )
+        flash = "- **Khắc phục:** Giảm áp suất注射 và áp lực giữ về mức tối thiểu (tốc độ 10%)."
+        flash_ok = "- **Khắc phục:** Giảm áp suất phun, và áp lực giữ về mức tối thiểu (tốc độ 10%)."
+        self.assertEqual(merge_cleanup(flash, flash_ok), flash_ok)
+        self.assertIsNone(merge_cleanup(flash, flash_ok.replace("10%", "20%")))
+
     def test_translated_gloss_keeps_existing_wording_and_citations(self):
         from qwen_chat.language import clean_translated_glosses
         text = '**Tên** (改善 – "thay đổi để tốt hơn") [4]'
