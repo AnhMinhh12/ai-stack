@@ -1,5 +1,62 @@
 # Qwen – Hỏi đáp · 17/12/2026
 
+## Đo trên 100 câu và tải hỗn hợp ngày 17/12/2026
+
+[Danh sách câu hỏi](evidence/QWEN-UI-100/suite.json) · [Backend](evidence/QWEN-UI-100/backend.csv) · [Giao diện](evidence/QWEN-UI-100/ui.csv) · [Đối chứng](evidence/QWEN-UI-100/comparison.csv) · [Tải hỗn hợp](evidence/QWEN-UI-100/mixed.csv)
+
+So với `a5a27d5`, lượt này chỉ chỉnh Qwen trực tiếp. Lọc công cụ tạo tệp và biểu đồ theo tín hiệu từ 5 tin nhắn gần nhất, ưu tiên đoạn có liên quan thay vì lấy thêm nội dung đến hết hạn mức, nhắc giữ độ dài và cấu trúc theo yêu cầu. Vẫn cho phép sử dụng đầy đủ ngữ cảnh bảng và RSS. Không đổi cấu hình vLLM hoặc nhiệt độ. Xem [cách chạy](../RUNBOOK.md#đo-qwen-với-nhiều-hội-thoại-ngày-17122026).
+
+### Sáu câu đối chứng chạy tuần tự
+
+| Ca | Chữ đầu trước → sau (s) | Tổng trước → sau (s) |
+|---|---:|---:|
+| PEP Python | 3,50 → 5,04 | 6,03 → 6,97 |
+| Tin công nghệ | 6,01 → 5,53 | 14,08 → 16,21 |
+| Thời tiết | 5,99 → 5,36 | 8,29 → 7,91 |
+| Checklist | 0,80 → 0,80 | 12,34 → 13,54 |
+| Dàn ý SOP | 8,87 → 2,84 | 25,02 → 11,78 |
+| Hỏi nối tiếp PEP | 7,06 → 9,79 | 21,30 → 24,56 |
+| Trung vị | 6,00 → 5,20 | 13,21 → 12,66 |
+
+Lượt đầu giảm 596 token đầu vào ở 5/6 ca. Tổng số token đầu vào của mọi vòng giảm từ 57.554 xuống 47.798 (17,0%), bao gồm thay đổi số vòng và nội dung nguồn. 6/6 đạt trước sửa, 5/6 sau sửa vì checklist còn ký tự Hán. Mỗi câu một mẫu, có tải khác trên máy, chưa thể khẳng định cải thiện tốc độ chung. Ba ca web một lượt có tổng thời gian trung vị 8,29 → 7,91 giây.
+
+### Backend với hội thoại nối tiếp
+
+[Script](../scripts/benchmark_qwen_suite.py) gọi Open WebUI qua một tài khoản thử quyền user, tối đa 4 yêu cầu streaming cùng lúc. 60 câu độc lập và 20 cặp câu liên tiếp. Giữ văn bản gốc từ câu trả lời trước. Trong 248,5 giây có 100/100 phản hồi, trung vị chữ đầu 1,86 giây, tổng 6,54 giây, p95 tổng 30,22 giây. 99/100 đạt kiểm tra tự động. Ca `extra59` (CSV và JSON) còn chữ Hán. 20/20 lượt nối tiếp đạt. 16 ca có yêu cầu dẫn nguồn đều có mã trích dẫn khớp bài đã đọc theo bộ kiểm tra. Trung vị tổng nhóm này 21,16 giây và nhóm còn lại 4,48 giây. Ca tin kinh tế mất 58,44 giây, gồm 3 vòng model. Một phần thời gian chạy trùng phép thử UI. Các tiêu chí chỉ gồm có nội dung, chuỗi bắt buộc nếu có, chữ Hán ngoài yêu cầu, mã nguồn và một số dữ kiện kiểm tra được trong câu có dẫn nguồn. Không coi đây là độ chính xác nội dung.
+
+### Giao diện trình duyệt (100/100 câu)
+
+[Script](../scripts/benchmark_qwen_ui.py) chạy trên tab chat nháp mới của Edge đã đăng nhập qua tunnel CDP (`127.0.0.1:19224`), chờ DOM ổn định 1 giây sau khi hiện nút thao tác mới ghi kết quả. Khi tab nền/không focus khiến `locator.fill()` không giữ văn bản trong ô nhập TipTap/ProseMirror, script đã thêm fallback sự kiện `paste` bằng `DataTransfer` để chạy nốt 3 nhóm cuối (`31,32,33`).
+
+| Nhóm | Số câu | Chữ đầu trung vị (s) | Chữ đầu p95 (s) | Tổng trung vị (s) | Tổng p95 (s) | Chậm nhất (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Toàn bộ | 100 | 2,35 | 11,99 | 5,77 | 19,19 | 34,60 |
+| Có tra web (`expect_web`) | 16 | 11,36 | 18,78 | 14,21 | 25,68 | 34,60 |
+| Không tra web | 84 | 2,15 | 4,55 | 3,99 | 15,81 | 19,19 |
+| Lượt nối tiếp (`messages=3`) | 20 | 1,97 | 15,67 | 2,62 | 21,11 | 21,59 |
+
+- Kiểm tra tự động đạt **98/100**. Hai ca bị gắn cờ:
+  - `ext_know_index_db`: còn chữ Hán `开销` trong đoạn dài 692 ký tự. Lưu ý: bản sửa dọn chữ Hán theo câu ở `qwen_chat/language.py` được ghi lúc `15:07` (sau khi `open-webui` khởi động lúc `14:51`), nên **chưa được nạp vào container** khi chạy đợt UI này.
+  - `ext_write_meeting_min`: cảnh báo giả do thiếu ký tự `-` (trình duyệt dựng danh sách markdown thành `<ul><li>`, nên `innerText` không giữ dấu `-`).
+- Rà soát trực tiếp nội dung câu trả lời (không ghi vào Git) ghi nhận các lỗi mà kiểm tra từ khóa bỏ sót:
+  - `ext_regex_date`: sinh regex `^(0[1-9]|[12]\d|3[01])/(0[1]|1[0-2])/\d{4}$` — thiếu các tháng `02–09` (`0[1]` thay vì `0[1-9]`).
+  - `ext_write_polish_vn`: thêm phương án phụ có từ chêm tiếng Anh `"đơn hàng sẽ delayed giao trễ 2 ngày"`.
+  - `dialog07b`: khi yêu cầu đổi ngày sang thứ Sáu, sinh 4 phương án trong đó có 1 phương án sai thì (`"The order arrived on Friday."`).
+  - `extra53`, `ext_translate_vn_en`, `ext_python_dedup`, `dialog14a`: vẫn có xu hướng thêm nhiều phương án hoặc giải thích dài hơn mức ngắn gọn yêu cầu.
+- Dàn ý SOP (`ext_write_sop_outline`) trên UI dài **1.075 ký tự** (`5,45 s` chữ đầu / `16,50 s` tổng), giảm mạnh so với mốc ~3.800 ký tự trước đó. Hai ca từ chối suy đoán tương lai (`ext_honesty_lottery`, `unverifiable_future`) đều trả lời trung thực nhưng còn khá dài (`840–1.013` ký tự).
+
+### Đo tải với streaming và công cụ web bật
+
+| Yêu cầu cùng lúc | Có nội dung | Trung vị tổng (s) | Chậm nhất (s) | KV cao nhất lấy mẫu | Chờ cao nhất lấy mẫu |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 1/1 | 8,11 | 8,11 | 9,68% | 0 |
+| 3 | 3/3 | 6,22 | 7,22 | 25,35% | 0 |
+| 5 | 5/5 | 7,51 | 25,02 | 43,78% | 0 |
+| 10 | 10/10 | 9,37 | 27,34 | 52,07% | 0 |
+| 20 | 20/20 | 17,79 | 42,45 | 93,55% | 5 |
+
+Mỗi mức chạy một đợt, lấy từ đầu danh sách 10 câu có 4 câu web. Mức 20 lặp danh sách hai lần. Các mức có thành phần khác nhau và có thể dùng lại cache. 39/39 phản hồi có nội dung và đủ chuỗi bắt buộc, tách riêng sự kiện theo từng tác vụ. Dữ liệu vLLM là của toàn dịch vụ. Đây là yêu cầu đồng thời từ cùng tài khoản thử, chưa đo số nhân viên độc lập. Không suy ra sức chứa tối đa. Mức 20 đã có hàng đợi, chưa tăng cấu hình GPU dùng chung với ERP.
+
 ## Qwen Hỏi đáp ngày 17/12/2026 sau FP8 KV
 
 Đo backend bằng [benchmark_qwen_suite.py](../scripts/benchmark_qwen_suite.py), tài khoản thử quyền user, session tạm trong tiến trình riêng của Open WebUI. Mốc đầu là delta nội dung từ model, không đo DOM. Dùng cùng máy GB10, `qwen4-35b-a3b`, MTP 3, KV FP8, context 32.768, `QWEN_FAST_TEXT=0`. Nguồn web, cache và độ dài câu trả lời thay đổi theo lượt. Mỗi câu chạy một lần ở mỗi mốc.

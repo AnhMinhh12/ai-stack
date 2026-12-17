@@ -193,3 +193,23 @@ def restore_tool_reasoning(body):
             body["chat_template_kwargs"] = options
         else:
             body.pop("chat_template_kwargs", None)
+
+
+_OUTPUT_INTENT_RE = re.compile(
+    r"\b(?:xuất|xuat|kết xuất|tải về|tải xuống|lưu|báo cáo|bao cao|bảng tính|"
+    r"biểu đồ|bieu do|đồ thị|vẽ|trình chiếu|thuyết trình|slide[s]?|powerpoint|"
+    r"ppt|doc|xls|png|chart|graph|plot|report|export|download|spreadsheet|workbook)\b",
+    re.IGNORECASE,
+)
+
+
+def offer_output_tools(messages, *, has_files=False):
+    """Keep both output tools available for attachments and contextual requests."""
+    if has_files or os.getenv("QWEN_TOOL_SELECTION_ENABLED", "1").lower() in ("0", "false", "off", "no"):
+        return True
+    recent = [m for m in messages if m.get("role") in ("user", "assistant")][-5:]
+    for message in recent:
+        text = message.get("content")
+        if not isinstance(text, str) or _FILE_INTENT_RE.search(text) or _OUTPUT_INTENT_RE.search(text):
+            return True
+    return False

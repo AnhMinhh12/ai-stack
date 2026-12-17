@@ -8,6 +8,7 @@ Run inside the open-webui container with PYTHONPATH=/app/backend:
 from __future__ import annotations
 
 import argparse
+from contextvars import ContextVar
 import asyncio
 import importlib
 import json
@@ -218,7 +219,7 @@ def percentile(values: list[float], p: float) -> float:
 
 
 async def run_one(app, mw, request, user, prompt: str, *, history=(), web_search: bool = True,
-                  timeout_s: int = 120, initial_budget: int | None = None) -> dict:
+                  timeout_s: int = 120, initial_budget: int | None = None, dispatch=None) -> dict:
     from qwen_chat.citations import build_evidence_map, extract_citation_ids, verify_citations
 
     answer_parts: list[str] = []
@@ -227,7 +228,7 @@ async def run_one(app, mw, request, user, prompt: str, *, history=(), web_search
     first_content_s: float | None = None
     t0 = time.monotonic()
 
-    orig_gen = mw.generate_chat_completion
+    orig_gen = dispatch[1] if dispatch else mw.generate_chat_completion
     orig_emit = mw.get_event_emitter
     orig_pair = mw.get_event_emitter_and_caller
 
@@ -303,9 +304,12 @@ async def run_one(app, mw, request, user, prompt: str, *, history=(), web_search
         resp.body_iterator = stream()
         return resp
 
-    mw.get_event_emitter = get_emit
-    mw.get_event_emitter_and_caller = get_pair
-    app.chat_completion_handler = mw.generate_chat_completion = traced_gen
+    if dispatch:
+        token = dispatch[0].set((traced_gen, get_emit, get_pair))
+    else:
+        mw.get_event_emitter = get_emit
+        mw.get_event_emitter_and_caller = get_pair
+        app.chat_completion_handler = mw.generate_chat_completion = traced_gen
     try:
         await asyncio.wait_for(
             app.chat_completion(
@@ -324,9 +328,12 @@ async def run_one(app, mw, request, user, prompt: str, *, history=(), web_search
             timeout=timeout_s,
         )
     finally:
-        mw.get_event_emitter = orig_emit
-        mw.get_event_emitter_and_caller = orig_pair
-        app.chat_completion_handler = mw.generate_chat_completion = orig_gen
+        if dispatch:
+            dispatch[0].reset(token)
+        else:
+            mw.get_event_emitter = orig_emit
+            mw.get_event_emitter_and_caller = orig_pair
+            app.chat_completion_handler = mw.generate_chat_completion = orig_gen
 
     elapsed = round(time.monotonic() - t0, 2)
     text = final_emitted_text if final_emitted_text is not None else "".join(answer_parts).strip()
@@ -419,6 +426,71 @@ async def run_load_level(app, mw, request, user, concurrency: int) -> dict:
     }
 
 
+async def mixed_load(app, mw, request, user, level, groups=None):
+    """Keep stream events and usage separate across concurrent temporary sessions."""
+    from starlette.requests import Request
+    ids = ["web_python_facts", "math_simple", "explain_ram_ssd", "source_history",
+           "ext_math_pct", "ext_logic_order", "web_weather_hanoi", "ext_translate_en_vn",
+           "ext_math_unit", "ext_web_py_release"]
+    cases = {case["id"]: case for case in EXTENDED_CASES}
+    hooks = ContextVar("hooks")
+    original = (mw.generate_chat_completion, mw.get_event_emitter, mw.get_event_emitter_and_caller)
+    handler = app.chat_completion_handler
+
+    def wrapper(idx):
+        async def dispatch(*args, **kwargs):
+            return await hooks.get(original)[idx](*args, **kwargs)
+        return dispatch
+
+    slots = asyncio.Semaphore(level)
+
+    async def conversation(group):
+        history = []
+        results = []
+        for case in group:
+            try:
+                async with slots:
+                    data = await run_one(app, mw, Request(dict(request.scope)), user, case["prompt"],
+                                         history=history, dispatch=(hooks, original[0]))
+                answer = data.pop("_answer")
+                data.pop("preview", None)
+                history.extend([{"role": "user", "content": case["prompt"]},
+                                {"role": "assistant", "content": answer}])
+                data["match"] = all(x.casefold() in answer.casefold() for x in case.get("expect_contains", []))
+                data["passed"] = bool(answer and data["match"] and data["citation_valid"]
+                                      and (not case.get("expect_web") or data["cited_ids"])
+                                      and (case.get("allow_cjk") or not data["has_cjk"]))
+                row = dict(id=case["id"], **data)
+            except Exception as exc:
+                row = dict(id=case["id"], error=type(exc).__name__, passed=False)
+            results.append(row)
+            if groups:
+                print("TURN", json.dumps(row), flush=True)
+            if "error" in row:
+                break
+        return results
+
+    mw.generate_chat_completion, mw.get_event_emitter, mw.get_event_emitter_and_caller = map(wrapper, range(3))
+    app.chat_completion_handler = mw.generate_chat_completion
+    try:
+        before = await asyncio.to_thread(sample_host_and_vllm)
+        if before["ram_avail_gib"] < 15:
+            raise RuntimeError("Low available RAM before mixed load")
+        start = time.monotonic()
+        jobs = groups or [[cases[ids[i % len(ids)]]] for i in range(level)]
+        batch = asyncio.gather(*(conversation(group) for group in jobs))
+        peak = {}
+        while not batch.done():
+            await asyncio.wait([batch], timeout=0.6)
+            sample = await asyncio.to_thread(sample_host_and_vllm)
+            for key, value in sample["vllm"].items():
+                peak[key] = max(value, peak.get(key, 0))
+        return dict(level=level, peak=peak, wall_s=round(time.monotonic()-start, 2), rows=[row for group in await batch for row in group])
+    finally:
+        mw.generate_chat_completion, mw.get_event_emitter, mw.get_event_emitter_and_caller = original
+        app.chat_completion_handler = handler
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--suite", choices=["core", "extended"], default=None)
@@ -426,6 +498,8 @@ async def main():
     parser.add_argument("--case", action="append", default=[], help="Optional case id(s) to filter")
     parser.add_argument("--load", default=None, help="Comma-separated concurrency levels, e.g. 1,3,5")
     parser.add_argument("--initial-budget", type=int, help="Test-only initial reasoning token limit")
+    parser.add_argument("--mixed", help="Comma-separated concurrent streaming levels (1 to 20)")
+    parser.add_argument("--dialogs", help="JSON file with public benchmark conversations")
     args = parser.parse_args()
     if args.initial_budget is not None and not 1 <= args.initial_budget <= 2048:
         parser.error("initial budget must be between 1 and 2048")
@@ -503,6 +577,23 @@ async def main():
             "mean_s": round(statistics.mean(latencies), 2),
         }
         print("SUITE_SUMMARY", json.dumps(summary, ensure_ascii=False), flush=True)
+
+    if args.dialogs:
+        with open(args.dialogs) as stream:
+            groups = json.load(stream)
+        result = await mixed_load(app, mw, request, user, 4, groups)
+        rows = result.pop("rows")
+        print("DIALOGS", json.dumps(dict(**result, total=len(rows),
+                                          passed=sum(row["passed"] for row in rows))), flush=True)
+
+    if args.mixed:
+        for level in map(int, args.mixed.split(",")):
+            if not 1 <= level <= 20:
+                parser.error("Mixed load must be between 1 and 20")
+            result = await mixed_load(app, mw, request, user, level)
+            print("MIXED", json.dumps(result), flush=True)
+            if any(not row.get("chars") for row in result["rows"]):
+                break
 
     if args.load:
         levels = [int(x.strip()) for x in args.load.split(",") if x.strip()]

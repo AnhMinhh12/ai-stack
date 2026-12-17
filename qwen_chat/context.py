@@ -214,9 +214,19 @@ def select_relevant_excerpt(text: str, max_chars: int, query: str = "") -> str:
                 break
             if try_add(idx) and idx + 1 < len(passages) and " | " in passages[idx + 1]:
                 try_add(idx + 1)
-        # Fill remaining room with surrounding context in document order.
+        # Keep neighbouring explanations ahead of unrelated lead paragraphs.
+        # Preserve full allocations for tables, RSS digests and weak matches.
+        focused = (available >= 6000 and not header and " | " not in body
+                   and max(score for score, _ in scored) >= 2)
+        if focused:
+            for idx in sorted(chosen):
+                if idx + 1 < len(passages):
+                    try_add(idx + 1)
+                if idx:
+                    try_add(idx - 1)
+            try_add(len(passages) - 1)
         for idx in range(len(passages)):
-            if used >= available:
+            if used >= (min(6000, available) if focused else available):
                 break
             try_add(idx)
     else:

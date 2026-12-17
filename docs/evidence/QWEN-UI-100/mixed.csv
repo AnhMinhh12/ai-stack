@@ -1,0 +1,40 @@
+level,wall_s,num_requests_running,num_requests_waiting,kv_cache_usage_perc,id,match,first_content_s,elapsed_s,chars,has_cjk,citation_valid,unsupported_claims,cited_ids,snippet_only_ids,tokens
+1,8.13,1.0,0.0,0.0968,web_python_facts,True,6.19,8.11,262,False,True,0,1 1,,2416 7766
+3,7.24,3.0,0.0,0.2535,web_python_facts,True,4.2,7.22,327,False,True,0,1 1,,2416 7766
+3,7.24,3.0,0.0,0.2535,math_simple,True,1.36,1.39,1,False,True,0,,,2365
+3,7.24,3.0,0.0,0.2535,explain_ram_ssd,True,1.16,6.22,465,False,True,0,,,2371
+5,25.04,5.0,0.0,0.4378,web_python_facts,True,6.33,9.84,271,False,True,0,1 1,,2416 7766
+5,25.04,5.0,0.0,0.4378,math_simple,True,2.65,2.68,1,False,True,0,,,2365
+5,25.04,5.0,0.0,0.4378,explain_ram_ssd,True,1.88,7.51,347,False,True,0,,,2371
+5,25.04,5.0,0.0,0.4378,source_history,True,23.9,25.02,107,False,True,0,4,,2373 6038 6284 7369
+5,25.04,5.0,0.0,0.4378,ext_math_pct,True,2.16,2.19,2,False,True,0,,,2371
+10,27.35,6.0,0.0,0.5207,web_python_facts,True,10.07,17.84,314,False,True,0,1 1,,2416 7766
+10,27.35,6.0,0.0,0.5207,math_simple,True,5.46,5.56,1,False,True,0,,,2365
+10,27.35,6.0,0.0,0.5207,explain_ram_ssd,True,5.46,13.01,335,False,True,0,,,2371
+10,27.35,6.0,0.0,0.5207,source_history,True,26.34,27.34,134,False,True,0,4,,2373 6038 6291 7373
+10,27.35,6.0,0.0,0.5207,ext_math_pct,True,3.72,5.44,2,False,True,0,,,2371
+10,27.35,6.0,0.0,0.5207,ext_logic_order,True,5.46,5.5,11,False,True,0,,,2377
+10,27.35,6.0,0.0,0.5207,web_weather_hanoi,True,11.72,16.96,176,False,True,0,3 4 2,,2372 10678
+10,27.35,6.0,0.0,0.5207,ext_translate_en_vn,True,5.46,5.72,110,False,True,0,,,2378
+10,27.35,6.0,0.0,0.5207,ext_math_unit,True,5.46,5.53,3,False,True,0,,,2369
+10,27.35,6.0,0.0,0.5207,ext_web_py_release,True,16.69,17.98,100,False,True,0,2,,2380 10662
+20,42.46,11.0,5.0,0.9355,web_python_facts,True,14.31,28.61,321,False,True,0,1 1,,2416 7766
+20,42.46,11.0,5.0,0.9355,math_simple,True,7.67,7.84,1,False,True,0,,,2365
+20,42.46,11.0,5.0,0.9355,explain_ram_ssd,True,7.67,23.96,414,False,True,0,,,2371
+20,42.46,11.0,5.0,0.9355,source_history,True,41.51,42.45,126,False,True,0,4,,2373 6043 6288 7378
+20,42.46,11.0,5.0,0.9355,ext_math_pct,True,7.78,7.9,2,False,True,0,,,2371
+20,42.46,11.0,5.0,0.9355,ext_logic_order,True,10.56,10.97,11,False,True,0,,,2377
+20,42.46,11.0,5.0,0.9355,web_weather_hanoi,True,26.29,34.98,306,False,True,0,3 4 4 2,,2372 10678
+20,42.46,11.0,5.0,0.9355,ext_translate_en_vn,True,7.84,8.74,110,False,True,0,,,2378
+20,42.46,11.0,5.0,0.9355,ext_math_unit,True,9.33,9.38,3,False,True,0,,,2369
+20,42.46,11.0,5.0,0.9355,ext_web_py_release,True,27.66,31.36,100,False,True,0,2,,2380 10664
+20,42.46,11.0,5.0,0.9355,web_python_facts,True,24.4,33.71,303,False,True,0,1 1,,2416 7766
+20,42.46,11.0,5.0,0.9355,math_simple,True,12.81,12.84,1,False,True,0,,,2365
+20,42.46,11.0,5.0,0.9355,explain_ram_ssd,True,7.67,22.74,423,False,True,0,,,2371
+20,42.46,11.0,5.0,0.9355,source_history,True,34.12,35.59,107,False,True,0,4,,2373 6042 7299
+20,42.46,11.0,5.0,0.9355,ext_math_pct,True,7.85,7.94,2,False,True,0,,,2371
+20,42.46,11.0,5.0,0.9355,ext_logic_order,True,10.94,11.44,11,False,True,0,,,2377
+20,42.46,11.0,5.0,0.9355,web_weather_hanoi,True,26.46,30.93,136,False,True,0,3 4,,2372 10606
+20,42.46,11.0,5.0,0.9355,ext_translate_en_vn,True,5.47,7.81,110,False,True,0,,,2378
+20,42.46,11.0,5.0,0.9355,ext_math_unit,True,9.32,9.36,3,False,True,0,,,2369
+20,42.46,11.0,5.0,0.9355,ext_web_py_release,True,24.4,28.29,100,False,True,0,2,,2380 10664

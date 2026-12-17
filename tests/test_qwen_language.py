@@ -18,6 +18,18 @@ from qwen_chat.language import (
 
 
 class TestQwenLanguageGuard(unittest.TestCase):
+    def test_long_cleanup_keeps_sentence_boundaries_and_protected_text(self):
+        from qwen_chat.language import cleanup_input, merge_cleanup
+        prefix = "Dữ liệu đã kiểm tra [7]. " * 18
+        original = prefix + "  Phát sinh开销 ở bước 2 [4].  Xem https://example.org.\r\nGiá变化 10%."
+        self.assertEqual(cleanup_input(original), "Phát sinh开销 ở bước 2 [4].\nGiá变化 10%.")
+        fixed = "Phát sinh chi phí ở bước 2 [4].\nGiá thay đổi 10%."
+        self.assertEqual(merge_cleanup(original, fixed),
+                         original.replace("开销", " chi phí").replace("变化", " thay đổi"))
+        self.assertIsNone(merge_cleanup(original, fixed.replace("[4]", "[8]")))
+        table = "| " + prefix + "Giá变化 |"
+        self.assertEqual(cleanup_input(table), table)
+
     def test_translated_gloss_keeps_existing_wording_and_citations(self):
         from qwen_chat.language import clean_translated_glosses
         text = '**Tên** (改善 – "thay đổi để tốt hơn") [4]'

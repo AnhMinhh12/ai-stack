@@ -2547,6 +2547,11 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     form_data['messages'] = sanitize_tool_pairs(form_data['messages'])
     if model.get('id') == 'qwen4-35b-a3b':
         compact_qwen_web_messages(form_data['messages'], budget=3500)
+        form_data['messages'] = add_or_update_system_message(
+            'Ưu tiên đúng định dạng, số mục và độ dài được yêu cầu. Với yêu cầu ngắn, mỗi mục một ý, '
+            'không tự thêm mục con, phần mở đầu hay kết luận. Khi cần phân tích sâu, giữ đủ dẫn chứng và lập luận.',
+            form_data['messages'], append=True,
+        )
 
     system_message = get_system_message(form_data.get('messages', []))
     if system_message:  # Chat Controls/User Settings
@@ -3081,12 +3086,14 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 from qwen_chat.tool_selection import (
                     has_attached_files,
                     select_qwen_builtin_tools,
+                    offer_output_tools,
                     configure_text_latency,
                 )
 
                 qwen_query = extract_latest_user_query(form_data.get('messages', []))
                 qwen_has_files = has_attached_files(form_data, metadata)
 
+                qwen_outputs = offer_output_tools(form_data.get('messages') or [], has_files=qwen_has_files)
                 qwen_has_knowledge = bool(get_attached_knowledge(model, metadata))
                 metadata['qwen_fast_text'] = bool(configure_text_latency(
                     form_data, has_files=qwen_has_files, has_knowledge=qwen_has_knowledge,
@@ -3143,7 +3150,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         save_generated_file_for_user,
                     )
 
-                    if is_report_files_enabled():
+                    if qwen_outputs and is_report_files_enabled():
                         async def _qwen_generate_report_file(
                             title: str = 'Báo cáo tổng hợp',
                             filename: str = '',
@@ -3182,7 +3189,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                             'citation': False,
                         }
 
-                    if is_report_files_enabled():
+                    if qwen_outputs and is_report_files_enabled():
                         async def _qwen_create_chart_image(
                             title: str = 'Biểu đồ',
                             labels: list | None = None,

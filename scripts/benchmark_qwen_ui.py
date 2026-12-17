@@ -1,0 +1,212 @@
+"""Exercise only fresh temporary chats in an already signed-in Open WebUI browser."""
+import argparse
+import asyncio
+import json
+import re
+import unicodedata
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.async_api import TimeoutError as BrowserTimeout, async_playwright
+
+MODEL = "qwen4-35b-a3b"
+SUITE = Path(__file__).resolve().parents[1] / "docs/evidence/QWEN-UI-100/suite.json"
+
+# Measure in the page, so the SSH round trip is not counted on every delta.
+WATCH = """index => {
+    const start = performance.now();
+    let first = null, previous = null, timer = null;
+    window.qaResult = null;
+    const check = () => {
+        const msg = document.querySelectorAll('.chat-assistant')[index];
+        if (!msg) return;
+        const blocks = [...msg.querySelectorAll('.markdown-prose')].filter(
+            x => !x.closest('details') && x.innerText.trim());
+        if (!blocks.length) return;
+        const now = (performance.now()-start)/1000;
+        first ??= now;
+        const parent = msg.closest('[id^="message-"]');
+        if (!parent?.querySelector('button[id^="info-"], button#continue-response-button')) return;
+        const answer = blocks.map(x=>x.innerText).join('\\n');
+        if (previous === answer) return;
+        previous = answer;
+        clearTimeout(timer);
+        const result = {
+            first_s: +first.toFixed(2), total_s: +now.toFixed(2),
+            answer,
+            tables: blocks.reduce((n,x)=>n+x.querySelectorAll('table').length,0),
+            links: blocks.reduce((n,x)=>n+x.querySelectorAll('a[href^="http"]').length,0),
+            details: msg.querySelectorAll('details').length
+        };
+        timer = setTimeout(() => {
+            observer.disconnect();
+            window.qaResult = result;
+        }, 1000);
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, {subtree:true,childList:true,characterData:true});
+}"""
+
+
+def normalized_prompt(text):
+    """Allow typographic quotes and whitespace normalization by the editor."""
+    if not isinstance(text, str):
+        return ""
+    text = unicodedata.normalize("NFC", text).translate(str.maketrans("‘’“”", '\'\'""'))
+    return " ".join(text.split())
+
+
+class LoginRequired(Exception):
+    pass
+
+
+async def exercise(page, origin, group, batch, gate, output):
+    sent = []
+    arrived = False
+    posted = asyncio.Event()
+    rejected = []
+
+    async def guard(route):
+        req = route.request
+        path = urlsplit(req.url).path
+        if req.method == "POST" and path.endswith("/chat/completions"):
+            body = req.post_data_json
+            if (body.get("model") != MODEL or not str(body.get("chat_id")).startswith("temporary")
+                    or not (body.get("features") or {}).get("web_search")):
+                rejected.append("profile")
+                await route.abort()
+                return
+            messages = body.get("messages") or []
+            if (not messages or normalized_prompt(messages[-1].get("content")) != normalized_prompt(case["prompt"])
+                    or sum(m.get("role") == "user" for m in messages) != len(sent) + 1):
+                rejected.append("history")
+                await route.abort()
+                return
+            sent.append(len(body.get("messages", [])))
+            posted.set()
+        elif req.method == "POST" and "/chats/new" in path:
+            await route.abort()
+            return
+        await route.continue_()
+
+    case = group[0]
+    try:
+        if page.url == "about:blank":
+            await page.goto(f"{origin}/?models={MODEL}&temporary-chat=true",
+                            wait_until="domcontentloaded", timeout=45000)
+        else:
+            await page.evaluate('document.querySelector("#new-chat-button").click()')
+            await page.wait_for_function("!document.querySelector('.user-message')", timeout=7000)
+        await page.wait_for_function("location.pathname === '/auth' || !!document.querySelector('#chat-input[contenteditable=\"true\"]')",
+                                     timeout=25000)
+        if urlsplit(page.url).path == "/auth":
+            raise LoginRequired()
+        box = page.locator("#chat-input")
+        await page.route("**/api/**", guard)
+        for i, case in enumerate(group):
+            await box.fill(case["prompt"], timeout=9000)
+            if normalized_prompt(await box.inner_text()) != normalized_prompt(case["prompt"]):
+                await page.evaluate("""text => {
+                    const el = document.querySelector('#chat-input');
+                    el.focus();
+                    const dt = new DataTransfer();
+                    dt.setData('text/plain', text);
+                    el.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true}));
+                }""", case["prompt"])
+            await page.locator("#send-message-button").wait_for(state="attached", timeout=9000)
+            if i == 0 and gate:
+                arrived = True
+                await asyncio.wait_for(gate.wait(), 120)
+            posted.clear()
+            await page.evaluate(WATCH, i)
+            await page.evaluate('document.querySelector("#send-message-button").click()')
+            await asyncio.wait_for(posted.wait(), 10)
+            await page.wait_for_function("!!window.qaResult", polling=250, timeout=120000)
+            result = await page.evaluate("window.qaResult")
+            if len(sent) != i + 1 or (i and sent[-1] < 3):
+                raise ValueError("unexpected request sequence")
+            answer = result.pop("answer")
+            missing = [s for s in case.get("expect_contains", [])
+                       if s.casefold() not in answer.casefold() and not (s == "|" and result["tables"])]
+            cjk = bool(re.search(r"[\u4e00-\u9fff]", answer)) and not case.get("allow_cjk")
+            row = dict(id=case["id"], batch=batch, messages=sent[-1], chars=len(answer),
+                       missing=missing, unexpected_cjk=cjk, **result)
+            output(row, answer)
+    except Exception as exc:
+        if gate and not arrived:
+            await gate.abort()
+        output(dict(id=case["id"], batch=batch, error=type(exc).__name__, sent=len(sent), rejected=rejected), "")
+        raise
+    finally:
+        await page.unroute("**/api/**", guard)
+
+
+async def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cdp", default="http://127.0.0.1:19224")
+    parser.add_argument("--host", default="192.168.31.10")
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--groups", help="Comma-separated zero-based conversation indices")
+    parser.add_argument("--batch", action="store_true")
+    parser.add_argument("--answers", type=Path, help="Local review file for synthetic answers only")
+    args = parser.parse_args()
+    groups = json.loads(SUITE.read_text())
+    if args.groups:
+        groups = [groups[int(i)] for i in args.groups.split(",")]
+    if not 1 <= args.workers <= 10 or (args.batch and len(groups) > args.workers):
+        parser.error("Use 1–10 workers and at most one group per worker for synchronized batches")
+    def output(row, answer):
+        if args.answers and answer:
+            with args.answers.open("a") as stream:
+                print(json.dumps(dict(id=row["id"], answer=answer), ensure_ascii=False), file=stream)
+        print(json.dumps(row, ensure_ascii=False), flush=True)
+    async with async_playwright() as pw:
+        browser = await pw.chromium.connect_over_cdp(args.cdp)
+        ref = next(p for c in browser.contexts for p in c.pages if urlsplit(p.url).hostname == args.host)
+        origin = await ref.evaluate("location.origin")
+        gate = asyncio.Barrier(len(groups)) if args.batch else None
+        queue = iter(groups)
+        stop = asyncio.Event()
+        ready = asyncio.Lock()
+
+        failed = []
+
+        async def worker():
+            page = None
+            try:
+                for group in queue:
+                    if stop.is_set():
+                        break
+                    if page is None:
+                        async with ready:
+                            if stop.is_set():
+                                break
+                            page = await ref.context.new_page()
+                            await asyncio.sleep(7)
+                    try:
+                        await exercise(page, origin, group, len(groups) if gate else 0, gate, output)
+                    except (BrowserTimeout, asyncio.TimeoutError):
+                        failed.append(group[0]["id"])
+                        if gate:
+                            stop.set()
+                            raise
+                        await page.close()
+                        page = None
+                        continue
+                    except Exception:
+                        stop.set()
+                        raise
+            finally:
+                if page:
+                    await page.close()
+
+        results = await asyncio.gather(*(worker() for _ in range(args.workers)), return_exceptions=True)
+        for result in results:
+            if isinstance(result, Exception):
+                raise SystemExit(type(result).__name__)
+        if failed:
+            raise SystemExit("Incomplete groups: " + ",".join(failed))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

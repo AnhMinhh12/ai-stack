@@ -82,3 +82,25 @@ class PrefetchTests(unittest.IsolatedAsyncioTestCase):
         compact_web_messages(msgs, source_ids={url: 4})
         self.assertEqual(json.loads(msgs[1]["content"]), [{"link": url, "source_id": 4}])
         self.assertEqual(msgs[2]["content"], "source_id=4\nabc def")
+
+
+class FocusTests(unittest.TestCase):
+    def test_compact_relevant_neighbours_without_losing_tail(self):
+        from qwen_chat.context import select_relevant_excerpt
+        filler = 'Background material that is unrelated to this specific lookup.\n' * 400
+        body = filler + 'Release Alpha Beta version announcement.\nApplies from 2026.\n' + filler + 'Final qualification.'
+        result = select_relevant_excerpt(body, 22000, 'Alpha Beta')
+        for expected in ('Alpha Beta', 'Applies from 2026.', 'Final qualification.'):
+            self.assertIn(expected, result)
+        self.assertLess(len(result), 7000)
+        self.assertGreater(len(select_relevant_excerpt(body, 22000, 'unavailable')), 20000)
+
+    def test_output_tools_scoped_and_followup(self):
+        from qwen_chat.tool_selection import offer_output_tools
+        messages = [{"role": "user", "content": "Giải thích cấu tạo CPU"}]
+        self.assertFalse(offer_output_tools(messages))
+        self.assertTrue(offer_output_tools(messages, has_files=True))
+        for text in ("Cho tôi biểu đồ", "Xuất Excel", "Create a chart", "Báo cáo PDF"):
+            self.assertTrue(offer_output_tools([{"role": "user", "content": text},
+                                                {"role": "assistant", "content": "Dùng dữ liệu nào?"},
+                                                {"role": "user", "content": "Tháng trước"}]))

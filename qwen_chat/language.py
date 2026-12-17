@@ -101,16 +101,27 @@ def clean_translated_glosses(text: str) -> str | None:
     return cleaned if cleaned != text and not contains_cjk(cleaned) else None
 
 
+def _cleanup_parts(text: str) -> list[str]:
+    """Split long prose at sentence boundaries without losing original separators."""
+    parts = []
+    for line in text.splitlines(keepends=True):
+        if len(line) > 300 and contains_cjk(line) and not any(mark in line for mark in ("`", "|")):
+            parts.extend(re.split(r"(?<=[.!?])(?=[ \t]+\S)", line))
+        else:
+            parts.append(line)
+    return parts
+
+
 def cleanup_input(text: str) -> str:
-    """Send only affected lines, retaining their order without surrounding whitespace."""
-    return "\n".join(line.strip() for line in text.splitlines() if contains_cjk(line))
+    """Send only affected sentences or short lines in document order."""
+    return "\n".join(part.strip() for part in _cleanup_parts(text) if contains_cjk(part))
 
 
 def merge_cleanup(original: str, candidate: str | None) -> str | None:
-    """Reject misaligned edits and preserve unedited lines and Markdown delimiters."""
+    """Reject misaligned edits and preserve unedited text and Markdown delimiters."""
     if not isinstance(candidate, str) or contains_cjk(candidate):
         return None
-    lines = original.splitlines(keepends=True)
+    lines = _cleanup_parts(original)
     affected = [idx for idx, line in enumerate(lines) if contains_cjk(line)]
     replacements = candidate.strip().splitlines()
     if not affected or len(replacements) != len(affected):

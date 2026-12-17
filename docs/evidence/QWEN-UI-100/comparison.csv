@@ -1,0 +1,13 @@
+version,id,passed,first_content_s,elapsed_s,chars,has_cjk,citation_valid,unsupported_claims,cited_ids,snippet_only_ids,tokens
+before,web_python_facts,True,3.5,6.03,352,False,True,0,1 1,,3012 9283
+before,web_tech_news,True,6.01,14.08,1141,False,True,0,3 3 2 1,,2957 5914
+before,web_weather_hanoi,True,5.99,8.29,273,False,True,0,2 5 4,,2968 9955
+before,ext_write_checklist_qc,True,0.8,12.34,1084,False,True,0,,,2970
+before,ext_write_sop_outline,True,8.87,25.02,1864,False,True,0,,,4210 4270
+before,followup_web,True,7.06,21.3,1801,False,True,0,2 4 8 8 8 2 8 2 2 2 8,,2997 9018
+after,web_python_facts,True,5.04,6.97,260,False,True,0,1 1,,2416 7766
+after,web_tech_news,True,5.53,16.21,1494,False,True,0,3 2 1,,2361 6489
+after,web_weather_hanoi,True,5.36,7.91,278,False,True,0,2 5 4 5 4,,2372 8968
+after,ext_write_checklist_qc,False,0.8,13.54,995,True,True,0,,,2374
+after,ext_write_sop_outline,True,2.84,11.78,1033,False,True,0,,,4263
+after,followup_web,True,9.79,24.56,2054,False,True,0,2 2 4 4 4 4 4 4 10 12,10 12,2401 8388

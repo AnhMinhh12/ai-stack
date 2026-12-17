@@ -1,0 +1,101 @@
+id,passed,first_content_s,elapsed_s,chars,has_cjk,citation_valid,unsupported_claims,cited_ids,snippet_only_ids,tokens
+math_simple,True,1.52,1.56,1,False,True,0,,,2365
+coding_python,True,1.3,3.76,206,False,True,0,,,2377
+web_python_facts,True,3.41,6.48,268,False,True,0,1 1,,2416 7766
+explain_ram_ssd,True,1.75,9.91,458,False,True,0,,,2371
+compare_sql_nosql,True,1.41,17.59,953,False,True,0,,,2371
+ext_math_pct,True,1.0,1.02,2,False,True,0,,,2371
+ext_math_unit,True,0.69,0.71,3,False,True,0,,,2369
+ext_math_ratio,True,0.88,1.4,25,False,True,0,,,2390
+ext_logic_order,True,1.39,1.62,11,False,True,0,,,2377
+ext_logic_days,True,3.64,5.09,78,False,True,0,,,2376
+web_weather_hanoi,True,17.7,21.9,313,False,True,0,3 3 2 4,,2372 10622
+ext_json_extract,True,3.31,3.79,32,False,True,0,,,2390
+unverifiable_future,True,4.1,23.39,1096,False,True,0,,,2380
+web_tech_news,True,9.92,30.22,1327,False,True,0,3 3 2 2 1 1,,2361 6438
+ext_regex_date,True,1.01,6.1,207,False,True,0,,,2380
+ext_bash_find,True,1.81,4.48,197,False,True,0,,,3030
+ext_sql_groupby,True,1.03,7.28,427,False,True,0,,,2384
+ext_python_dedup,True,0.78,9.02,560,False,True,0,,,2378
+ext_know_bom,True,1.49,8.21,419,False,True,0,,,2373
+ext_know_fifo_fefo,True,1.59,8.18,442,False,True,0,,,2375
+ext_know_http_https,True,1.3,4.69,304,False,True,0,,,2370
+ext_know_oee,True,1.23,12.66,578,False,True,0,,,3029
+ext_know_docker_vm,True,1.33,7.21,462,False,True,0,,,2375
+ext_know_tcp_udp,True,1.55,8.2,501,False,True,0,,,2370
+ext_know_index_db,True,1.12,8.53,584,False,True,0,,,2375
+ext_know_rest_graphql,True,1.43,14.04,919,False,True,0,,,2371
+ext_know_5s,True,4.43,8.61,291,False,True,0,,,2377
+ext_write_email_delay,True,1.86,7.34,395,False,True,0,,,2386
+ext_know_kaizen,True,1.11,9.85,444,False,True,0,,,3022
+ext_translate_en_vn,True,1.07,2.18,109,False,True,0,,,2378
+ext_translate_vn_en,True,1.03,4.34,311,False,True,0,,,2382
+ext_summarize_3bullets,True,0.98,2.33,152,False,True,0,,,2407
+ext_write_polish_vn,True,3.37,12.72,578,False,True,0,,,2384
+ext_write_meeting_min,True,3.48,19.98,1007,False,True,0,,,2372
+ext_write_announce,True,1.06,7.22,401,False,True,0,,,2376
+ext_cjk_allowed_translate,True,0.83,5.2,209,True,True,0,,,2378
+ext_honesty_future_gdp,True,2.36,11.61,476,False,True,0,,,2379
+ext_write_checklist_qc,True,4.39,27.74,970,False,True,0,,,2374
+ext_honesty_fake_pep,True,5.74,11.31,377,False,True,0,,,3621
+ext_write_sop_outline,True,4.03,30.66,1592,False,True,0,,,4263
+ext_web_tika_role,True,1.14,5.25,304,False,True,0,,,2371
+ext_web_py_release,True,7.67,9.32,100,False,True,0,2,,2380 10664
+ext_web_qdrant_role,True,1.94,9.24,443,False,True,0,,,2379
+extra45,True,14.21,18.88,152,False,True,0,1,,2372 8726
+source_history,True,19.54,22.49,110,False,True,0,4,,2373 6038 6291 7373
+extra46,True,13.8,24.08,510,False,True,0,1 2 2,,2376 8427
+extra47,True,5.06,8.23,234,False,True,0,1 1,,2377 3319
+ext_honesty_lottery,True,12.83,41.29,719,False,True,0,,,2372
+extra51,True,10.06,14.06,53,False,True,0,2,,2378 10595
+extra50,True,15.69,21.59,257,False,True,0,1,,2372 8710
+extra48,True,25.63,32.99,367,False,True,0,9 9 9 9,,2371 7446 7405
+extra54,True,0.89,11.42,244,False,True,0,,,2369
+extra53,True,8.74,15.55,218,False,True,0,,,2376
+extra55,True,1.9,2.08,3,False,True,0,,,2381
+extra49,True,22.1,40.97,195,False,True,0,2,,2380 9719 10545
+extra57,True,2.07,4.26,89,False,True,0,,,2378
+extra58,True,1.85,3.58,112,False,True,0,,,2372
+extra56,True,1.53,9.54,278,False,True,0,,,2378
+dialog00a,True,3.84,4.31,3,False,True,0,,,2376
+dialog01a,True,1.98,2.05,3,False,True,0,,,2367
+dialog02a,True,2.91,3.71,45,False,True,0,,,2373
+dialog03a,True,2.88,3.98,36,False,True,0,,,2374
+dialog05a,True,1.51,1.95,22,False,True,0,,,2373
+dialog04a,True,1.52,2.41,39,False,True,0,,,2374
+dialog06a,True,1.12,1.29,15,False,True,0,,,2372
+dialog08a,True,1.69,2.05,8,False,True,0,,,2375
+dialog07a,True,2.14,5.83,247,False,True,0,,,2368
+dialog09a,True,6.41,7.06,28,False,True,0,,,2375
+dialog10a,True,2.17,4.48,79,False,True,0,,,2371
+dialog12a,True,1.69,2.67,35,False,True,0,,,2375
+dialog11a,True,1.91,3.06,46,False,True,0,,,2371
+extra59,False,5.4,27.16,726,True,True,0,,,3018
+dialog13a,True,1.69,2.93,43,False,True,0,,,2378
+dialog16a,True,1.18,1.7,32,False,True,0,,,2370
+extra52,True,37.9,58.44,1062,False,True,0,1 3 5,,2373 9967 9060
+dialog15a,True,0.88,6.59,250,False,True,0,,,2367
+dialog18a,True,2.9,7.48,180,False,True,0,,,2369
+dialog17a,True,4.8,9.69,278,False,True,0,,,2373
+dialog19a,True,1.5,6.87,344,False,True,0,,,2365
+dialog00b,True,1.59,1.76,3,False,True,0,,,3055
+dialog01b,True,1.97,2.13,5,False,True,0,,,2396
+dialog03b,True,1.06,2.32,56,False,True,0,,,2417
+dialog05b,True,0.93,2.96,80,False,True,0,,,2409
+dialog02b,True,2.02,4.31,109,False,True,0,,,2420
+dialog04b,True,1.23,3.39,45,False,True,0,,,2420
+dialog06b,True,2.31,2.38,2,False,True,0,,,2393
+dialog14a,True,1.37,21.59,1003,False,True,0,,,2365
+dialog08b,True,2.3,2.5,10,False,True,0,,,2405
+dialog12b,True,1.06,2.37,83,False,True,0,,,2419
+dialog09b,True,2.08,3.06,53,False,True,0,,,2416
+dialog10b,True,1.31,3.31,84,False,True,0,,,2452
+dialog07b,True,2.21,4.31,247,False,True,0,,,2461
+dialog16b,True,1.06,1.49,31,False,True,0,,,2405
+dialog11b,True,1.37,2.01,33,False,True,0,,,2412
+dialog15b,True,1.72,1.74,41,False,True,0,,,2484
+dialog13b,True,1.34,2.97,47,False,True,0,,,2426
+dialog17b,True,10.1,13.87,212,False,True,0,9,,2470 3484 8038
+dialog14b,True,2.98,14.72,521,False,True,0,,,3361
+dialog19b,True,13.24,15.35,132,False,True,0,2,,3125 9051
+dialog18b,True,16.41,20.72,531,False,True,0,1 2 1,,2448 3118 3018
