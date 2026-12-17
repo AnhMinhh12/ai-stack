@@ -251,3 +251,85 @@ async def run(model_id, event_emitter, save_current_response_stream):
         for bad in (fixed.replace("12", "13"), fixed.replace("[1]", "[2]"), fixed.splitlines()[0],
                     fixed.replace("Tốc độ", "https://example.net"), raw, None):
             self.assertIsNone(merge_cleanup(raw, bad))
+
+        gloss_raw = "Cạnh tranh về 海军 (hải quân) và **Rủi ro核 (Hạt nhân):** mức 1."
+        gloss_fixed = "Cạnh tranh về hải quân và **Rủi ro hạt nhân:** mức 1."
+        self.assertEqual(merge_cleanup(gloss_raw, gloss_fixed), gloss_fixed)
+        self.assertIsNone(merge_cleanup(gloss_raw, gloss_fixed.replace("1.", "2.")))
+
+    def test_short_multiturn_followup_keeps_default_reasoning(self):
+        cited_followup = {
+            "messages": [
+                {"role": "user", "content": "bé lớp 2 thi TIMO 2026-2027 được 56 điểm đạt giải gì"},
+                {"role": "assistant", "content": "Chưa rõ vòng thi [1]."},
+                {"role": "user", "content": "vòng quốc gia"},
+            ]
+        }
+        self.assertIsNone(configure_text_latency(cited_followup, has_files=False, has_knowledge=False))
+        self.assertNotIn("chat_template_kwargs", cited_followup)
+
+        question_followup = {
+            "messages": [
+                {"role": "user", "content": "Giải thích RAM"},
+                {"role": "assistant", "content": "RAM là bộ nhớ tạm."},
+                {"role": "user", "content": "còn SSD thì sao?"},
+            ]
+        }
+        self.assertIsNone(configure_text_latency(question_followup, has_files=False, has_knowledge=False))
+
+        casual_followup = {
+            "messages": [
+                {"role": "user", "content": "Xin chào"},
+                {"role": "assistant", "content": "Chào bạn!"},
+                {"role": "user", "content": "cảm ơn bạn"},
+            ]
+        }
+        self.assertTrue(configure_text_latency(casual_followup, has_files=False, has_knowledge=False))
+        self.assertEqual(casual_followup["chat_template_kwargs"]["reasoning_effort"], "none")
+
+        long_followup = {
+            "messages": [
+                {"role": "user", "content": "Xin chào"},
+                {"role": "assistant", "content": "Chào bạn"},
+                {"role": "user", "content": "Hãy phân tích chi tiết giúp tôi sự khác nhau giữa PostgreSQL và MySQL về mặt hiệu năng ghi, khóa giao dịch và sao lưu dữ liệu."},
+            ]
+        }
+        self.assertTrue(configure_text_latency(long_followup, has_files=False, has_knowledge=False))
+        self.assertEqual(long_followup["chat_template_kwargs"]["reasoning_effort"], "none")
+
+    def test_context_query_and_table_passage_grouping(self):
+        from qwen_chat.context import build_context_query, select_relevant_excerpt
+        msgs = [
+            {"role": "user", "content": "bé lớp 2 thi timo 2026-2027 được 56 điểm"},
+            {"role": "assistant", "content": "Bạn hỏi vòng nào?"},
+            {"role": "user", "content": "vòng quốc gia"},
+        ]
+        self.assertIn("timo", build_context_query(msgs).lower())
+        self.assertIn("vòng quốc gia", build_context_query(msgs).lower())
+
+        table_text = "\n".join([
+            "Giới thiệu chung về kỳ thi rất dài " + ("abc " * 60),
+            "Khối", "Vàng", "Bạc", "Đồng",
+            "Lớp 1", "80", "60", "24",
+            "Lớp 2", "76", "56", "24",
+            "Kết luận chung " + ("xyz " * 60),
+        ])
+        excerpt = select_relevant_excerpt(table_text, 220, "lớp 2 56 điểm")
+        self.assertIn("Lớp 2", excerpt)
+        self.assertIn("56", excerpt)
+        self.assertIn("Bạc", excerpt)
+
+    def test_flattened_html_table_extraction(self):
+        import importlib.util
+        from qwen_chat.web import html_to_readable_text
+        if importlib.util.find_spec("bs4") is None:
+            return
+        html = (
+            "<html><body><nav>Menu</nav><main><h1>Bảng điểm</h1>"
+            "<table><tr><th>Khối</th><th>Vàng</th><th>Bạc</th></tr>"
+            "<tr><td>Lớp 2</td><td>76</td><td>56</td></tr></table></main></body></html>"
+        )
+        text = html_to_readable_text(html)
+        self.assertIn("Khối | Vàng | Bạc", text)
+        self.assertIn("Lớp 2 | 76 | 56", text)
+        self.assertNotIn("Menu", text)

@@ -285,6 +285,77 @@ def search_cache_key(user_id, query, limit, backend, domains):
     return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
 
 
+def html_to_readable_text(data: bytes | str) -> str:
+    """Convert HTML to clean text while preserving tables as pipe-separated rows."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(data, "lxml" if isinstance(data, (bytes, bytearray)) else "html.parser")
+    for node in soup.select("script,style,nav,footer,aside,noscript,svg"):
+        node.decompose()
+    for table in soup.find_all("table"):
+        lines = []
+        for tr in table.find_all("tr"):
+            cells = [" ".join(td.get_text(" ", strip=True).split()) for td in tr.find_all(["th", "td"])]
+            if any(cells):
+                lines.append(" | ".join(cells))
+        if lines:
+            table.replace_with(soup.new_string("\n" + "\n".join(lines) + "\n"))
+    candidates = [el for el in soup.find_all(["article", "main"]) if len(el.get_text(strip=True)) >= 300]
+    root = max(candidates, key=lambda el: len(el.get_text(strip=True))) if candidates else (soup.body or soup)
+    raw = root.get_text("\n", strip=True)
+    return "\n".join(" ".join(line.split()) for line in raw.splitlines() if line.strip())
+
+
+async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> str | None:
+    """Fetch an HTML page once with SSRF checks, preserving table/block separators.
+
+    Returns None for non-HTML responses (e.g. PDF/JSON) or errors so callers can
+    fall back to Open WebUI's default fetch_url without duplicating HTML downloads.
+    """
+    if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+        return None
+    from qwen_chat.cache import ARTICLE_CACHE, ARTICLE_TTL_SECONDS
+
+    cache_key = f"readable:{url}"
+    cached = ARTICLE_CACHE.get(cache_key)
+    if cached:
+        return cached
+    try:
+        from open_webui.models.config import Config
+        from open_webui.retrieval.web.utils import get_ssrf_safe_requests_session, validate_url
+
+        max_chars = await Config.get("web.fetch.max_content_length")
+
+        def _load() -> str | None:
+            validate_url(url)
+            with get_ssrf_safe_requests_session(store_cookies=False) as session:
+                with session.get(url, timeout=(2, 5), stream=True, allow_redirects=True) as resp:
+                    if resp.status_code != 200:
+                        return None
+                    ctype = (resp.headers.get("content-type") or "").lower()
+                    if ctype and "html" not in ctype and "xml" not in ctype:
+                        return None
+                    data = bytearray()
+                    for chunk in resp.iter_content(32768):
+                        data.extend(chunk)
+                        if len(data) > maximum:
+                            break
+                    text = html_to_readable_text(bytes(data))
+                    if len(text) < 200:
+                        return None
+                    if max_chars and max_chars > 0 and len(text) > max_chars:
+                        text = text[:max_chars] + "\n\n[Content truncated...]"
+                    return text
+
+        text = await asyncio.wait_for(asyncio.to_thread(_load), timeout=6)
+        if text:
+            ARTICLE_CACHE.set(cache_key, text, ARTICLE_TTL_SECONDS)
+        return text
+    except Exception as exc:
+        log.warning("Readable page fetch skipped (%s)", type(exc).__name__)
+        return None
+
+
 def plan_web_reads(calls, results, tools, *, approval_mode, make_id):
     """Expand a search-only batch into at most one article per host, in rank order."""
     from itertools import zip_longest

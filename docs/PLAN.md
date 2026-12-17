@@ -1,5 +1,34 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 17/12/2026 — Xử lý lỗi tra web/bảng HTML, follow-up ngắn, CJK cleanup và lượt lạnh RSS (`Qwen – Hỏi đáp`)
+
+- **Nguyên nhân từ log & phản hồi người dùng (10:07–10:23, đều chạy trước khi bật 32k + MTP lúc ~10:28):**
+  - *Tra cứu điểm chuẩn/bảng không ra kết quả (ca TIMO 2026–2027 lớp 2 — 56 điểm):*
+    1. `backend-patches/middleware.py` tắt `tools` ngay sau `qwen_web_iterations >= 2` và `read_count >= 2` kể cả khi vòng 2 vừa gọi `search_web` tìm link mới (nên model không kịp `fetch_url` bài mới tìm được).
+    2. `qwen_chat/tool_selection.py` (`configure_text_latency`) ép `reasoning_effort=none` cho cả follow-up rất ngắn nhiều lượt (`"vòng quốc gia"`), khiến model bỏ qua `search_web`, tự xưng Alibaba và bịa sai TIMO thành "Olympic Tin học".
+    3. `SafeWebBaseLoader` của Open WebUI gọi `soup.get_text()` không có dấu phân cách, dính cứng mọi bảng HTML thành chuỗi liền (`Lớp 2100765620—` thay vì `Lớp 2 | 100 | 76 | 56 | 20 | —`).
+    4. `qwen_chat/context.py` (`select_relevant_excerpt`) tách từng dòng và chấm điểm độc lập nên giữ các đoạn văn lặp lại từ khóa tiêu đề nhưng bỏ rơi block bảng số liệu nằm ngay bên dưới.
+  - *Trả lời lâu & lỗi 400 vượt 16k:* Toàn bộ lượt báo chậm (59,9–70,45 s cho 1.508–1.823 token, trong đó lượt kèm ảnh có `reasoning_tokens=752`) và 3 lỗi 400 (`21.890–22.691` token) diễn ra trước khi bật `--max-model-len 32768` + MTP.
+  - *CJK cleanup trễ 3,5–6,3 s mà vẫn sót chữ Hán:* Các lượt dài sinh cụm chữ Hán kèm chú thích trong ngoặc (vd. `海军 (hải quân)`); `merge_cleanup` bắt buộc giữ nguyên ngoặc gốc nên từ chối toàn bộ bản sửa (và không ghi log).
+- **Thay đổi (chỉ phạm vi `Qwen – Hỏi đáp`, không sửa ERP hay GPT):**
+  - `backend-patches/middleware.py`: chỉ early-stop sau vòng 2 khi toàn bộ tool call vòng hiện tại là `fetch_url`; truyền ngữ cảnh truy vấn bằng `build_context_query`; nối fallback `fetch_readable_page` khi `is_flattened_text(text)` trong `fetch_for_qwen`; thêm log khi `merge_cleanup` từ chối ứng viên.
+  - `qwen_chat/tool_selection.py`: giữ `reasoning_effort` mặc định cho follow-up ngắn nhiều lượt (`≤ 80` ký tự hoặc `≤ 10` từ).
+  - `qwen_chat/web.py`: thêm `is_flattened_text`, `html_to_readable_text` (giữ bảng dạng `|`, chọn `<article>`/`<main>` nhiều nội dung nhất, không xóa `[hidden]` do Next.js RSC bọc payload) và `fetch_readable_page` (giữ SSRF check + cache `ARTICLE_CACHE`).
+  - `qwen_chat/context.py`: thêm `build_context_query`; gom dòng bảng (`" | "`) và dòng ngắn không kết thúc dấu câu trong `_split_passages`; khi chọn passage đạt điểm cao, kéo theo block bảng liền kề `idx + 1`.
+  - `qwen_chat/language.py`: mở rộng `merge_cleanup` chấp nhận dọn cụm `汉字 (nghĩa tiếng Việt)` nhưng vẫn khóa chặt chữ số, URL, trích dẫn `[số]` và ký tự Markdown.
+  - `qwen_chat/news.py`: `read_feed` gọi `validate_url` 1 lần theo từng host duy nhất thay vì 10 lần tuần tự.
+  - `README.md`: cập nhật dòng 13 khớp 4 báo công nghệ trong `qwen_chat/feeds.json`.
+  - `tests/test_chat_latency.py`: thêm test hồi quy cho `merge_cleanup` (cụm kèm ngoặc), follow-up ngắn, `build_context_query` + gom bảng, và `is_flattened_text`/`html_to_readable_text`.
+- **Kiểm chứng:**
+  - Unit test Qwen/latency: **62/62 đạt** (`1 skipped`). `generate_erp_grants.py --check`: **7/7 OK**.
+  - Đã `docker compose restart open-webui` (`healthy`), khớp SHA256 các file sửa.
+  - **RSS cold-start** (sau warm import): **8 bài / 0,35 s**, đủ 4 báo (`vnexpress.net`, `thanhnien.vn`, `dantri.com.vn`, `genk.vn`), `0` `TimeoutError`.
+  - **Vision sau MTP** (ảnh tổng hợp): `HTTP 200` / **2,37 s**, đọc chính xác từng ký tự (`reasoning_tokens=59`), log `vllm` không có lỗi/OOM.
+  - **TIMO follow-up live** (`"vòng quốc gia"`): **21,85 s**, trả lời chính xác **giải Bạc** (`100 – 76 – 56 – 20`), có trích dẫn `[1][9]`, `0` CJK, `0` bịa sai.
+  - **ERP live smoke sau MTP** (`UI-PUR-01`): **`PASS` (`answered`, `12,67 s`)**. Chưa chạy full `suite-v1-36.json` sau MTP (sẽ chạy khi cần). RAM `free -h`: `94 GiB used / 26 GiB available`, swap `6,1 GiB / 15 GiB`.
+- **Còn mở:** test cũ `tests/test_erp_incident_changes.py:62` (chờ xác nhận chủ repo để tính thêm `htmp_docs_pipe.py`); chạy full 36 ca ERP baseline sau MTP nếu cần chốt số liệu; và xác nhận `qwen4-35b-a3b` đã có `{{CURRENT_DATE}}` ở system prompt (nhưng chưa có `{{CURRENT_TIME}}` nên vẫn giữ `get_current_timestamp`).
+- *Dọn dẹp bổ sung cùng ngày:* Đổi `fetch_for_qwen` gọi `fetch_readable_page` **trước** (bỏ `is_flattened_text` và bỏ tải HTTP lần 2, chỉ fallback `original_fetch` khi non-HTML/lỗi, tôn trọng `web.fetch.max_content_length`); siết `configure_text_latency` chỉ giữ `low` cho follow-up ngắn khi lượt trước có trích dẫn `[số]`, có tool hoặc câu hỏi `?` (giữ `none` cho câu xả giao ngắn).
+
 ## 17/12/2026 — Nâng context vLLM lên 32.768 và bật Speculative Decoding (MTP)
 
 - Đợt test nhiều người dùng (09:57–10:19, 15 lượt Qwen hoàn tất) phát hiện **3 lỗi HTTP 400** vượt `--max-model-len 16384` (prompt `21.736–22.691` token), và các lượt sinh dài 1.500–2.300 token mất 60–105 s do trần decode **~27 token/s** trên GB10.

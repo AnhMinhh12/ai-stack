@@ -107,9 +107,11 @@ def merge_cleanup(original: str, candidate: str | None) -> str | None:
     for idx, replacement in zip(affected, replacements):
         old = lines[idx].strip()
         new = replacement.strip()
-        # Only allow replacing the Han spans. Never accept extra numbers, URLs or links.
-        chunks = re.split(r"[\u4e00-\u9fff]+", old)
-        pattern = r"[A-Za-zÀ-ỹ\s'’-]{1,120}".join(re.escape(part) for part in chunks)
+        # Only allow replacing the Han spans (plus an optional adjacent parenthetical
+        # Vietnamese gloss like "海军 (hải quân)" -> "hải quân"). Never accept extra
+        # digits, URLs, citations or Markdown delimiters.
+        chunks = re.split(r"[\u4e00-\u9fff]+(?:\s*\([^()\d|*\[\]{}:/#]{1,80}\))?", old)
+        pattern = r"[A-Za-zÀ-ỹ\s'’(),;-]{1,160}".join(re.escape(part) for part in chunks)
         if not new or not re.fullmatch(pattern, new):
             return None
         lines[idx] = lines[idx].replace(old, new, 1)

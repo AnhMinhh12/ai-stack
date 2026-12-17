@@ -90,9 +90,24 @@ def read_feed(feed, today, domains):
             RSS_CACHE.set(cache_key, [dict(r) for r in rows[:20]], RSS_FEED_TTL_SECONDS)
     if domains:
         rows = get_filtered_results(rows, domains)
+    # All RSS links already share the feed's HTTPS netloc (enforced by dated_rows).
+    # Validate the feed host once instead of running up to 10 sequential DNS checks
+    # on a cold start, which frequently exceeded the 4s feed timeout.
+    feed_netloc = urlsplit(feed).netloc
+    validated_hosts: set[str] = set()
+    if rows:
+        validate_url(feed)
+        validated_hosts.add(feed_netloc)
+    safe_rows = []
     for row in rows[:10]:
-        validate_url(row['link'])
-    return rows[:10]
+        parts = urlsplit(row['link'])
+        if parts.scheme != 'https' or not parts.netloc or parts.username is not None:
+            continue
+        if parts.netloc not in validated_hosts:
+            validate_url(row['link'])
+            validated_hosts.add(parts.netloc)
+        safe_rows.append(row)
+    return safe_rows
 
 
 def extract(data):

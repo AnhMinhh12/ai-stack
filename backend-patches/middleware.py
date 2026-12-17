@@ -3250,6 +3250,11 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         article = await news.fetch(kwargs.get('url'))
                         if article:
                             return article
+                        from qwen_chat.web import fetch_readable_page
+
+                        readable = await fetch_readable_page(kwargs.get('url'))
+                        if readable:
+                            return readable
                         try:
                             text = await asyncio.wait_for(original_fetch(**kwargs), timeout=10)
                         except asyncio.TimeoutError:
@@ -6281,12 +6286,16 @@ async def streaming_chat_response_handler(response, ctx):
                                     message['content'] = ''.join(text_parts)
 
                             if model_id == 'qwen4-35b-a3b':
-                                from qwen_chat.context import count_successful_fetches, apply_web_budget
+                                from qwen_chat.context import (
+                                    apply_web_budget,
+                                    build_context_query,
+                                    count_successful_fetches,
+                                )
 
                                 compact_qwen_web_messages(
                                     tool_messages,
                                     source_ids=qwen_web_ids,
-                                    query=user_message,
+                                    query=build_context_query(form_data.get('messages') or [], user_message),
                                 )
                                 read_count = count_successful_fetches(tool_messages)
                                 if metadata.get('qwen_fast_text') and qwen_web_ids and read_count:
@@ -6295,7 +6304,7 @@ async def streaming_chat_response_handler(response, ctx):
                                     qwen_web_iterations >= 2
                                     and read_count >= 2
                                     and all(
-                                        tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
+                                        tc.get('function', {}).get('name') == 'fetch_url'
                                         for tc in response_tool_calls
                                     )
                                 ):
@@ -6650,6 +6659,11 @@ async def streaming_chat_response_handler(response, ctx):
                                 output[msg_idx]['content'][part_idx]['text'] = cleaned_text
                                 content_parts[:] = [cleaned_text]
                                 log.info('Qwen CJK guard cleaned accidental CJK characters in final response')
+                            else:
+                                log.info(
+                                    'Qwen CJK guard rejected cleanup candidate (lines=%d)',
+                                    len(affected_text.splitlines()),
+                                )
                     except Exception as cjk_exc:
                         log.warning('Qwen CJK guard skipped due to error: %s', cjk_exc)
 

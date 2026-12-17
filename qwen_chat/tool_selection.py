@@ -155,13 +155,31 @@ def configure_text_latency(body, *, has_files, has_knowledge):
     """Use Qwen4 direct decoding for text, respecting explicit inference options."""
     if has_files or has_knowledge or os.getenv("QWEN_FAST_TEXT", "1") != "1":
         return
-    if any(isinstance(m.get("content"), list) for m in body.get("messages", [])):
+    messages = body.get("messages") or []
+    if any(isinstance(m.get("content"), list) for m in messages):
         return
     if "reasoning_effort" in body or "reasoning" in body or "thinking_token_budget" in body:
         return
     options = body.get("chat_template_kwargs") or {}
     if not isinstance(options, dict) or "enable_thinking" in options or "reasoning_effort" in options:
         return
+    # Keep default reasoning on short multi-turn follow-ups that actually depend
+    # on prior lookup/clarification (citations, tool turns, or an open question),
+    # leaving casual short replies (e.g. "cảm ơn") on direct decoding.
+    prev_assistant = next(
+        (m for m in reversed(messages) if m.get("role") == "assistant"), None
+    )
+    if prev_assistant is not None:
+        latest_user = ""
+        for m in reversed(messages):
+            if m.get("role") == "user" and isinstance(m.get("content"), str):
+                latest_user = m["content"].strip()
+                break
+        if latest_user and (len(latest_user) <= 80 or len(latest_user.split()) <= 10):
+            prev_text = (prev_assistant.get("content") or "").strip() if isinstance(prev_assistant.get("content"), str) else ""
+            has_tool_history = any(m.get("role") == "tool" or m.get("tool_calls") for m in messages)
+            if has_tool_history or bool(re.search(r"\[\d+\]", prev_text)) or prev_text.endswith("?") or latest_user.endswith("?"):
+                return
     body["chat_template_kwargs"] = {"reasoning_effort": "none", **options}
     return True
 

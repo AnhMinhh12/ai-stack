@@ -55,6 +55,38 @@ def _tokenize(text: str) -> set[str]:
     return tokens
 
 
+def build_context_query(messages: Iterable[dict], latest: str | None = None, *, short_limit: int = 80) -> str:
+    """Include the preceding user turn when the latest follow-up is very short."""
+    user_texts: list[str] = []
+    for msg in messages:
+        if msg.get("role") != "user":
+            continue
+        content = msg.get("content")
+        if isinstance(content, str):
+            text = content.strip()
+        elif isinstance(content, list):
+            text = " ".join(
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict) and part.get("type") == "text"
+            ).strip()
+        else:
+            text = ""
+        if text:
+            user_texts.append(text)
+    current = (latest if latest is not None else (user_texts[-1] if user_texts else "")).strip()
+    if not current or len(current) > short_limit:
+        return current
+    prev = ""
+    for text in reversed(user_texts):
+        if text != current:
+            prev = text
+            break
+    if not prev:
+        return current
+    return f"{prev[:300]} {current}".strip()
+
+
 def _split_passages(body: str, chunk_size: int = 500) -> list[str]:
     """Split article body into clean paragraphs or sentence-aligned chunks."""
     raw_paragraphs = [
@@ -65,8 +97,33 @@ def _split_passages(body: str, chunk_size: int = 500) -> list[str]:
     if not raw_paragraphs:
         return []
 
-    passages: list[str] = []
+    # Merge consecutive table rows (" | ") or very short non-sentence lines
+    # (e.g. cells/labels extracted one-per-line) so headers stay attached to rows.
+    merged: list[str] = []
+    buf: list[str] = []
+    buf_len = 0
     for para in raw_paragraphs:
+        is_short_or_table = (" | " in para) or (len(para) <= 40 and not para.endswith((".", "!", "?")))
+        if is_short_or_table:
+            add_len = len(para) + (1 if buf else 0)
+            if buf and buf_len + add_len > chunk_size:
+                merged.append("\n".join(buf))
+                buf = [para]
+                buf_len = len(para)
+            else:
+                buf.append(para)
+                buf_len += add_len
+        else:
+            if buf:
+                merged.append("\n".join(buf))
+                buf = []
+                buf_len = 0
+            merged.append(para)
+    if buf:
+        merged.append("\n".join(buf))
+
+    passages: list[str] = []
+    for para in merged:
         if len(para) <= chunk_size:
             passages.append(para)
             continue
@@ -150,11 +207,13 @@ def select_relevant_excerpt(text: str, max_chars: int, query: str = "") -> str:
         # Reserve lead passage if it fits within 30% of available budget for context.
         if len(passages[0]) <= int(available * 0.3):
             try_add(0)
-        # Pick highest-scoring passages first (preferring later/body hits over boilerplate).
+        # Pick highest-scoring passages first; when a selected passage introduces
+        # a data table immediately following it, pull the table in alongside it.
         for score, idx in sorted(scored, key=lambda item: (-item[0], item[1])):
             if score <= 0:
                 break
-            try_add(idx)
+            if try_add(idx) and idx + 1 < len(passages) and " | " in passages[idx + 1]:
+                try_add(idx + 1)
         # Fill remaining room with surrounding context in document order.
         for idx in range(len(passages)):
             if used >= available:
