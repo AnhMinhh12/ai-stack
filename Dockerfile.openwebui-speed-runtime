@@ -15,7 +15,7 @@ FROM ${NODE_IMAGE} AS frontend
 ARG OPENWEBUI_SOURCE_REV=d3e8bf3405e848cfba377814d0aa7ba7290e414d
 ARG BUILD_HASH
 WORKDIR /src
-RUN apk add --no-cache git perl && \
+RUN apk add --no-cache git perl python3 && \
     git init && \
     git remote add origin https://github.com/open-webui/open-webui.git && \
     git fetch --depth 1 origin "$OPENWEBUI_SOURCE_REV" && \
@@ -24,13 +24,17 @@ RUN apk add --no-cache git perl && \
 COPY scripts/patch_openwebui_speed_selector.pl /tmp/patch_openwebui_speed_selector.pl
 COPY scripts/patch_openwebui_branding.pl /tmp/patch_openwebui_branding.pl
 COPY scripts/patch_openwebui_erp_scroll.pl /tmp/patch_openwebui_erp_scroll.pl
+COPY scripts/patch_openwebui_employee_login.py /tmp/patch_openwebui_employee_login.py
+COPY scripts/patch_openwebui_htmp_ui.py /tmp/patch_openwebui_htmp_ui.py
 COPY assets/htmp-logo.png /tmp/htmp-logo.png
 RUN selector="$(find src -type f -path '*ModelSelector.svelte' | head -n 1)" && \
     test -n "$selector" && \
     test "$(find src -type f -path '*ModelSelector.svelte' | wc -l)" = 1 && \
     perl /tmp/patch_openwebui_speed_selector.pl "$selector" && \
     perl /tmp/patch_openwebui_branding.pl /tmp/htmp-logo.png && \
-    perl /tmp/patch_openwebui_erp_scroll.pl src/lib/components/chat/Chat.svelte
+    perl /tmp/patch_openwebui_erp_scroll.pl src/lib/components/chat/Chat.svelte && \
+    python3 /tmp/patch_openwebui_employee_login.py src/routes/auth/+page.svelte && \
+    python3 /tmp/patch_openwebui_htmp_ui.py /src
 ENV NODE_OPTIONS=--max-old-space-size=8192
 RUN npm ci --force
 ENV APP_BUILD_HASH=$BUILD_HASH

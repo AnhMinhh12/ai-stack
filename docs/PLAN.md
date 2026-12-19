@@ -1,5 +1,14 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 19/12/2026 — Gỡ bỏ hoàn toàn bind-mount frontend compiled (`ui-patches/`), chuyển về build sạch 100% từ source
+
+- **Nguyên nhân:** `docker-compose.yml` trước đây bind-mount cứng 5 file compiled (`index.html`, `2.Czbv28Xq.js`, `Cskhiuvj.js`, `D5GoHi-U.js`, `DoNOBSZH.js`) vào `/app/build/`, khiến mọi lần build lại `Dockerfile.openwebui-speed-runtime` từ source bị lệch hash JS (`404`) và treo màn hình splash.
+- **Thay đổi:**
+  - Quét đối chiếu toàn bộ 5 file compiled và chuyển toàn bộ tùy biến UI (65 chuỗi Việt hóa `vi-VN/translation.json`, đăng nhập mã nhân viên qua [patch_openwebui_employee_login.py](../scripts/patch_openwebui_employee_login.py), sự kiện `htmp-chat-start`/`htmp-chat-finish` trong `Chat.svelte`, CSS bảng/thinking, đồng bộ dark/light `erp:theme`, `bulk-chat-delete.js`, tiêu đề `HTMP AI Chat`) vào [patch_openwebui_htmp_ui.py](../scripts/patch_openwebui_htmp_ui.py) chạy trước `npm run build` trong [Dockerfile.openwebui-speed-runtime](../Dockerfile.openwebui-speed-runtime).
+  - Gỡ bỏ cả 5 dòng bind-mount `/app/build/...` khỏi [docker-compose.yml](../docker-compose.yml) (giữ lại 3 file static độc lập `bulk-chat-delete.js`, `chart.umd.min.js`, `custom.css`).
+  - Build sạch từ `Dockerfile.openwebui-speed-runtime` (có sẵn `matplotlib==3.10.1` + `LibreOffice`), push digest `127.0.0.1:5443/ai/open-webui-htmp@sha256:e2f6ce4a72e81df4a1a767241462035ea477207347050b3cbfd9b5f66c3ebc36` vào [release-image.env](../release-image.env) và `.env`, recreate riêng `open-webui`.
+- **Kiểm chứng:** Bên trong `open-webui` xác nhận **47/47** asset `/_app/immutable/...` trong `/app/build/index.html` tồn tại (`missing=0`), đầy đủ marker UI HTMP, **0** bind-mount vào `/app/build/`, `matplotlib 3.10.1` + `/usr/bin/soffice` sẵn sàng, `open-webui` `healthy`.
+
 ## 19/12/2026 — Nâng cấp toàn diện Biểu đồ (Matplotlib 200 DPI), Báo cáo doanh nghiệp (Word/Excel/PDF LibreOffice/PPTX 16:9) & Sandbox xuất file tùy biến
 
 - **Lý do:** Bản xuất file và biểu đồ cũ của Qwen dùng Pillow vẽ tay và bố cục bảng mặc định đơn điệu, thiếu công thức Excel, chưa nhúng được biểu đồ vào tài liệu và chưa hỗ trợ xuất file tùy biến từ Python sandbox.
