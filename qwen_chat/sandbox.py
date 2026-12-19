@@ -11,24 +11,32 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-MAX_CODE_CHARS = 8000
+MAX_CODE_CHARS = 12000
 MAX_STDOUT_CHARS = 12000
-SANDBOX_TIMEOUT_SECONDS = 20
-SANDBOX_MAX_MEMORY_BYTES = 1024 * 1024 * 1024  # 1 GiB
+MAX_OUTPUT_FILES = 5
+MAX_OUTPUT_FILE_BYTES = 10 * 1024 * 1024  # 10 MiB
+SANDBOX_TIMEOUT_SECONDS = 25
+SANDBOX_MAX_MEMORY_BYTES = 1536 * 1024 * 1024  # 1.5 GiB
+_ALLOWED_OUTPUT_EXTS = frozenset({".png", ".xlsx", ".docx", ".pptx", ".pdf", ".csv"})
 
 _ALLOWED_IMPORTS = frozenset(
     {
+        "PIL",
         "collections",
         "csv",
         "datetime",
         "decimal",
+        "docx",
         "functools",
+        "io",
         "itertools",
         "json",
         "math",
+        "matplotlib",
         "numpy",
         "openpyxl",
         "pandas",
+        "pptx",
         "re",
         "scipy",
         "statistics",
@@ -128,18 +136,68 @@ import csv, json, math, os, re, resource, statistics, sys
 from pathlib import Path
 
 try:
-    resource.setrlimit(resource.RLIMIT_CPU, (15, 15))
+    resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
 except Exception:
     pass
 try:
-    resource.setrlimit(resource.RLIMIT_AS, (1024 * 1024 * 1024, 1024 * 1024 * 1024))
+    resource.setrlimit(resource.RLIMIT_AS, (1536 * 1024 * 1024, 1536 * 1024 * 1024))
 except Exception:
     pass
 
 manifest_path = Path(sys.argv[1])
 code_path = Path(sys.argv[2])
+output_dir = Path(sys.argv[3])
+output_dir.mkdir(parents=True, exist_ok=True)
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 code = code_path.read_text(encoding="utf-8")
+
+_ALLOWED_EXTS = {".png", ".xlsx", ".docx", ".pptx", ".pdf", ".csv"}
+
+def _safe_out_path(filename, default_ext):
+    raw = Path(str(filename or f"output{default_ext}")).name
+    stem = re.sub(r"[^a-zA-Z0-9._-]+", "-", Path(raw).stem).strip("-._") or "output"
+    ext = Path(raw).suffix.lower() or default_ext
+    if ext not in _ALLOWED_EXTS:
+        ext = default_ext
+    return output_dir / f"{stem[:80]}{ext}"
+
+def save_chart(filename="bieu-do.png", fig=None, dpi=200):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    target = _safe_out_path(filename, ".png")
+    f = fig if fig is not None else plt.gcf()
+    f.savefig(str(target), format="png", dpi=int(dpi), bbox_inches="tight", facecolor="#FFFFFF")
+    plt.close(f)
+    return target.name
+
+def save_excel(data, filename="ket-qua.xlsx"):
+    import pandas as pd
+    target = _safe_out_path(filename, ".xlsx")
+    if hasattr(data, "save") and hasattr(data, "worksheets"):
+        data.save(str(target))
+    elif isinstance(data, dict):
+        with pd.ExcelWriter(str(target), engine="openpyxl") as writer:
+            for sname, df in data.items():
+                df.to_excel(writer, sheet_name=str(sname)[:31], index=False)
+    else:
+        data.to_excel(str(target), index=False)
+    return target.name
+
+def save_csv(df, filename="du-lieu.csv"):
+    target = _safe_out_path(filename, ".csv")
+    df.to_csv(str(target), index=False, encoding="utf-8-sig")
+    return target.name
+
+def save_docx(doc, filename="bao-cao.docx"):
+    target = _safe_out_path(filename, ".docx")
+    doc.save(str(target))
+    return target.name
+
+def save_pptx(prs, filename="trinh-chieu.pptx"):
+    target = _safe_out_path(filename, ".pptx")
+    prs.save(str(target))
+    return target.name
 
 _FILES = manifest["files"]
 ATTACHED_FILES = [
@@ -250,6 +308,13 @@ if not code.strip():
 else:
     import pandas as pd
     import numpy as np
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        plt.rcParams["font.family"] = "DejaVu Sans"
+    except Exception:
+        plt = None
     ns = {
         "__builtins__": __builtins__,
         "ATTACHED_FILES": ATTACHED_FILES,
@@ -261,8 +326,14 @@ else:
         "read_pdf": read_pdf,
         "read_text": read_text,
         "inspect_all_files": inspect_all_files,
+        "save_chart": save_chart,
+        "save_excel": save_excel,
+        "save_csv": save_csv,
+        "save_docx": save_docx,
+        "save_pptx": save_pptx,
         "pd": pd,
         "np": np,
+        "plt": plt,
         "json": json,
         "csv": csv,
         "math": math,
@@ -309,13 +380,14 @@ def run_sandbox_analysis(
     *,
     allowed_root: str | Path | None = None,
     timeout_s: int = SANDBOX_TIMEOUT_SECONDS,
+    allow_empty_files: bool = False,
 ) -> dict[str, Any]:
-    """Execute validated read-only Python analysis in an isolated subprocess."""
+    """Execute validated Python analysis/charting/export in an isolated subprocess."""
     if not is_sandbox_enabled():
         return {"ok": False, "error": "Sandbox phân tích file hiện đang tắt."}
 
     safe_files = _safe_resolved_files(files, allowed_root=allowed_root)
-    if not safe_files:
+    if not safe_files and not (allow_empty_files and code and code.strip()):
         return {
             "ok": False,
             "error": "Không tìm thấy file đính kèm hợp lệ trong phiên chat hiện tại.",
@@ -331,6 +403,8 @@ def run_sandbox_analysis(
         manifest_path = tmp / "manifest.json"
         code_path = tmp / "analysis.py"
         runner_path = tmp / "runner.py"
+        output_dir = tmp / "outputs"
+        output_dir.mkdir(parents=True, exist_ok=True)
 
         manifest_path.write_text(json.dumps({"files": safe_files}, ensure_ascii=False), encoding="utf-8")
         code_path.write_text(code or "", encoding="utf-8")
@@ -340,6 +414,7 @@ def run_sandbox_analysis(
             "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "HOME": tmpdir,
             "TMPDIR": tmpdir,
+            "MPLCONFIGDIR": str(tmp / "mpl"),
             "PYTHONNOUSERSITE": "1",
             "OPENBLAS_NUM_THREADS": "2",
             "OMP_NUM_THREADS": "2",
@@ -347,7 +422,7 @@ def run_sandbox_analysis(
         }
         try:
             proc = subprocess.run(
-                [sys.executable, "-B", str(runner_path), str(manifest_path), str(code_path)],
+                [sys.executable, "-B", str(runner_path), str(manifest_path), str(code_path), str(output_dir)],
                 cwd=tmpdir,
                 env=minimal_env,
                 capture_output=True,
@@ -376,12 +451,35 @@ def run_sandbox_analysis(
                 "files": [{"index": i, "name": f["name"]} for i, f in enumerate(safe_files)],
             }
 
-        return {
+        generated_files: list[dict[str, Any]] = []
+        for out_path in sorted(output_dir.iterdir()):
+            if len(generated_files) >= MAX_OUTPUT_FILES:
+                break
+            if not out_path.is_file():
+                continue
+            ext = out_path.suffix.lower()
+            if ext not in _ALLOWED_OUTPUT_EXTS:
+                continue
+            size = out_path.stat().st_size
+            if size <= 0 or size > MAX_OUTPUT_FILE_BYTES:
+                continue
+            generated_files.append(
+                {
+                    "filename": out_path.name,
+                    "fmt": ext.lstrip("."),
+                    "data": out_path.read_bytes(),
+                }
+            )
+
+        res: dict[str, Any] = {
             "ok": True,
-            "stdout": stdout or "(Không có nội dung in ra — dùng print(...) để xuất kết quả)",
+            "stdout": stdout or ("(Đã xuất file thành công)" if generated_files else "(Không có nội dung in ra — dùng print(...) để xuất kết quả)"),
             "truncated": truncated,
             "files": [{"index": i, "name": f["name"]} for i, f in enumerate(safe_files)],
         }
+        if generated_files:
+            res["generated_files"] = generated_files
+        return res
 
 
 async def resolve_user_attached_files(
@@ -426,12 +524,13 @@ async def resolve_user_attached_files(
 ANALYZE_TOOL_SPEC: dict[str, Any] = {
     "name": "analyze_attached_files",
     "description": (
-        "Chạy mã Python trong sandbox chỉ đọc an toàn để phân tích chính xác các file người dùng đính kèm "
-        "(.xlsx, .csv, .docx, .pdf, .txt, .json). Truyền code='' ở lần đầu để xem danh sách file, tên sheet, "
-        "cột và dữ liệu mẫu; sau đó viết code Python dùng sẵn pd, np, read_excel(0), list_excel_sheets(0), "
-        "read_csv(0), read_docx(0) (trả về dict {'paragraphs': [...], 'tables': [[...]]}), "
-        "read_pdf(0) (trả về list [{'page': 1, 'text': '...'}], chỉ trích xuất text bằng pypdf, không OCR PDF scan ảnh), "
-        "read_text(0) và in kết quả bằng print(...)."
+        "Chạy mã Python trong sandbox cô lập an toàn để phân tích file đính kèm (.xlsx, .csv, .docx, .pdf, .txt, .json) "
+        "HOẶC vẽ biểu đồ Matplotlib / tạo file Excel/Word/PowerPoint tùy biến phức tạp. "
+        "Truyền code='' ở lần đầu khi có file để xem schema; dùng sẵn pd, np, plt (matplotlib), "
+        "read_excel(0), list_excel_sheets(0), read_csv(0), read_docx(0) (dict {'paragraphs', 'tables'}), "
+        "read_pdf(0) (list [{'page', 'text'}], không OCR ảnh scan), read_text(0), "
+        "và các hàm xuất file an toàn: save_chart('ten.png'), save_excel(df_hoac_dict_hoac_wb, 'ten.xlsx'), "
+        "save_csv(df, 'ten.csv'), save_docx(doc, 'ten.docx'), save_pptx(prs, 'ten.pptx')."
     ),
     "parameters": {
         "type": "object",

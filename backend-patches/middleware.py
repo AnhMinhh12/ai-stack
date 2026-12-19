@@ -3121,15 +3121,34 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         run_sandbox_analysis,
                     )
 
-                    if qwen_has_files and is_sandbox_enabled():
+                    if (qwen_has_files or qwen_outputs) and is_sandbox_enabled():
                         async def _qwen_analyze_attached_files(code: str = '', goal: str = ''):
-                            user_files, upload_root = await resolve_user_attached_files(form_data, metadata, user.id)
+                            user_files, upload_root = (
+                                await resolve_user_attached_files(form_data, metadata, user.id)
+                                if qwen_has_files
+                                else ([], None)
+                            )
                             res = await asyncio.to_thread(
                                 run_sandbox_analysis,
                                 user_files,
                                 code,
                                 allowed_root=upload_root,
+                                allow_empty_files=bool(qwen_outputs),
                             )
+                            generated = res.pop('generated_files', None) or []
+                            if generated:
+                                from qwen_chat.reports import save_generated_file_for_user
+                                saved_outputs = []
+                                for item in generated:
+                                    saved_outputs.append(
+                                        await save_generated_file_for_user(
+                                            user_id=user.id,
+                                            data=item['data'],
+                                            filename=item['filename'],
+                                            fmt=item['fmt'],
+                                        )
+                                    )
+                                res['outputs'] = saved_outputs
                             return json.dumps(res, ensure_ascii=False)
 
                         builtin_tools['analyze_attached_files'] = {
@@ -3159,9 +3178,12 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                             title: str = 'Báo cáo tổng hợp',
                             filename: str = '',
                             format: str = '',
+                            subtitle: str = '',
                             summary: str = '',
+                            kpis: list | None = None,
                             sections: list | None = None,
                             tables: list | None = None,
+                            charts: list | None = None,
                         ):
                             try:
                                 data, clean_name, resolved_fmt = await asyncio.to_thread(
@@ -3169,9 +3191,12 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                                     filename=filename,
                                     fmt=format,
                                     title=title,
+                                    subtitle=subtitle,
                                     summary=summary,
+                                    kpis=kpis,
                                     sections=sections,
                                     tables=tables,
+                                    charts=charts,
                                 )
                                 saved = await save_generated_file_for_user(
                                     user_id=user.id,
@@ -3198,6 +3223,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                             title: str = 'Biểu đồ',
                             labels: list | None = None,
                             values: list | None = None,
+                            series: list | None = None,
                             chart_type: str = 'bar',
                             unit: str = '',
                             filename: str = '',
@@ -3208,7 +3234,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                                     chart_type=chart_type,
                                     title=title,
                                     labels=labels or [],
-                                    values=values or [],
+                                    values=values,
+                                    series=series,
                                     unit=unit,
                                 )
                                 from qwen_chat.reports import _sanitize_filename
