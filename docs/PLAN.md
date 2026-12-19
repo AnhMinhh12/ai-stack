@@ -1,5 +1,14 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 19/12/2026 — Tích hợp Serper.dev (Google Search API) cho Qwen Hỏi đáp
+
+- **Nguyên nhân:** Kiểm tra phiên chat thực tế lúc 13:19–13:21 (hỏi thời tiết *"thị trấn Quang Minh, Hà Nội"*) cho thấy `SearXNG` (chỉ còn `bing`/`yahoo`) trả nhiều link rác tiếng Việt (`wiktionary`, `canva`, `youtube`, `support.google.com`), khiến model lặp 6 lần `search_web` qua 3 vòng (`22,7–28,3 s`) mà vẫn không ra dữ liệu.
+- **Thay đổi (riêng luồng `Qwen – Hỏi đáp`, không sửa ERP hay GPT):**
+  - Bổ sung `_search_serper_sync()` trong [qwen_chat/web.py](../qwen_chat/web.py) gọi `https://google.serper.dev/search` (`gl=vn`, `hl=vi`, đọc `answerBox` + `organic`), ưu tiên chạy đầu tiên trong chế độ `auto` khi có `SERPER_API_KEY` (hoặc `QWEN_SERPER_API_KEY`), giữ nguyên privacy guard, SSRF `validate_url`, cache `SEARCH_CACHE` và tự động rơi về `SearXNG → DDGS` khi chưa có key, hết quota hoặc đặt `QWEN_SERPER_ENABLED=0`.
+  - Truyền `SERPER_API_KEY=${SERPER_API_KEY:-}` cho dịch vụ `open-webui` trong [docker-compose.yml](../docker-compose.yml).
+  - Thêm test hồi quy `test_qwen_web_search_prefers_serper_and_falls_back_to_searxng` trong [tests/test_qwen_citations_and_tools.py](../tests/test_qwen_citations_and_tools.py).
+- **Kiểm chứng & trạng thái:** Unit test Qwen/latency đạt **55/55**. Đã nạp `SERPER_API_KEY` qua `.env`, `docker compose up -d open-webui` (`healthy`) và kiểm chứng live `_search_serper_sync("thời tiết thị trấn Quang Minh Hà Nội hôm nay", 5)` trả **8/8 kết quả Google tiếng Việt** trúng đúng *Thị trấn Quang Minh, Mê Linh, Hà Nội* (`dubaothoitiet.edu.vn`, `thoitiet.vn`, `thoitietmoingay.net`, `kenhthoitiet.com.vn`, `thoi-tiet.com`, `0` link rác).
+
 ## 17/12/2026 — Qwen Hỏi đáp, 100 câu trên giao diện và thử tải hỗn hợp
 
 - Sau `a5a27d5`, giảm dữ liệu đầu vào của Qwen trực tiếp bằng cách chọn công cụ tạo tệp và biểu đồ theo 5 tin nhắn gần nhất và tệp đính kèm. Giữ đoạn giải thích lân cận khi trích nội dung web, giảm đoạn không liên quan, nhắc tôn trọng yêu cầu độ dài. Không thay cấu hình vLLM, ERP, GPT hay quyền dữ liệu.

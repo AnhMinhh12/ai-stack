@@ -214,3 +214,68 @@ class QwenWebGlobalConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             rows = json.loads(await qwen_web_search("Python 3.13 release notes", 5))
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["link"], "https://docs.python.org/3.13/")
+
+    async def test_qwen_web_search_prefers_serper_and_falls_back_to_searxng(self):
+        import os
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from qwen_chat.web import qwen_web_search
+
+        cfg = SimpleNamespace(
+            WEB_SEARCH_ENGINE="duckduckgo",
+            DDGS_BACKEND="auto",
+            WEB_SEARCH_DOMAIN_FILTER_LIST=[],
+            WEB_SEARCH_CONCURRENT_REQUESTS=2,
+        )
+        serper_rows = [
+            {"title": f"KQ {i}", "link": f"https://vn{i}.example/quang-minh", "snippet": "Thoi tiet Quang Minh"}
+            for i in range(1, 6)
+        ]
+        searx_calls = []
+
+        def fake_searxng(query, limit, domains=None):
+            searx_calls.append(query)
+            return [{"title": "SearX", "link": "https://searx.example/ok", "snippet": "Fallback"}]
+
+        with patch.dict(
+            os.environ,
+            {"SERPER_API_KEY": "test-serper-key", "QWEN_SERPER_ENABLED": "1"},
+            clear=False,
+        ), patch.dict(
+            sys.modules,
+            {
+                "open_webui.routers.retrieval": SimpleNamespace(
+                    get_retrieval_config=AsyncMock(return_value=cfg),
+                    search_duckduckgo=lambda *a, **k: [],
+                ),
+                "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=lambda u: None),
+            },
+        ), patch("qwen_chat.web._search_serper_sync", return_value=serper_rows), patch(
+            "qwen_chat.web._search_searxng_sync", side_effect=fake_searxng
+        ):
+            rows = json.loads(await qwen_web_search("thoi tiet thi tran quang minh ha noi", 5))
+            self.assertEqual(len(rows), 5)
+            self.assertEqual(rows[0]["link"], "https://vn1.example/quang-minh")
+            self.assertEqual(searx_calls, [])
+
+        with patch.dict(
+            os.environ,
+            {"SERPER_API_KEY": "test-serper-key", "QWEN_SERPER_ENABLED": "1"},
+            clear=False,
+        ), patch.dict(
+            sys.modules,
+            {
+                "open_webui.routers.retrieval": SimpleNamespace(
+                    get_retrieval_config=AsyncMock(return_value=cfg),
+                    search_duckduckgo=lambda *a, **k: [],
+                ),
+                "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=lambda u: None),
+            },
+        ), patch("qwen_chat.web._search_serper_sync", side_effect=RuntimeError("quota")), patch(
+            "qwen_chat.web._search_searxng_sync", side_effect=fake_searxng
+        ):
+            rows = json.loads(await qwen_web_search("thoi tiet ha noi fallback", 5))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["link"], "https://searx.example/ok")
+            self.assertEqual(len(searx_calls), 1)

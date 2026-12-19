@@ -129,6 +129,74 @@ async def run_qwen_chat_tools(
 
 
 _SEARXNG_SESSION = None
+_SERPER_SESSION = None
+_SERPER_PROVIDER = "__serper__"
+
+
+def _serper_api_key() -> str:
+    if os.environ.get("QWEN_SERPER_ENABLED", "1").strip().lower() in ("0", "false", "off", "no"):
+        return ""
+    return (os.environ.get("SERPER_API_KEY") or os.environ.get("QWEN_SERPER_API_KEY") or "").strip()
+
+
+def _search_serper_sync(query: str, limit: int, domains: list[str] | None = None) -> list[dict]:
+    """Query Serper.dev Google Search JSON API when SERPER_API_KEY is configured."""
+    global _SERPER_SESSION
+    api_key = _serper_api_key()
+    if not api_key:
+        return []
+    import requests
+    from open_webui.retrieval.web.main import get_filtered_results
+
+    if _SERPER_SESSION is None:
+        _SERPER_SESSION = requests.Session()
+    gl = (os.environ.get("QWEN_SERPER_GL") or "vn").strip() or "vn"
+    hl = (os.environ.get("QWEN_SERPER_HL") or "vi").strip() or "vi"
+    resp = _SERPER_SESSION.post(
+        "https://google.serper.dev/search",
+        headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
+        json={"q": query, "gl": gl, "hl": hl, "num": max(limit, 8)},
+        timeout=(2.0, 5.0),
+    )
+    if resp.status_code != 200:
+        log.warning("Qwen Serper search returned HTTP %s", resp.status_code)
+        return []
+    payload = resp.json()
+    raw_rows = []
+    answer_box = payload.get("answerBox")
+    if isinstance(answer_box, dict):
+        ab_url = (answer_box.get("link") or "").strip()
+        ab_text = (answer_box.get("answer") or answer_box.get("snippet") or "").strip()
+        if ab_url.startswith(("https://", "http://")) and ab_text:
+            raw_rows.append(
+                {
+                    "title": (answer_box.get("title") or query).strip()[:200],
+                    "link": ab_url,
+                    "url": ab_url,
+                    "snippet": ab_text[:240],
+                }
+            )
+    for item in payload.get("organic") or []:
+        if not isinstance(item, dict):
+            continue
+        url = (item.get("link") or "").strip()
+        if not url.startswith(("https://", "http://")):
+            continue
+        snippet = (item.get("snippet") or "").strip()
+        item_date = (item.get("date") or "").strip()
+        if item_date and item_date not in snippet:
+            snippet = f"({item_date}) {snippet}".strip()
+        raw_rows.append(
+            {
+                "title": (item.get("title") or "").strip()[:200],
+                "link": url,
+                "url": url,
+                "snippet": snippet[:240],
+            }
+        )
+    if domains:
+        raw_rows = get_filtered_results(raw_rows, domains)
+    return raw_rows[: max(limit, 8)]
 
 
 def _search_searxng_sync(query: str, limit: int, domains: list[str] | None = None) -> list[dict]:
@@ -295,19 +363,27 @@ async def qwen_web_search(query, count=None, *, news=None, user_id=None, validat
     if key:
         log.info("qwen_search cache_hit=0")
 
-    # In auto mode try the local aggregator first. Explicit DDGS selections
-    # keep their existing priority and use the aggregator only as fallback.
+    # In auto mode prefer Serper (Google JSON API) when configured, then the
+    # local SearXNG aggregator, then DDGS. Explicit DDGS selections keep their
+    # existing priority and use the aggregator only as fallback.
     prefer_local = (backend == "auto" and os.getenv("HTMP_SEARXNG_URL")
                     and os.getenv("QWEN_SEARXNG_FIRST", "1") == "1")
     if prefer_local:
         providers.insert(0, None)
     else:
         providers.append(None)
+    if backend == "auto" and _serper_api_key():
+        providers.insert(0, _SERPER_PROVIDER)
     for provider in providers:
         if provider is None and len(found) >= min(limit, 3):
             break
         try:
-            if provider is None:
+            if provider == _SERPER_PROVIDER:
+                rows = await asyncio.wait_for(
+                    asyncio.to_thread(_search_serper_sync, query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST),
+                    timeout=6,
+                )
+            elif provider is None:
                 rows = await asyncio.wait_for(
                     asyncio.to_thread(_search_searxng_sync, query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST),
                     timeout=6,
@@ -323,8 +399,11 @@ async def qwen_web_search(query, count=None, *, news=None, user_id=None, validat
                 rows = [{"title": r.title, "link": r.link, "snippet": r.snippet} for r in hits]
             valid = await validated_rows(rows, usable_url, min(limit, 5))
         except Exception as exc:
-            log.warning("Qwen search provider %s failed (%s)", provider or "searxng", type(exc).__name__)
+            pname = "serper" if provider == _SERPER_PROVIDER else (provider or "searxng")
+            log.warning("Qwen search provider %s failed (%s)", pname, type(exc).__name__)
             continue
+        if provider == _SERPER_PROVIDER and valid:
+            log.info("qwen_search provider=serper count=%d", len(valid))
         for row in valid:
             found.setdefault(row["link"].split("#")[0], {
                 "title": row["title"], "link": row["link"], "snippet": row["snippet"],
