@@ -1,5 +1,20 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 19/12/2026 — Nâng cấp toàn diện Biểu đồ (Matplotlib 200 DPI), Báo cáo doanh nghiệp (Word/Excel/PDF LibreOffice/PPTX 16:9) & Sandbox xuất file tùy biến
+
+- **Lý do:** Bản xuất file và biểu đồ cũ của Qwen dùng Pillow vẽ tay và bố cục bảng mặc định đơn điệu, thiếu công thức Excel, chưa nhúng được biểu đồ vào tài liệu và chưa hỗ trợ xuất file tùy biến từ Python sandbox.
+- **Thay đổi (riêng luồng `Qwen – Hỏi đáp`, không sửa ERP hay GPT):**
+  - **Mức 1 ([qwen_chat/reports.py](../qwen_chat/reports.py)):**
+    - Chuyển `build_chart_png_bytes()` sang **Matplotlib 200 DPI** (fallback Pillow nếu thiếu lib), hỗ trợ **8 loại biểu đồ** (`bar`, `barh`, `line`, `pie`, `donut`, `grouped_bar`, `stacked_bar`, `combo` cột+đường 2 trục) cùng đa chuỗi `series`.
+    - Mở rộng `build_report_bytes()` hỗ trợ `subtitle`, thẻ **KPI** (`kpis`), hộp tóm tắt Callout và nhúng trực tiếp danh sách biểu đồ (`charts`) vào cả **Word, PDF, PowerPoint và Excel**.
+    - **Excel (`.xlsx`)**: banner màu `#1E3A8A`, thẻ KPI, zebra rows, tự động parse số/`%`, dòng tổng dùng công thức thật `=SUM(...)`, AutoFilter + nhúng Native Excel Chart và sheet `Bieu_do`.
+    - **Word (`.docx`)**: bảng không viền dọc, header nền xanh chữ trắng, padding thoáng, lặp header khi sang trang (`tblHeader`), căn phải cột số, header/footer đánh số trang, nhúng ảnh Matplotlib sắc nét.
+    - **PDF (`.pdf`)**: dựng từ `.docx` đã định dạng đẹp và convert qua **LibreOffice headless** (`/usr/bin/soffice`, profile tạm cô lập tránh khóa đồng thời), fallback `fpdf2` cột tỷ lệ.
+    - **PowerPoint (`.pptx`)**: chuyển sang **16:9**, slide bìa có thanh accent, slide thẻ KPI bo góc, slide biểu đồ và slide bảng hiện đại.
+  - **Mức 2 ([qwen_chat/sandbox.py](../qwen_chat/sandbox.py), [backend-patches/middleware.py](../backend-patches/middleware.py)):** giữ nguyên AST guard (vẫn chặn `os`/`subprocess`/`open`/`to_csv`/`to_sql`), bổ sung các hàm xuất file cô lập vào `OUTPUT_DIR` (`save_chart`, `save_excel`, `save_csv`, `save_docx`, `save_pptx`) và tự động lưu gắn `user_id` qua `save_generated_file_for_user()`.
+  - **Image ([Dockerfile.openwebui-speed-runtime](../Dockerfile.openwebui-speed-runtime), [release-image.env](../release-image.env)):** cài thêm `matplotlib==3.10.1`, build & push lên registry nội bộ (`127.0.0.1:5443/ai/open-webui-htmp@sha256:3b02f91145e8973576fde020b3a2e880d04c49dbfe7e32af5d3945008af8567a`), cập nhật `HTMP_OPEN_WEBUI_IMAGE` trong `.env` và recreate riêng `open-webui`.
+- **Kiểm chứng:** Unit test host đạt **66/66** (2 skip thiếu `pandas`/`matplotlib`), unit test đầy đủ trong container `open-webui` đạt **11/11 (0 skip)** trong `5,63 s` (xác nhận `matplotlib 3.10.1` + `/usr/bin/soffice` hoạt động). `open-webui` chạy với image digest mới. Chưa test trực tiếp qua UI trình duyệt với user thật sau đợt nâng cấp báo cáo.
+
 ## 19/12/2026 — Tích hợp Serper.dev (Google Search API) cho Qwen Hỏi đáp
 
 - **Nguyên nhân:** Kiểm tra phiên chat thực tế lúc 13:19–13:21 (hỏi thời tiết *"thị trấn Quang Minh, Hà Nội"*) cho thấy `SearXNG` (chỉ còn `bing`/`yahoo`) trả nhiều link rác tiếng Việt (`wiktionary`, `canva`, `youtube`, `support.google.com`), khiến model lặp 6 lần `search_web` qua 3 vòng (`22,7–28,3 s`) mà vẫn không ra dữ liệu.
