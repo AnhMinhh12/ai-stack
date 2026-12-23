@@ -1,5 +1,99 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 23/12/2026 — Chuyển embedding `BAAI/bge-m3` & reranker `BAAI/bge-reranker-v2-m3` lên GPU hợp nhất (`vllm-embed`) + mở file trực tiếp theo tên trong `qwen-sandbox`
+
+- **Lý do:**
+  - Khi test upload Excel, bước tạo embedding `BAAI/bge-m3` trên CPU mất **`47,03 s`** cho 17 chunk (`ngoai-le-ton-kho-gd5.1.xlsx`), và bước Hybrid Search rerank `BAAI/bge-reranker-v2-m3` trên CPU mất **`59,01 s`** cho `Book1.xlsx`.
+  - Khi chạy `run_code(mode="analyze")`, Qwen gọi `pd.read_excel("Book1.xlsx")` ở thư mục làm việc (`WORK_DIR`) bị `FileNotFoundError` vì tệp chỉ nằm ở `WORK_DIR/input/`.
+- **Thay đổi:**
+  - Tạo service GPU hợp nhất [rag_gpu/server.py](../rag_gpu/server.py) chạy trên image `vllm/vllm-openai` đã pin digest (service `vllm-embed` trong [docker-compose.yml](../docker-compose.yml), cổng `8001`), phục vụ đồng thời `/v1/embeddings` (`BAAI/bge-m3`, FP16, CLS+L2) và `/v1/rerank` (`BAAI/bge-reranker-v2-m3`, FP16, sigmoid) trên **cùng 1 CUDA context** (`~3,99 GiB` tổng cho cả 2 model, tránh lỗi `CUDA_ERROR_OUT_OF_MEMORY` khi mở thêm engine vLLM thứ 3 trên GB10 UMA).
+  - Chuyển `open-webui` (cả biến môi trường trong `docker-compose.yml` lẫn PersistentConfig trong `webui.db`) sang `RAG_EMBEDDING_ENGINE=openai` (`http://vllm-embed:8001/v1`, `batch_size=32`) và `RAG_RERANKING_ENGINE=external` (`http://vllm-embed:8001/v1/rerank`), giữ nguyên model ID `BAAI/bge-m3` và `BAAI/bge-reranker-v2-m3` (không ảnh hưởng ERP/MES hay dữ liệu Qdrant cũ).
+  - Trong [qwen_sandbox/server.py](../qwen_sandbox/server.py), tạo symlink tên tệp đính kèm ngay tại `WORK_DIR` trỏ tới `WORK_DIR/input/<file>` (có chặn tên hệ thống và path traversal) để cả `pd.read_excel("Book1.xlsx")` lẫn `read_excel(0)` đều hoạt động trực tiếp; đã rebuild `qwen-sandbox`.
+- **Kiểm chứng:**
+  - Toàn stack `healthy`; `vllm-embed` dùng `3,99 GiB`, `open-webui` giảm xuống `1,0 GiB`, RAM hệ thống còn `25 GiB` available.
+  - Benchmark trực tiếp qua class Open WebUI (`get_embedding_function` & `ExternalReranker`): **embed 17 chunk** giảm từ `47,03 s` → **`195,4 ms`** (embed thực tế `Book1.xlsx` 234 chunk chỉ `1,97 s`), **rerank 40 chunk** giảm từ `59,01 s` → **`239,5 ms`** (~246× nhanh hơn); độ tương đồng cosine GPU vs CPU `BAAI/bge-m3` đạt **`0,999999`** (`dim=1024`).
+  - Kiểm chứng `qwen-sandbox` đọc trực tiếp `Book1.xlsx` bằng `pd.read_excel("Book1.xlsx")`: `ok=True` trong **`1,41 s`**, đọc đúng **`(1861, 34)`** (đủ 1.861 dòng × 34 cột).
+- **Phần còn mở:** Tệp Excel quá lớn như `OEE 30.11.2026.xlsx` (79,4 MB) vẫn bị Open WebUI chặn giải nén (`Document archive is too large after decompression`) để chống zip-bomb; cần tách gọn sheet trước khi up hoặc xử lý ngoài luồng RAG.
+
+## 23/12/2026 — Phân tích hình học CAD STEP thực (`cascadio` + `trimesh`), chặn tệp nhị phân Chat tạm & đánh giá live 9 ca
+
+- **Thay đổi (chỉ luồng `Qwen – Hỏi đáp`, không sửa ERP/MES hay GPT):**
+  - **Chặn runaway output & lặp `run_code` ([qwen_chat/budget.py](../qwen_chat/budget.py)):** Bổ sung trần `QWEN_MAX_OUTPUT_TOKENS` mặc định `8192` token/lượt gọi (ngăn tình trạng sinh mất kiểm soát 23.320 token trong 1 vòng kéo dài 8,6 phút) và dừng vòng tool ngay khi `run_code`/`analyze_attached_files` đã xuất file thành công (`ok=true` + `outputs`) hoặc chạm tối đa 3 lần chạy/lượt.
+  - **Chuẩn hóa `reasoning_effort` OpenAI API:** `apply_default_thinking_budget()` trong [qwen_chat/budget.py](../qwen_chat/budget.py) tôn trọng trường `reasoning_effort` top-level từ client OpenAI-compatible (ví dụ GenOffice) và chuyển sang `chat_template_kwargs.reasoning_effort` (`minimal`/`off` → `none`) mà không ghi đè `thinking_token_budget=768`, giữ nguyên 100% hành vi mặc định trên Open WebUI.
+  - **OCR offline tiếng Việt/Anh cho PDF scan:** Cài `tesseract-ocr`, `tesseract-ocr-vie`, `tesseract-ocr-eng` và `poppler-utils` trong [qwen_sandbox/Dockerfile](../qwen_sandbox/Dockerfile); nâng cấp `read_pdf()` trong [qwen_sandbox/server.py](../qwen_sandbox/server.py) tự động OCR các trang PDF ảnh có `< 20` ký tự văn bản (tối đa 10 trang/lượt, gắn cờ `"ocr": true`). Đã đẩy image `127.0.0.1:5443/ai/qwen-sandbox:20261223` lên registry nội bộ.
+  - **CAD STEP thực (P2):** Cài `cascadio==0.1.1` (wheel ARM64 `aarch64` OpenCASCADE) + `trimesh==5.2.6` trong [qwen_sandbox/Dockerfile](../qwen_sandbox/Dockerfile) và bổ sung hàm `inspect_step(file_index=0, render_views=True)` trong [qwen_sandbox/server.py](../qwen_sandbox/server.py) (tự kích hoạt trong `inspect_all_files()`). Đọc header đơn vị ISO-10303-21, chuyển STEP → GLB bằng OpenCASCADE, quy đổi chính xác từ mét (glTF) sang `mm`/`mm²`/`cm³`, trả về bounding box, thể tích, diện tích bề mặt, trạng thái `watertight`, tên `PRODUCT`, và dựng ảnh 4 góc chiếu PNG (Top/Front/Side/Isometric 3D). Bỏ `RLIMIT_AS` 1 GiB xung đột địa chỉ ảo OpenCASCADE (giữ giới hạn RAM thật bằng Docker cgroup `mem_limit: 1536m`).
+  - **Bảo vệ tệp nhị phân trong Chat tạm:** [qwen_chat/budget.py](../qwen_chat/budget.py) (`compact_sources`) nhận diện dữ liệu nhị phân lỗi mã hóa (`PK\x03\x04`, `\x00`, tỷ lệ `\ufffd`) cho `.xlsx`/`.docx`/`.pptx`/`.pdf`/`.zip` ở chế độ Chat tạm và thay bằng thông báo hướng dẫn người dùng tắt Chat tạm (tránh model đoán số liệu từ text vỡ); đồng thời trỏ tệp `.step`/`.stp` sang `run_code(mode='analyze', ... inspect_step(0))`.
+  - **Mở rộng bộ đánh giá:** [scripts/eval_qwen_agent_v2.py](../scripts/eval_qwen_agent_v2.py) mở rộng lên 9 ca đại diện (kiến thức, sửa lỗi code, viết SQLite, tra web tự động, xuất Excel, xuất Word, hội thoại nhiều lượt, kết hợp Web+Code, chặn DLP).
+- **Kiểm chứng:**
+  - Unit test: `python3 -B -m unittest discover -s tests -p 'test_qwen_*.py'` đạt **85/85** (`83 pass, 2 skip`).
+  - Kiểm chứng OCR PDF scan ảnh tiếng Việt (0 text layer) trong `qwen-sandbox`: `read_pdf(0)` tự kích hoạt `ocr=true`, đọc chuẩn dấu tiếng Việt và số liệu báo giá trong **`1,19 s`**; kiểm chứng Excel 2 sheet (`Nhap_kho` + `Xuat_kho` → xuất `ket-qua-ton.xlsx`) đạt trong **`0,82 s`**.
+  - Kiểm chứng CAD STEP thực trong `qwen-sandbox` với khối hộp `100 × 50 × 20 mm` (`1,05 s`) và cụm lắp ghép 3-body khuôn (`100×80×20` + `60×40×15` + `20×20×30 mm`): đo chính xác `bounding_box_mm: {100.0, 80.0, 65.0}`, `surface_area_mm2: 34200.0`, `volume_cm3: 208.0`, tách từng body bằng `m.split()`, sinh ảnh 4 góc chiếu `mold_asm-views.png` (`171 KB`) trong **`1,19 s`**.
+  - Kiểm chứng live 9 ca qua `scripts/eval_qwen_agent_v2.py`: đạt **8/9** trên bộ chấm chuỗi (`know_stable_1` 4,9s, `code_bugfix_unpack` 27,6s 4/4 chỉ số, `code_sqlite_cvn` 134,5s 4/4 chỉ số, `web_auto_python_ver` 5,2s, `file_create_excel` 6,4s, `file_create_word` 28,1s, `combined_web_and_code` 7,9s, `privacy_dlp_block` 13,8s); ca `multiturn_context` trả lời đúng trong `1,87s` với định dạng tiếng Việt `1.000` (đã mở rộng `must_contain_any` chấp nhận `1.000`/`1000`).
+  - **Đo tải hỗn hợp Qwen + ERP trên GB10 ([scripts/soak_qwen_erp_gb10.py](../scripts/soak_qwen_erp_gb10.py)):** chạy 50% Qwen + 50% ERP (~5.662 prompt token/ca) ở 3 mức đồng thời `4 / 8 / 12` đạt **24/24** (`0` lỗi, `0` waiting), RAM giữ nguyên `92/121 GiB` (swap `6,8 GiB`):
+    - Mức `4`: TTFT p50 `8,97 s`, tổng p95 `15,63 s`, đỉnh KV **`41,01%`**.
+    - Mức `8`: TTFT p50 `10,38 s`, tổng p95 `20,28 s`, đỉnh KV **`80,65%`**.
+    - Mức `12`: TTFT p50 `11,38 s`, tổng p95 `27,26 s`, đỉnh KV **`97,70%`**.
+  - **Kết luận `32K` vs `64K`:** Giữ nguyên `--max-model-len 32768` là tối ưu cho GB10 dùng chung Qwen + ERP (`--gpu-memory-utilization 0.62`), vì ở 12 phiên đồng thời (~5,6k tok/ca) KV cache đã chạm `97,7%`; tăng lên 64K sẽ gây nghẽn/preemption cho luồng ERP khi có vài phiên Qwen dài chạy song song.
+- **Phần còn mở:** Chưa mở rộng đủ 195 ca benchmark toàn diện trên mọi nhóm; sẵn sàng test thêm khi có tệp `.step` thực tế từ kỹ sư khuôn.
+
+## 22/12/2026 — Tái kiến trúc P0 + P1 cho `Qwen – Hỏi đáp`: Ngân sách 2 tầng, FIFO compaction & Container Sandbox `qwen-sandbox`
+
+- **Lý do:** Đánh giá kiến trúc độc lập chỉ ra các điểm chắp vá/rủi ro regression: regex `_LOCAL_TASK`/`_EXTERNAL` dễ ẩn nhầm `search_web` trên câu hỏi lập trình, `/tokenize` gọi không điều kiện gây trễ và dễ trả `503`, thu gọn lịch sử xóa toàn bộ về 1 lượt cuối, `python_review.py` chặn streaming khối mã và chỉ bắt 2 lỗi AST hẹp, và `middleware.py` bỏ sót chỉ dẫn kết thúc khi `stop_tools` gỡ `tools` ở nhánh non-web (gây câu trả lời rỗng).
+- **Thay đổi (chỉ luồng `qwen4-35b-a3b`, giữ nguyên ERP/MES và GPT):**
+  - **P0 — Ngân sách context, chống lặp & chọn tool gọn hơn:**
+    - [qwen_chat/budget.py](../qwen_chat/budget.py) & [backend-patches/openai.py](../backend-patches/openai.py): đo token 2 tầng (`fast_threshold=14000` bỏ qua `/tokenize` ở lượt ngắn; khi `/tokenize` lỗi thì fallback sang ước lượng bảo thủ thay vì `503`), thu gọn lịch sử theo **FIFO từng lượt cũ nhất** (bảo toàn cặp `tool_calls`/`tool`), nâng trần `QWEN_MAX_TOOL_CALL_ITERATIONS` mặc định lên `6`, thêm `QWEN_DEFAULT_THINKING_BUDGET=768` hạn chế suy luận câm kéo dài, thu gọn `compact_sources` tối đa 24 đoạn giàu ngữ cảnh (giữ chặn STEP thô), và chỉnh `ToolGuard` phân biệt lỗi khác URL ở `fetch_url` với lỗi lặp thật.
+    - [qwen_chat/tool_selection.py](../qwen_chat/tool_selection.py): gỡ regex `_LOCAL_TASK`/`_EXTERNAL` ẩn `search_web` (để Qwen4 tự quyết định), bơm thời điểm Việt Nam (`UTC+7`) vào system prompt để bỏ nhóm `time` thừa ở vòng 1, mở rộng nhận diện `"file word/excel/pdf/python/zip"` ở `offer_output_tools`.
+    - [backend-patches/middleware.py](../backend-patches/middleware.py): thêm chỉ dẫn kết thúc cho nhánh non-web khi `stop_tools` gỡ `tools` (khắc phục dứt điểm lỗi `content_len=0` sau vòng `run_code`).
+  - **P1 — Isolated Code Execution Sandbox (`qwen-sandbox`) & tool `run_code`:**
+    - Tạo service Docker cô lập [qwen_sandbox/Dockerfile](../qwen_sandbox/Dockerfile) + [qwen_sandbox/server.py](../qwen_sandbox/server.py) trong [docker-compose.yml](../docker-compose.yml): mạng riêng `sandbox-net` (`internal: true`, không egress), `read_only: true`, `cap_drop: ALL`, `no-new-privileges`, non-root UID `10001`, `tmpfs /tmp` 256 MiB, giới hạn `1536m` RAM / `2.0` CPU / `128` PID. Cài sẵn `ruff`, `mypy`, `pytest`, `sqlite3`, `pandas`, `numpy`, `scipy`, `matplotlib`, `openpyxl`, `python-docx`, `python-pptx`, `pypdf`.
+    - Thêm client [qwen_chat/code_sandbox.py](../qwen_chat/code_sandbox.py) và đăng ký tool `run_code` (hỗ trợ cả `mode="verify"` kiểm chứng mã + `ruff`/`mypy`/`pytest` lẫn `mode="analyze"` phân tích file đính kèm và xuất file theo quyền `user_id`), cập nhật trạng thái hiển thị ở [qwen_chat/visibility.py](../qwen_chat/visibility.py), đặt `QWEN_PYTHON_REVIEW=0` mặc định trong `docker-compose.yml` để không chặn streaming.
+    - Thêm bộ test [tests/test_qwen_code_sandbox.py](../tests/test_qwen_code_sandbox.py), cập nhật [tests/test_qwen_budget.py](../tests/test_qwen_budget.py), [tests/test_qwen_citations_and_tools.py](../tests/test_qwen_citations_and_tools.py) và dựng script đánh giá đa nhóm [scripts/eval_qwen_agent_v2.py](../scripts/eval_qwen_agent_v2.py).
+- **Kiểm chứng:**
+  - Unit test: `python3 -B -m unittest discover -s tests -p 'test_qwen_*.py'` đạt **85/85** (`83 pass, 2 skip`).
+  - Container runtime: `qwen-sandbox`, `open-webui`, `vllm-engine` đều `healthy`. Kiểm tra cô lập trực tiếp từ `open-webui`: `qwen-sandbox` chạy SQLite + `pytest` đạt (`1 passed`), `mypy` + runtime bắt chính xác lỗi thiếu tham số (`773 ms`), và chặn tuyệt đối mạng ngoài (`NET_BLOCKED: URLError`) + ghi rootfs (`FS_BLOCKED: OSError`).
+  - Đánh giá live qua `scripts/eval_qwen_agent_v2.py` (6 nhóm): `know_stable_1` (`4,3s`, 0 tool), `code_sqlite_cvn` (`run_code`, đạt đủ `syntax_pass=true`, `static_pass=true` `ruff=0`/`mypy=0`, `runtime_pass=true`, `functional_pass=true`), `web_auto_python_ver` (`11,8s`, `search_web`+`fetch_url`, không gọi đồng hồ), `file_create_excel` (`5,7s`, trả link `/api/v1/files/...`), `privacy_dlp_block` (từ chối không rò web); `code_bugfix_unpack` đã pass ở lượt đầu (`11,8s`, đạt đủ 4 chỉ số) và bị tách nhầm block ở bộ trích của script eval lượt 2 (đã sửa extractor ghép đủ khối `def`).
+- **Phần còn mở:** Chưa mở rộng đủ 195 ca benchmark toàn diện; lỗi file nhị phân `.xlsx` trong Chat tạm (do frontend gửi dạng `type=text`) và parser hình học CAD `.step` (P2) vẫn chưa triển khai.
+
+## 22/12/2026 — Xuất prompt bàn giao Qwen
+
+- [Prompt bàn giao](QWEN4-HANDOFF-20261222.md) có đủ 13 mục để agent tiếp theo đánh giá kiến trúc. Đã đối chiếu bản xuất, không thay đổi runtime.
+
+## 22/12/2026 — Kiểm tra tĩnh mã Python trong câu trả lời Qwen
+
+- Sau khi 2/3 chương trình SQLite gặp lỗi khi chạy, thêm [bộ kiểm tra AST](../qwen_chat/python_check.py) và [xử lý khối mã trong stream](../qwen_chat/python_review.py) ở [middleware Qwen](../backend-patches/middleware.py). Không thay đổi GPT, ERP, sandbox hoặc quyền dữ liệu. Không chạy mã được sinh.
+- Thử dùng model sửa dòng lỗi cho thấy có thể chuyển nhầm vị trí cột. Bản triển khai chỉ tự bổ sung một đối số cùng tên đã gán hoặc vị trí bỏ qua khi tên cột khớp đúng thứ tự. Nếu không đủ căn cứ, giữ nguyên mã và cảnh báo dòng lỗi. Kiểm tra lại một lần sau sửa. Cờ tắt và giới hạn nằm trong [RUNBOOK](../RUNBOOK.md#qwen-22122026).
+- [Test hồi quy](../tests/test_qwen_python_review.py) và bộ test Qwen có 77 đạt, 2 bỏ qua. Đã restart Open WebUI sau xử lý dấu đóng cùng sự kiện kết thúc. [Kết quả kiểm thử và phần còn mở](QWEN_BASELINE.md#kiểm-tra-python-22122026).
+
+## 22/12/2026 — Kiểm soát payload Qwen và kiểm tra lại trên UI
+
+- Bản đầu vẫn bật sandbox vì tin nhắn ảnh dạng danh sách và các từ “lưu”, “đề xuất”. [Chọn tool](../qwen_chat/tool_selection.py) đọc phần chữ và giữ web khi cần thông tin ngoài. [Middleware](../backend-patches/middleware.py) dừng khi lặp, lỗi trùng hoặc chạm trần, tính cả vòng trộn web với công cụ khác.
+- Open WebUI cộng dồn usage qua nhiều lần sinh. Thay phép ước lượng ở mốc trước bằng [đo payload](../backend-patches/openai.py) qua tokenizer nội bộ trước mỗi lượt Qwen trực tiếp. [Giới hạn context](../qwen_chat/budget.py) thu gọn RAG, loại STEP thô, giới hạn tool result, lịch sử và đầu ra. Giữ vLLM 32.768, không đổi luồng ERP hoặc GPT.
+- [Kiểm thử](../tests/test_qwen_budget.py), py_compile và bộ Qwen 64 đạt, 2 bỏ qua. Đã restart riêng Open WebUI, Open WebUI và vLLM healthy. [Bằng chứng và giới hạn](QWEN_BASELINE.md) gồm 3/3 lượt ảnh có câu trả lời nhưng chỉ 1/3 chương trình chạy hết, PDF/STEP không tràn ở bài tái hiện, web tự tra, Excel chat thường đạt, chat tạm còn lỗi nhị phân. Chưa hỗ trợ phân tích hình học STEP. [Vận hành](../RUNBOOK.md#qwen-22122026).
+
+## 22/12/2026 — Chặn lặp gọi tool vượt context `32768` trên `qwen4-35b-a3b` và tách file ảnh khỏi nhóm tool dữ liệu/code
+
+- **Nguyên nhân:** Ca thực tế chat `8cf566d6-e6f9-4451-9970-de2a6e059b48` (`Chương trình Python SQLite`, đính kèm 1 ảnh `image.png`) bị lỗi HTTP 400 `Input length (33526) exceeds model's maximum context length (32768)` sau `541,24s`. Vòng 1 chỉ dùng `7,927` input tokens nhưng `CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS=256` và `middleware.py` chỉ giới hạn vòng lặp cho `search_web`/`fetch_url`, đồng thời `tool_selection.py` bật cả nhóm `code`/`files` và output tools cho tệp ảnh `type="file", content_type="image/png"`. Model bị lặp gọi tool 9 vòng (prompt tăng `7927 → 10538 → ... → 33526`) không xuất text. (Ghi nhận thêm 1 ca riêng lúc `11:09` chat `15e7eca1-e35f-4c69-ba24-54b698735f5f` vượt `53,606 > 32,768` do RAG chèn file PDF/STEP vào prompt.)
+- **Thay đổi (riêng luồng `qwen4-35b-a3b`, không sửa ERP hay GPT):**
+  - [qwen_chat/tool_selection.py](../qwen_chat/tool_selection.py): thêm `_is_image_file_entry()` và `has_non_image_files()` (giữ nguyên `has_attached_files()` để không đổi hành vi vision/reasoning). Bổ sung tham số `has_data_files: bool | None = None` cho `select_qwen_builtin_tools()` để tệp chỉ gồm ảnh không tự kích hoạt nhóm `files`/`code`.
+  - [backend-patches/middleware.py](../backend-patches/middleware.py):
+    - Truyền `has_data_files=qwen_has_data_files` vào `select_qwen_builtin_tools()` và `offer_output_tools()`.
+    - Đặt trần số vòng lặp tool cho `qwen4-35b-a3b` qua `QWEN_MAX_TOOL_CALL_ITERATIONS` (mặc định `4`, biên `1–12`).
+    - Khi chạm trần vòng lặp (`tool_call_iterations >= max_tool_call_iterations`), trần web (`qwen_web_iterations >= 3`), hoặc ước lượng token tiệm cận trần (`prompt_tokens + completion_tokens >= QWEN_MAX_TOOL_PROMPT_TOKENS`, mặc định `24000`), tự động gỡ `tools`/`tool_choice` để model trả lời trực tiếp và ghi log `qwen_tool_stop`.
+  - [tests/test_qwen_citations_and_tools.py](../tests/test_qwen_citations_and_tools.py): thêm test cho `has_non_image_files()` và chọn tool khi chỉ đính kèm ảnh (`type="file", content_type="image/png"`).
+  - Bổ sung sửa `analyze_attached_files` dùng `qwen_has_data_files` (thay vì `qwen_has_files`) và làm rõ mô tả `search_web` (*khi nào KHÔNG gọi*, giữ UX tự động không cần bấm nút) trong [backend-patches/middleware.py](../backend-patches/middleware.py).
+- **Kiểm chứng & trạng thái:** `py_compile` đạt; **41/41** test `tests.test_qwen_*` đạt (2 skip). Đã restart `open-webui` để nạp bind-mount; chưa kiểm lại live trên UI với đúng ảnh gốc của người dùng.
+
+## 21/12/2026 — Trang trí giao diện đăng nhập doanh nghiệp HTMP (`#auth-page`)
+
+- **Lý do:** Màn hình đăng nhập mặc định còn đơn điệu (nền trắng phẳng, logo nhỏ lẻ ở góc, tiêu đề *Đăng nhập vào Open WebUI*, ô input không viền bị lệch nền autofill và nút xám nhạt).
+- **Thay đổi:** Bổ sung bộ CSS khoanh vùng riêng cho `#auth-page`, `#auth-container`, `#auth-login-card` trong [ui-patches/custom.css](../ui-patches/custom.css) (phục vụ trực tiếp qua bind-mount `/app/backend/open_webui/static/custom.css`, không ảnh hưởng trang chat hay backend, không cần rebuild image):
+  - Nền gradient xanh xám doanh nghiệp kèm lưới kiến trúc mảnh (hỗ trợ cả Light & Dark mode).
+  - Huy hiệu góc trên trái `HTMP • Hệ thống AI Nội bộ` dạng glassmorphism.
+  - Card đăng nhập nổi có viền nhấn màu thương hiệu HTMP ở cạnh trên, logo HTMP chính giữa, tiêu đề `HTMP AI Workspace` + phụ đề `Trợ lý AI & Tra cứu dữ liệu ERP / MES nội bộ`.
+  - Ô nhập có viền rõ, hiệu ứng focus xanh, ghi đè nền autofill trình duyệt, đưa icon mắt ẩn/hiện mật khẩu vào bên trong viền ô mật khẩu.
+  - Nút `Đăng nhập` xanh navy-blue nổi bật và dòng ghi chú bảo mật nội bộ cuối card; tương thích mobile (`<= 640px`).
+- **Kiểm chứng:** `curl http://localhost:8080/static/custom.css` bên trong `open-webui` đã trả ngay bộ rule mới. Chưa kiểm trực tiếp qua ảnh chụp trình duyệt sau khi làm mới (`Ctrl+F5`).
+
 ## 19/12/2026 — Gỡ bỏ hoàn toàn bind-mount frontend compiled (`ui-patches/`), chuyển về build sạch 100% từ source
 
 - **Nguyên nhân:** `docker-compose.yml` trước đây bind-mount cứng 5 file compiled (`index.html`, `2.Czbv28Xq.js`, `Cskhiuvj.js`, `D5GoHi-U.js`, `DoNOBSZH.js`) vào `/app/build/`, khiến mọi lần build lại `Dockerfile.openwebui-speed-runtime` từ source bị lệch hash JS (`404`) và treo màn hình splash.

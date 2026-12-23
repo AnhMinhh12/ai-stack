@@ -301,3 +301,464 @@ html.dark .htmp-table-export button:hover {
 	border-color: #60a5fa !important;
 	color: #93c5fd !important;
 }
+
+
+/* ========================================================
+   HTMP Corporate Login Page (#auth-page)
+   Strictly scoped to the authentication screen only.
+   ======================================================== */
+
+#auth-page {
+	position: relative !important;
+	overflow-x: hidden !important;
+	overflow-y: auto !important;
+	font-family: Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif !important;
+}
+
+/* Enterprise layered background with subtle architectural grid */
+#auth-page > div:first-child {
+	background-color: #f1f5f9 !important;
+	background-image:
+		radial-gradient(ellipse 68% 58% at 10% 10%, rgba(29, 78, 216, 0.12) 0%, transparent 62%),
+		radial-gradient(ellipse 56% 48% at 92% 90%, rgba(2, 132, 199, 0.10) 0%, transparent 60%),
+		radial-gradient(ellipse 42% 38% at 88% 12%, rgba(225, 29, 72, 0.05) 0%, transparent 55%),
+		linear-gradient(rgba(15, 39, 68, 0.032) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(15, 39, 68, 0.032) 1px, transparent 1px),
+		linear-gradient(155deg, #f8fafc 0%, #eef3f9 48%, #e6eef7 100%) !important;
+	background-size: auto, auto, auto, 32px 32px, 32px 32px, auto !important;
+}
+
+html.dark #auth-page > div:first-child {
+	background-color: #0b1120 !important;
+	background-image:
+		radial-gradient(ellipse 68% 58% at 12% 10%, rgba(37, 99, 235, 0.22) 0%, transparent 62%),
+		radial-gradient(ellipse 56% 48% at 90% 90%, rgba(14, 165, 233, 0.14) 0%, transparent 60%),
+		radial-gradient(ellipse 40% 34% at 88% 10%, rgba(225, 29, 72, 0.08) 0%, transparent 55%),
+		linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+		linear-gradient(155deg, #0b1120 0%, #0f172a 52%, #0c192c 100%) !important;
+	background-size: auto, auto, auto, 32px 32px, 32px 32px, auto !important;
+}
+
+/* Refined top-left corporate brand badge */
+#auth-page .fixed.m-10 {
+	margin: 24px 28px !important;
+}
+
+#auth-page .fixed.m-10 > div {
+	display: inline-flex !important;
+	align-items: center !important;
+	gap: 10px !important;
+	padding: 7px 14px 7px 8px !important;
+	border-radius: 9999px !important;
+	background: rgba(255, 255, 255, 0.85) !important;
+	backdrop-filter: blur(12px) !important;
+	-webkit-backdrop-filter: blur(12px) !important;
+	border: 1px solid rgba(15, 39, 68, 0.10) !important;
+	box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.10) !important;
+}
+
+#auth-page .fixed.m-10 > div::after {
+	content: "HTMP • Hệ thống AI Nội bộ" !important;
+	font-size: 12.5px !important;
+	font-weight: 600 !important;
+	letter-spacing: -0.01em !important;
+	color: #0f2744 !important;
+	white-space: nowrap !important;
+}
+
+html.dark #auth-page .fixed.m-10 > div {
+	background: rgba(15, 23, 42, 0.78) !important;
+	border-color: rgba(148, 163, 184, 0.18) !important;
+	box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark #auth-page .fixed.m-10 > div::after {
+	color: #e2e8f0 !important;
+}
+
+#auth-page .fixed.m-10 #logo {
+	width: 26px !important;
+	height: 26px !important;
+	border-radius: 6px !important;
+	background: #ffffff !important;
+	padding: 2px !important;
+	object-fit: contain !important;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Main centered auth container */
+#auth-container {
+	position: relative !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	min-height: 100dvh !important;
+	padding: 24px 16px !important;
+}
+
+#auth-container > div {
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+	min-height: auto !important;
+	width: 100% !important;
+	max-width: 440px !important;
+}
+
+/* Elevated Corporate Login Card */
+#auth-login-card {
+	position: relative !important;
+	width: 100% !important;
+	max-width: 440px !important;
+	margin: 0 auto !important;
+	padding: 40px 36px 28px 36px !important;
+	border-radius: 20px !important;
+	background: rgba(255, 255, 255, 0.96) !important;
+	backdrop-filter: blur(18px) !important;
+	-webkit-backdrop-filter: blur(18px) !important;
+	border: 1px solid rgba(15, 39, 68, 0.08) !important;
+	box-shadow:
+		0 24px 56px -16px rgba(15, 39, 68, 0.16),
+		0 6px 18px -6px rgba(15, 39, 68, 0.08) !important;
+	overflow: hidden !important;
+}
+
+/* HTMP Brand Top Accent Stripe */
+#auth-login-card {
+	background-image:
+		linear-gradient(90deg, #0f2744 0%, #1d4ed8 46%, #0284c7 76%, #e11d48 100%),
+		linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.96) 100%) !important;
+	background-repeat: no-repeat !important;
+	background-size: 100% 4px, 100% 100% !important;
+	background-position: top left, 0 0 !important;
+}
+
+html.dark #auth-login-card {
+	border-color: rgba(148, 163, 184, 0.16) !important;
+	box-shadow:
+		0 28px 64px -16px rgba(0, 0, 0, 0.65),
+		0 8px 24px -8px rgba(0, 0, 0, 0.45) !important;
+	background-color: rgba(15, 23, 42, 0.92) !important;
+	background-image:
+		linear-gradient(90deg, #1d4ed8 0%, #3b82f6 45%, #38bdf8 76%, #f43f5e 100%),
+		linear-gradient(180deg, rgba(15, 23, 42, 0.94) 0%, rgba(15, 23, 42, 0.90) 100%) !important;
+}
+
+/* Centered HTMP Emblem Logo inside card */
+#auth-login-card::before {
+	content: "" !important;
+	display: block !important;
+	width: 72px !important;
+	height: 72px !important;
+	margin: 0 auto 18px auto !important;
+	border-radius: 16px !important;
+	background: #ffffff url("/static/favicon.png") center / 82% no-repeat !important;
+	border: 1px solid rgba(15, 39, 68, 0.08) !important;
+	box-shadow:
+		0 10px 24px -8px rgba(15, 39, 68, 0.16),
+		0 2px 6px rgba(15, 39, 68, 0.06) !important;
+}
+
+html.dark #auth-login-card::before {
+	background-color: #ffffff !important;
+	border-color: rgba(255, 255, 255, 0.25) !important;
+	box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Title & Subtitle replacement ("Đăng nhập vào Open WebUI" -> "HTMP AI Workspace") */
+#auth-login-card form > div.mb-1 {
+	margin-bottom: 22px !important;
+	text-align: center !important;
+}
+
+#auth-login-card form > div.mb-1 > div.text-2xl {
+	font-size: 0 !important;
+	line-height: 1.2 !important;
+	color: transparent !important;
+}
+
+#auth-login-card form > div.mb-1 > div.text-2xl::before {
+	content: "HTMP AI Workspace" !important;
+	display: block !important;
+	font-size: 22px !important;
+	font-weight: 700 !important;
+	letter-spacing: -0.025em !important;
+	color: #0f2744 !important;
+	line-height: 1.3 !important;
+}
+
+#auth-login-card form > div.mb-1 > div.text-2xl::after {
+	content: "Trợ lý AI & Tra cứu dữ liệu ERP / MES nội bộ" !important;
+	display: block !important;
+	margin-top: 6px !important;
+	font-size: 13px !important;
+	font-weight: 400 !important;
+	letter-spacing: 0 !important;
+	color: #64748b !important;
+	line-height: 1.45 !important;
+}
+
+html.dark #auth-login-card form > div.mb-1 > div.text-2xl::before {
+	color: #f8fafc !important;
+}
+
+html.dark #auth-login-card form > div.mb-1 > div.text-2xl::after {
+	color: #94a3b8 !important;
+}
+
+/* Form spacing */
+#auth-login-card form .flex.flex-col.mt-4 {
+	margin-top: 8px !important;
+	gap: 14px !important;
+}
+
+#auth-login-card form .mb-2,
+#auth-login-card form .mt-2 {
+	margin-top: 0 !important;
+	margin-bottom: 0 !important;
+}
+
+/* Crisp field labels */
+#auth-login-card form label:not(.sr-only) {
+	display: block !important;
+	font-size: 13px !important;
+	font-weight: 600 !important;
+	color: #334155 !important;
+	text-align: left !important;
+	margin-bottom: 6px !important;
+	letter-spacing: -0.005em !important;
+}
+
+html.dark #auth-login-card form label:not(.sr-only) {
+	color: #cbd5e1 !important;
+}
+
+/* Modern bordered inputs */
+#auth-login-card form input#email,
+#auth-login-card form input#username,
+#auth-login-card form input#name,
+#auth-login-card form input#password,
+#auth-login-card form input#confirm-password {
+	width: 100% !important;
+	height: 44px !important;
+	padding: 0 14px !important;
+	margin: 0 !important;
+	border-radius: 10px !important;
+	border: 1.5px solid #cbd5e1 !important;
+	background-color: #f8fafc !important;
+	color: #0f172a !important;
+	font-size: 14px !important;
+	font-weight: 400 !important;
+	line-height: 1.4 !important;
+	outline: none !important;
+	transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease !important;
+	box-sizing: border-box !important;
+}
+
+#auth-login-card form input::placeholder {
+	color: #94a3b8 !important;
+	font-size: 13.5px !important;
+}
+
+#auth-login-card form input:hover {
+	border-color: #94a3b8 !important;
+}
+
+#auth-login-card form input:focus {
+	border-color: #2563eb !important;
+	background-color: #ffffff !important;
+	box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.13) !important;
+}
+
+html.dark #auth-login-card form input#email,
+html.dark #auth-login-card form input#username,
+html.dark #auth-login-card form input#name,
+html.dark #auth-login-card form input#password,
+html.dark #auth-login-card form input#confirm-password {
+	background-color: rgba(30, 41, 59, 0.72) !important;
+	border-color: rgba(148, 163, 184, 0.24) !important;
+	color: #f1f5f9 !important;
+}
+
+html.dark #auth-login-card form input::placeholder {
+	color: #64748b !important;
+}
+
+html.dark #auth-login-card form input:hover {
+	border-color: rgba(148, 163, 184, 0.42) !important;
+}
+
+html.dark #auth-login-card form input:focus {
+	border-color: #3b82f6 !important;
+	background-color: rgba(15, 23, 42, 0.92) !important;
+	box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.22) !important;
+}
+
+/* Override browser autofill blue tint so it stays clean and seamless */
+#auth-login-card form input:-webkit-autofill,
+#auth-login-card form input:-webkit-autofill:hover,
+#auth-login-card form input:-webkit-autofill:focus {
+	-webkit-box-shadow: 0 0 0 1000px #f8fafc inset !important;
+	-webkit-text-fill-color: #0f172a !important;
+	caret-color: #0f172a !important;
+	transition: background-color 9999s ease-in-out 0s !important;
+}
+
+#auth-login-card form input:-webkit-autofill:focus {
+	-webkit-box-shadow:
+		0 0 0 1000px #ffffff inset,
+		0 0 0 4px rgba(37, 99, 235, 0.13) !important;
+}
+
+html.dark #auth-login-card form input:-webkit-autofill,
+html.dark #auth-login-card form input:-webkit-autofill:hover,
+html.dark #auth-login-card form input:-webkit-autofill:focus {
+	-webkit-box-shadow: 0 0 0 1000px #1e293b inset !important;
+	-webkit-text-fill-color: #f1f5f9 !important;
+	caret-color: #f1f5f9 !important;
+}
+
+/* Place the password visibility eye toggle neatly inside the input border */
+#auth-login-card form div:has(> input#password),
+#auth-login-card form div:has(> input#confirm-password) {
+	position: relative !important;
+	display: flex !important;
+	align-items: center !important;
+	width: 100% !important;
+}
+
+#auth-login-card form input#password,
+#auth-login-card form input#confirm-password {
+	padding-right: 42px !important;
+}
+
+#auth-login-card form div:has(> input#password) > button[type="button"],
+#auth-login-card form div:has(> input#confirm-password) > button[type="button"] {
+	position: absolute !important;
+	right: 8px !important;
+	top: 50% !important;
+	transform: translateY(-50%) !important;
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	width: 30px !important;
+	height: 30px !important;
+	border-radius: 7px !important;
+	color: #64748b !important;
+	background: transparent !important;
+	transition: color 0.15s ease, background-color 0.15s ease !important;
+}
+
+#auth-login-card form div:has(> input#password) > button[type="button"]:hover,
+#auth-login-card form div:has(> input#confirm-password) > button[type="button"]:hover {
+	color: #1e3a8a !important;
+	background: rgba(37, 99, 235, 0.08) !important;
+}
+
+html.dark #auth-login-card form div:has(> input#password) > button[type="button"],
+html.dark #auth-login-card form div:has(> input#confirm-password) > button[type="button"] {
+	color: #94a3b8 !important;
+}
+
+html.dark #auth-login-card form div:has(> input#password) > button[type="button"]:hover,
+html.dark #auth-login-card form div:has(> input#confirm-password) > button[type="button"]:hover {
+	color: #f1f5f9 !important;
+	background: rgba(148, 163, 184, 0.14) !important;
+}
+
+/* Primary Corporate Submit Button */
+#auth-login-card form .mt-5 {
+	margin-top: 22px !important;
+}
+
+#auth-login-card form button[type="submit"] {
+	width: 100% !important;
+	height: 44px !important;
+	padding: 0 18px !important;
+	border-radius: 10px !important;
+	border: none !important;
+	background: linear-gradient(135deg, #0f2744 0%, #1d4ed8 100%) !important;
+	color: #ffffff !important;
+	font-size: 14.5px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.01em !important;
+	align-items: center !important;
+	justify-content: center !important;
+	box-shadow:
+		0 8px 20px -6px rgba(29, 78, 216, 0.48),
+		0 2px 4px rgba(15, 39, 68, 0.16) !important;
+	transition: transform 0.14s ease, box-shadow 0.16s ease, filter 0.16s ease !important;
+	cursor: pointer !important;
+}
+
+#auth-login-card form button[type="submit"]:hover:not(:disabled) {
+	filter: brightness(1.07) !important;
+	transform: translateY(-1px) !important;
+	box-shadow:
+		0 12px 24px -6px rgba(29, 78, 216, 0.56),
+		0 4px 8px rgba(15, 39, 68, 0.18) !important;
+}
+
+#auth-login-card form button[type="submit"]:active:not(:disabled) {
+	transform: translateY(0) !important;
+	filter: brightness(0.98) !important;
+}
+
+#auth-login-card form button[type="submit"]:disabled {
+	opacity: 0.65 !important;
+	cursor: not-allowed !important;
+}
+
+/* Secondary action buttons & toggle links inside login card */
+#auth-login-card button[type="button"]:not(div:has(> input#password) > button):not(div:has(> input#confirm-password) > button) {
+	color: #2563eb !important;
+	font-weight: 500 !important;
+}
+
+html.dark #auth-login-card button[type="button"]:not(div:has(> input#password) > button):not(div:has(> input#confirm-password) > button) {
+	color: #60a5fa !important;
+}
+
+/* Subtle corporate footer inside card */
+#auth-login-card::after {
+	content: "Cổng nội bộ HTMP • Bảo mật & phân quyền theo tài khoản" !important;
+	display: block !important;
+	margin-top: 24px !important;
+	padding-top: 16px !important;
+	border-top: 1px solid #e2e8f0 !important;
+	font-size: 11.5px !important;
+	font-weight: 500 !important;
+	color: #64748b !important;
+	text-align: center !important;
+	letter-spacing: 0.005em !important;
+}
+
+html.dark #auth-login-card::after {
+	border-top-color: rgba(148, 163, 184, 0.14) !important;
+	color: #94a3b8 !important;
+}
+
+@media (max-width: 640px) {
+	#auth-page .fixed.m-10 {
+		margin: 14px 16px !important;
+	}
+
+	#auth-page .fixed.m-10 > div::after {
+		font-size: 11.5px !important;
+	}
+
+	#auth-login-card {
+		padding: 34px 24px 24px 24px !important;
+		border-radius: 16px !important;
+	}
+
+	#auth-login-card::before {
+		width: 62px !important;
+		height: 62px !important;
+		margin-bottom: 14px !important;
+	}
+
+	#auth-login-card form > div.mb-1 > div.text-2xl::before {
+		font-size: 20px !important;
+	}
+}

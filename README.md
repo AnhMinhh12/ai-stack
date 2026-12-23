@@ -1,6 +1,6 @@
 # LOCAL AI STACK TRÊN NVIDIA GB10
 
-> Cập nhật: **2026-12-17**
+> Cập nhật: **2026-12-22**
 >
 > Phạm vi: `/home/admin/ai-stack`
 >
@@ -9,7 +9,9 @@
 Chọn **ERP/MES** để tra cứu nghiệp vụ qua Pipe hoặc **Qwen – Hỏi đáp** để chat trực tiếp với cùng model nội bộ `qwen4-35b-a3b`. GPT hiển thị theo quyền.
 Từ 17/12, Qwen giữ suy luận low ở lượt đầu để tự quyết định tra cứu và [giới hạn suy luận sau khi đọc web](docs/QWEN_BASELINE.md#gb10-17122026) trong chế độ tự động. ERP/MES giữ suy luận low và giảm metadata gửi trùng. Xem [kết quả đo](docs/QWEN_BASELINE.md#latency-17122026).
 
-Qwen chọn công cụ tạo file và biểu đồ theo tệp đính kèm và ngữ cảnh gần nhất. Với trang web dài, Qwen ưu tiên đoạn liên quan và phần giải thích liền kề. [Đo trên 100 câu và tải hỗn hợp](docs/QWEN_BASELINE.md#đo-trên-100-câu-và-tải-hỗn-hợp-ngày-17122026).
+Qwen chọn công cụ tạo file và biểu đồ theo tệp dữ liệu và yêu cầu gần đây. Ảnh đơn lẻ không tự bật sandbox. Backend đo số token theo 2 tầng trước mỗi lượt sinh, ưu tiên đoạn tài liệu liên quan, chặn dữ liệu nhị phân lỗi mã hóa từ Chat tạm và phân tích hình học CAD `.step`/`.stp` thực tế qua `inspect_step()` trong `qwen-sandbox` (OpenCASCADE `cascadio` + `trimesh`, dựng 4 góc chiếu PNG). Xem [giới hạn và cách kiểm tra](RUNBOOK.md#qwen-22122026). Với trang web dài, Qwen ưu tiên đoạn liên quan và phần giải thích liền kề. [Đo trên 100 câu và tải hỗn hợp](docs/QWEN_BASELINE.md#đo-trên-100-câu-và-tải-hỗn-hợp-ngày-17122026).
+
+Với bài toán lập trình hoặc phân tích file, Qwen có thể gọi tool `run_code` chạy trong container cô lập `qwen-sandbox` (mạng `internal: true` không egress, `read_only`, non-root) tích hợp sẵn `ruff`, `mypy`, `pytest`, `sqlite3`, `pandas`, `matplotlib`, OCR offline tiếng Việt/Anh cho PDF scan (`tesseract-ocr-vie`) và OpenCASCADE (`cascadio` + `trimesh`) cho CAD STEP để tự kiểm chứng mã hoặc phân tích dữ liệu trước khi trả lời. [Vận hành và cờ tắt](RUNBOOK.md#qwen-22122026).
 
 Với chat mới, Qwen tự quyết định khi nào cần tra web. Với câu hỏi tổng hợp, Qwen được hướng dẫn tìm nhiều góc nhìn, đọc bài gốc khi có thể, dẫn nguồn cạnh từng ý và phân tích tác động theo ngữ cảnh hội thoại. Qwen có thể chạy song song tối đa ba lệnh web độc lập trong mỗi nhóm, lọc đường dẫn thiếu tên miền và có thể tìm tối đa 10 kết quả mỗi truy vấn qua SearXNG hoặc DDGS. Với quyền tự động và đủ công cụ, backend đọc song song tối đa ba trang đã qua kiểm tra. Khi hai trang đầu khớp từ khóa, Qwen có thể bỏ qua trang đọc trước thứ ba nếu trang này phản hồi chậm. [Chi tiết vận hành](RUNBOOK.md#truy-hồi-web-17122026). Từ khóa tìm kiếm được gửi ra ngoài. Hãy tắt tìm kiếm web khi xử lý nội dung nhạy cảm.
 Với tin tổng quát thuộc [các chủ đề đã cấu hình](qwen_chat/feeds.json), Qwen ưu tiên bài có ngày đăng hôm nay theo giờ Việt Nam từ RSS công khai khi dùng DDGS Auto. Ngày đăng có thể khác ngày diễn ra sự kiện. Danh sách nguồn trên giao diện gồm cả ứng viên chưa đọc. Phạm vi hiện tại lấy từ các báo đã cấu hình trong `qwen_chat/feeds.json` (VnExpress, Thanh Niên, Dân Trí, GenK cho mục công nghệ; VnExpress cho các mục còn lại).

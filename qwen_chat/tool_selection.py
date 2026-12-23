@@ -15,6 +15,8 @@ import os
 import re
 from typing import Any
 
+from qwen_chat.context import extract_latest_user_query
+
 TOOL_GROUPS: dict[str, frozenset[str]] = {
     "web": frozenset({"search_web", "fetch_url"}),
     "time": frozenset({"get_current_timestamp", "calculate_timestamp"}),
@@ -91,6 +93,31 @@ _CALENDAR_INTENT_RE = re.compile(r"\b(?:lịch họp|lịch trình|calendar|sự
 _CHANNEL_INTENT_RE = re.compile(r"\b(?:kênh chat|channel|tin nhắn kênh)\b", re.IGNORECASE)
 
 
+_IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".heic", ".heif", ".tiff", ".tif"})
+
+
+def _is_image_file_entry(item: Any) -> bool:
+    if not isinstance(item, dict):
+        return False
+    if str(item.get("type") or "").strip().lower() == "image":
+        return True
+    file_obj = item.get("file") if isinstance(item.get("file"), dict) else {}
+    meta_obj = item.get("meta") if isinstance(item.get("meta"), dict) else {}
+    file_meta = file_obj.get("meta") if isinstance(file_obj.get("meta"), dict) else {}
+    content_type = str(
+        item.get("content_type")
+        or meta_obj.get("content_type")
+        or file_obj.get("content_type")
+        or file_meta.get("content_type")
+        or ""
+    ).strip().lower()
+    if content_type:
+        return content_type.startswith("image/")
+    name = str(item.get("name") or file_obj.get("filename") or "").strip().lower()
+    dot = name.rfind(".")
+    return dot != -1 and name[dot:] in _IMAGE_EXTS
+
+
 def has_attached_files(form_data: dict[str, Any] | None, metadata: dict[str, Any] | None) -> bool:
     """Detect files attached in the current turn or injected from earlier turns of the chat."""
     if metadata and metadata.get("files"):
@@ -104,25 +131,44 @@ def has_attached_files(form_data: dict[str, Any] | None, metadata: dict[str, Any
     return False
 
 
+def has_non_image_files(form_data: dict[str, Any] | None, metadata: dict[str, Any] | None) -> bool:
+    """Detect non-image document/data files (skip image-only vision attachments)."""
+    for container in (metadata, form_data):
+        files = (container or {}).get("files") or []
+        if any(not _is_image_file_entry(f) for f in files):
+            return True
+    for msg in (form_data or {}).get("messages") or []:
+        content = msg.get("content")
+        if isinstance(content, str) and ("<file " in content or "<attached_file" in content):
+            return True
+    return False
+
+
 def select_qwen_builtin_tools(
     builtin_tools: dict[str, Any],
     *,
     query: str = "",
     features: dict[str, Any] | None = None,
     has_files: bool = False,
+    has_data_files: bool | None = None,
     has_knowledge: bool = False,
     is_note_chat: bool = False,
 ) -> dict[str, Any]:
-    """Return the subset of already-authorized builtin_tools relevant to this turn."""
+    """Return the subset of already-authorized builtin_tools relevant to this turn.
+
+    Avoids regex-based hiding of web search so Qwen4 decides natively when external
+    lookup is needed (including coding tasks that depend on external APIs or docs).
+    """
     if os.environ.get("QWEN_TOOL_SELECTION_ENABLED", "1").strip().lower() in ("0", "false", "off", "no"):
         return builtin_tools
 
     features = features or {}
     text = (query or "").strip()
+    use_data_files = has_files if has_data_files is None else has_data_files
 
-    allowed_groups: set[str] = {"web", "time"}
+    allowed_groups: set[str] = {"web"}
 
-    if has_files or _FILE_INTENT_RE.search(text):
+    if use_data_files or (_FILE_INTENT_RE.search(text) and not has_files):
         allowed_groups.add("files")
     if has_knowledge or _KNOWLEDGE_INTENT_RE.search(text):
         allowed_groups.add("knowledge")
@@ -130,7 +176,7 @@ def select_qwen_builtin_tools(
         allowed_groups.add("chats")
     if features.get("memory") and _MEMORY_INTENT_RE.search(text):
         allowed_groups.add("memory")
-    if features.get("code_interpreter") or has_files:
+    if features.get("code_interpreter") or use_data_files:
         allowed_groups.add("code")
     if features.get("image_generation"):
         allowed_groups.add("image")
@@ -196,9 +242,12 @@ def restore_tool_reasoning(body):
 
 
 _OUTPUT_INTENT_RE = re.compile(
-    r"\b(?:xuất|xuat|kết xuất|tải về|tải xuống|lưu|báo cáo|bao cao|bảng tính|"
+    r"\b(?:(?<!đề )xuất|(?<!de )xuat|kết xuất|tải về|tải xuống|lưu (?:thành|ra|file|tệp)|"
+    r"file\s+(?:word|excel|pdf|ppt|pptx|docx|xlsx|csv|python|py|zip)|"
+    r"tệp\s+(?:word|excel|pdf|ppt|pptx|docx|xlsx|csv|python|py|zip)|"
+    r"báo cáo|bao cao|bảng tính|"
     r"biểu đồ|bieu do|đồ thị|vẽ|trình chiếu|thuyết trình|slide[s]?|powerpoint|"
-    r"ppt|doc|xls|png|chart|graph|plot|report|export|download|spreadsheet|workbook)\b",
+    r"pptx?|docx?|xlsx?|chart|graph|plot|report|export|download|spreadsheet|workbook)\b",
     re.IGNORECASE,
 )
 
@@ -207,9 +256,9 @@ def offer_output_tools(messages, *, has_files=False):
     """Keep both output tools available for attachments and contextual requests."""
     if has_files or os.getenv("QWEN_TOOL_SELECTION_ENABLED", "1").lower() in ("0", "false", "off", "no"):
         return True
-    recent = [m for m in messages if m.get("role") in ("user", "assistant")][-5:]
+    recent = [m for m in messages if m.get("role") == "user"][-3:]
     for message in recent:
-        text = message.get("content")
-        if not isinstance(text, str) or _FILE_INTENT_RE.search(text) or _OUTPUT_INTENT_RE.search(text):
+        text = extract_latest_user_query([message])
+        if _OUTPUT_INTENT_RE.search(text):
             return True
     return False

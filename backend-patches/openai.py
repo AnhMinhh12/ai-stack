@@ -2143,6 +2143,38 @@ async def generate_chat_completion(
     if not is_streaming_request:
         payload.pop('stream_options', None)
 
+    if requested_model == 'qwen4-35b-a3b' and not is_responses and payload.get('messages'):
+        from qwen_chat.budget import ContextTooLong, apply_default_thinking_budget, fit_payload, max_model_len
+
+        apply_default_thinking_budget(payload)
+
+        tokenize_url = re.sub(r'/v1/?$', '', str(url or 'http://vllm:8000/v1').rstrip('/')) + '/tokenize'
+        tokenize_headers = {'Authorization': f'Bearer {key}'} if key else {}
+        fast_threshold = 0 if os.getenv('QWEN_FAST_TOKEN_ESTIMATE', '1').strip().lower() in ('0', 'false', 'off') else 14000
+
+        async def measure_qwen(body):
+            keys = ('model', 'messages', 'tools', 'chat_template_kwargs', 'add_generation_prompt',
+                    'continue_final_message', 'mm_processor_kwargs', 'chat_template', 'add_special_tokens')
+            inputs = {k: body[k] for k in keys if body.get(k) is not None}
+            session = await get_session()
+            async with session.post(tokenize_url, json=inputs, headers=tokenize_headers,
+                                    timeout=aiohttp.ClientTimeout(total=15)) as token_response:
+                if token_response.status == 400:
+                    # Even /tokenize rejects inputs above the native model window.
+                    error = (await token_response.json()).get('error', {})
+                    if isinstance(error, dict) and 'maximum context length' in str(error.get('message')):
+                        return max_model_len() + 1  # Over budget. Recount after compaction.
+                token_response.raise_for_status()
+                return int((await token_response.json())['count'])
+
+        try:
+            count, stopped = await fit_payload(payload, measure_qwen, fast_threshold=fast_threshold)
+            log.info('qwen_context tokens=%s tools=%s', count, len(payload.get('tools') or []))
+            if stopped:
+                log.info('qwen_tool_stop reason=prompt tokens_after=%s', count)
+        except ContextTooLong as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+
     payload = JSONCodec.dumps(payload)
 
     r = None

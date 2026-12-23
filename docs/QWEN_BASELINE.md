@@ -1,4 +1,51 @@
-# Qwen – Hỏi đáp · 17/12/2026
+# Qwen – Hỏi đáp · 23/12/2026
+
+## Đo tải hỗn hợp Qwen + ERP trên GB10 & quyết định 32K vs 64K (23/12/2026)
+
+Chạy [scripts/soak_qwen_erp_gb10.py](../scripts/soak_qwen_erp_gb10.py) trên cùng `vllm-engine` (`Qwen/Qwen4-35B-A3B-FP8`, `--max-model-len 32768`, `--gpu-memory-utilization 0.62`, `--kv-cache-dtype fp8`, MTP 3, `--max-num-seqs 12`), trộn 50% prompt Qwen (`thinking_token_budget=256`) + 50% prompt ERP (`reasoning_effort=low`), trung bình `5.662` prompt token/ca:
+
+| Đồng thời | Thành công | TTFT p50 / p95 (s) | Tổng p50 / p95 (s) | Đỉnh KV cache | Chạy / Chờ cao nhất |
+|---:|:---:|---:|---:|---:|---:|
+| 4 | 4/4 | 8,97 / 12,91 | 15,35 / 15,63 | 41,01% | 4 / 0 |
+| 8 | 8/8 | 10,38 / 14,37 | 18,48 / 20,28 | 80,65% | 8 / 0 |
+| 12 | 12/12 | 11,38 / 20,43 | 21,33 / 27,26 | 97,70% | 10 / 0 |
+
+RAM host giữ ổn định ở `92/121 GiB` (trống `29 GiB`, swap `6,8/15 GiB`). Vì KV cache đã đạt `97,70%` ở 12 phiên đồng thời ~5,6k token, **giữ nguyên `32768`** (không tăng lên 64K) để bảo đảm không gây nghẽn hàng đợi cho luồng ERP/MES dùng chung vLLM.
+
+## Kiểm tra Python 22/12/2026
+
+Phạm vi là Qwen trực tiếp trên Open WebUI khi trả lời streaming. Dùng [bộ test](../tests/test_qwen_python_review.py) tái hiện hai lỗi từ lượt ảnh cũ. Bộ test Qwen gồm 79 ca, 77 đạt, 2 bỏ qua. Các test dùng mã tổng hợp, kiểm tra cú pháp và cấu trúc, không chạy chương trình đầu vào.
+
+| Tình huống | Kết quả kiểm tra |
+|---|---|
+| Gọi hàm thiếu một đối số cùng tên biến đã gán, tham số ngoài hoặc biến trong with | Điền đối số sau khi kiểm tra phạm vi |
+| Biến chỉ có ở nhánh khác hoặc đã bị xóa | Giữ mã và cảnh báo |
+| SELECT id, date, qty rồi giải nén date, qty | Bổ sung vị trí bỏ qua trước date, giữ qty ở cột 3 |
+| Tuple không có tên cột chắc chắn | Giữ mã và cảnh báo |
+| Dấu đóng khối mã cùng sự kiện stop của vLLM | Kiểm tra trước khi phát stop. Đoạn SQLite ngắn trên UI ghi clean, 2,87 giây ở backend |
+
+Bản thử nhờ Qwen sửa tự do đã chọn nhầm cột dù số trường đúng. Đã bỏ cách này. Trong lúc đổi giao thức giữa tiến trình phân tích và middleware có một lượt lệch định dạng, không tính làm bằng chứng. Sau khi nạp lại, đã thử câu hỏi số nguyên tố bình thường và ảnh gốc. Một lượt ảnh mất 87,10 giây, backend phát hiện thiếu conn ở dòng 192 và UI hiện cảnh báo. Trạng thái CodeMirror chứa 6.810 ký tự, DOM chỉ hiện 1.127, nên không dùng riêng innerText để đánh giá chương trình dài. Sau lượt này đã mở rộng kiểm tra phạm vi trong khối with và nhánh điều kiện, kiểm thử worker trực tiếp trong container. Worker được tạo mới từ file mount mỗi lần kiểm tra.
+
+Lượt ảnh xác nhận cuối qua chat tạm Edge, đúng ảnh và prompt SQLite gốc. Input 6.150 token, sinh 3.020 token gồm 561 suy luận, chữ đầu 15,68 giây và hoàn tất backend 72,89 giây, không gọi công cụ. UI hoàn tất sau khoảng 76,6 giây. Kiểm tra lại đủ 6.966 ký tự từ CodeMirror khớp kết quả clean của backend, phần DOM chỉ hiện 1.146 ký tự. Mã lượt cuối không kích hoạt sửa tự động. Chưa chạy chương trình này hoặc kiểm chứng thuật toán nghiệp vụ. Bằng chứng cho tự sửa đến từ mã tổng hợp và worker trong container.
+
+## Kiểm tra context và công cụ ngày 22/12/2026
+
+Đo trên Open WebUI bằng Edge CDP, model `qwen4-35b-a3b`, cùng ảnh PNG 601.906 byte và prompt gốc yêu cầu viết chương trình Python SQLite. Mỗi lần mở chat tạm mới. Không lưu ảnh, mã sinh hoặc cookie vào repo. Bỏ lượt đầu do trình đo đóng tab khi chưa sinh xong. Thời gian dưới đây lấy từ log backend, có lượt chạy đồng thời với bài đối chứng.
+
+| Lượt | Input | Sinh | Suy luận | Chữ đầu (s) | Tổng (s) | Chạy mã mẫu trong thư mục tạm |
+|---|---:|---:|---:|---:|---:|---|
+| 1 | 6150 | 7506 | 4386 | 119,81 | 191,16 | SQLite integrity_check ok, giữ 3 lịch, hủy 1 lịch dư |
+| 2 | 6150 | 3765 | 1294 | 33,16 | 87,04 | Thiếu tham số conn khi gọi hàm nạp mẫu |
+| 3 | 6150 | 3137 | 538 | 15,11 | 73,39 | Giải nén tuple sai số trường |
+
+Ba lần đều có câu trả lời, `tools_ms=0`, `web_rounds=0`. Mã đều qua kiểm tra cú pháp, chỉ 1/3 chạy hết. Đối chiếu yêu cầu giữ/hủy toàn bộ lịch và cập nhật số dư trong ảnh. Chưa nghiệm thu thuật toán mọi tình huống.
+
+- UI chat tạm đính kèm PDF và STEP gốc, dùng câu hỏi ở lượt STEP, không phát lại toàn bộ lịch sử. Input 5.967, trả lời sau 17,73 giây. Chat tạm chuyển file sang text, không tương đương truy hồi của chat thường. Kiểm riêng trên dữ liệu đã trích lưu tại máy chủ, PDF giữ 2.507 ký tự, STEP từ 683.670 ký tự thành thông báo 145 ký tự. Đếm lại bằng tokenizer với hai phần này và câu hỏi được 1.234 token, chưa kèm schema và template RAG đầy đủ. Chưa phân tích hình học.
+- Web tự động 1 vòng, đọc trước 2 trang, trả lời có nguồn sau 11,74 giây. Kiểm tra đường gọi và hiển thị, chưa xác minh nội dung phiên bản.
+- Chat thường với XLSX tổng hợp có đủ A = 12, B = 15 và tổng 27 khi tải file xuất và mở bằng openpyxl. Hai lần thử chat tạm đều không đọc được XLSX do đầu vào đã là text lỗi mã hóa.
+- Sau khi bổ sung xử lý tokenizer trả 400 với ngữ cảnh cực dài và giới hạn số đoạn, đã restart lại Open WebUI. Gửi prompt tổng hợp dài qua chat tạm, `qwen_tool_stop reason=prompt`, `tools=0`, tokenizer và usage cùng 26.499 token, UI trả OK sau 7,97 giây backend. Các bài ảnh, Excel, CAD, web ở trên chạy trước lần restart cuối.
+- Unit test bằng `python3 -B -m unittest discover -s tests -p 'test_qwen_*.py'` có 64 đạt, 2 bỏ qua. Trần vòng, lệnh lặp và lỗi trùng được kiểm tra cục bộ.
+
 
 ## Đo trên 100 câu và tải hỗn hợp ngày 17/12/2026
 

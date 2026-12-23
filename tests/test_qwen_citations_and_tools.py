@@ -106,7 +106,7 @@ class QwenToolSelectionTests(unittest.TestCase):
         )
         self.assertEqual(
             set(selected.keys()),
-            {"search_web", "fetch_url", "get_current_timestamp", "calculate_timestamp"},
+            {"search_web", "fetch_url"},
         )
 
     def test_keeps_files_knowledge_history_and_custom_tools_when_relevant(self):
@@ -132,7 +132,7 @@ class QwenToolSelectionTests(unittest.TestCase):
         self.assertIn("add_memory", with_memory)
         self.assertIn("search_memories", with_memory)
 
-        from qwen_chat.tool_selection import has_attached_files
+        from qwen_chat.tool_selection import has_attached_files, has_non_image_files
 
         self.assertTrue(
             has_attached_files(
@@ -141,6 +141,22 @@ class QwenToolSelectionTests(unittest.TestCase):
             )
         )
         self.assertFalse(has_attached_files({"messages": [{"role": "user", "content": "hello"}]}, {}))
+
+        image_only = {"files": [{"type": "file", "name": "image.png", "content_type": "image/png"}]}
+        self.assertTrue(has_attached_files({}, image_only))
+        self.assertFalse(has_non_image_files({}, image_only))
+
+        image_only_selected = select_qwen_builtin_tools(
+            tools,
+            query="em phân tích và viết giúp anh chương trình python lưu sqlite",
+            has_files=True,
+            has_data_files=False,
+        )
+        self.assertNotIn("execute_code", image_only_selected)
+        self.assertNotIn("query_chat_files", image_only_selected)
+
+        sheet_meta = {"files": [{"type": "file", "name": "bao_cao.xlsx", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}]}
+        self.assertTrue(has_non_image_files({}, sheet_meta))
 
     def test_env_flag_disables_pruning_for_rollback(self):
         tools = self._all_sample_builtins()

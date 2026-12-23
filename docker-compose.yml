@@ -51,6 +51,37 @@ services:
       retries: 10
       start_period: 360s
 
+  # 1B. Unified GPU RAG Service (BAAI/bge-m3 Embeddings + BAAI/bge-reranker-v2-m3 Reranker)
+  vllm-embed:
+    image: vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286
+    container_name: vllm-embed
+    restart: always
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    networks:
+      - inference
+    volumes:
+      - /var/lib/vllm/models:/root/.cache/huggingface:ro
+      - ./rag_gpu/server.py:/app/rag_gpu_server.py:ro
+    environment:
+      - HF_HUB_OFFLINE=1
+      - OMP_NUM_THREADS=4
+      - PORT=8001
+      - VLLM_API_KEY=${VLLM_API_KEY:?VLLM_API_KEY must be set}
+    entrypoint: ["python3", "/app/rag_gpu_server.py"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8001/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+
   # 2. Giao diện Người dùng & Quản lý RAG (Open WebUI)
   open-webui:
     # Release deployments must set HTMP_OPEN_WEBUI_IMAGE to a registry digest.
@@ -67,6 +98,7 @@ services:
       - data
       - observability
       - search
+      - sandbox-net
     restart: always
     environment:
       - OPENAI_API_BASE_URLS=${OPENAI_API_BASE_URLS:-http://vllm:8000/v1}
@@ -86,12 +118,23 @@ services:
       - HTMP_SEARXNG_URL=http://searxng:8080
       - SERPER_API_KEY=${SERPER_API_KEY:-}
       - QWEN_FAST_TEXT=0
+      - QWEN_CODE_SANDBOX_URL=http://qwen-sandbox:8090
+      - QWEN_CODE_SANDBOX_ENABLED=${QWEN_CODE_SANDBOX_ENABLED:-1}
+      - QWEN_PYTHON_REVIEW=${QWEN_PYTHON_REVIEW:-0}
       - WEB_SEARCH_RESULT_COUNT=5
       - VECTOR_DB=qdrant
       - QDRANT_URI=http://qdrant:6333
       - QDRANT_API_KEY=${QDRANT_API_KEY:?QDRANT_API_KEY must be set}
-      - RAG_EMBEDDING_ENGINE=huggingface
+      - RAG_EMBEDDING_ENGINE=openai
       - RAG_EMBEDDING_MODEL=BAAI/bge-m3
+      - RAG_OPENAI_API_BASE_URL=http://vllm-embed:8001/v1
+      - RAG_OPENAI_API_KEY=${VLLM_API_KEY:?VLLM_API_KEY must be set}
+      - RAG_EMBEDDING_BATCH_SIZE=32
+      - RAG_RERANKING_ENGINE=external
+      - RAG_RERANKING_MODEL=BAAI/bge-reranker-v2-m3
+      - RAG_EXTERNAL_RERANKER_URL=http://vllm-embed:8001/v1/rerank
+      - RAG_EXTERNAL_RERANKER_API_KEY=${VLLM_API_KEY:?VLLM_API_KEY must be set}
+      - RAG_EXTERNAL_RERANKER_TIMEOUT=60
       - CONTENT_EXTRACTION_ENGINE=tika
       - TIKA_SERVER_URL=http://tika:9998
       - TIKA_SERVER_VERSION=3
@@ -149,6 +192,8 @@ services:
       - ./docs:/app/backend/docs:ro
     depends_on:
       vllm:
+        condition: service_healthy
+      vllm-embed:
         condition: service_healthy
       qdrant:
         condition: service_healthy
@@ -297,6 +342,33 @@ services:
       retries: 5
       start_period: 20s
 
+  # 2D. Qwen Code Sandbox - Container cô lập thực thi & kiểm chứng mã Python
+  qwen-sandbox:
+    build:
+      context: ./qwen_sandbox
+      dockerfile: Dockerfile
+    image: htmp/qwen-sandbox:local
+    container_name: qwen-sandbox
+    networks:
+      - sandbox-net
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1536m
+    cpus: 2.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8090/health\", timeout=3)' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   # 7. Nginx Gateway (TLS/SSL Reverse Proxy & SSE Streaming)
   nginx:
     image: nginx@sha256:72ba65eb42c10344912a84ff42408db7d34f2feb642204570ab8fc5ffd29f1d3
@@ -349,3 +421,6 @@ networks:
     internal: true
   search:
     driver: bridge
+  sandbox-net:
+    driver: bridge
+    internal: true

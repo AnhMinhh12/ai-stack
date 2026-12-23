@@ -3089,6 +3089,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 from qwen_chat.context import extract_latest_user_query
                 from qwen_chat.tool_selection import (
                     has_attached_files,
+                    has_non_image_files,
                     select_qwen_builtin_tools,
                     offer_output_tools,
                     configure_text_latency,
@@ -3096,8 +3097,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
                 qwen_query = extract_latest_user_query(form_data.get('messages', []))
                 qwen_has_files = has_attached_files(form_data, metadata)
+                qwen_has_data_files = has_non_image_files(form_data, metadata)
 
-                qwen_outputs = offer_output_tools(form_data.get('messages') or [], has_files=qwen_has_files)
+                qwen_outputs = offer_output_tools(form_data.get('messages') or [], has_files=qwen_has_data_files)
                 qwen_has_knowledge = bool(get_attached_knowledge(model, metadata))
                 metadata['qwen_fast_text'] = bool(configure_text_latency(
                     form_data, has_files=qwen_has_files, has_knowledge=qwen_has_knowledge,
@@ -3109,9 +3111,81 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     query=qwen_query,
                     features=features,
                     has_files=qwen_has_files,
+                    has_data_files=qwen_has_data_files,
                     has_knowledge=qwen_has_knowledge,
                     is_note_chat=is_note_chat,
                 )
+
+                # Inject current Vietnam timestamp + concise run_code verification hint
+                # so Qwen4 does not waste round 1 calling get_current_timestamp.
+                try:
+                    from datetime import datetime, timezone, timedelta
+                    vn_now = datetime.now(timezone(timedelta(hours=7))).strftime('%Y-%m-%d %H:%M (UTC+7)')
+                    time_hint = (
+                        f'Thời điểm hiện tại: {vn_now}. '
+                        'Khi viết chương trình Python hoàn chỉnh hoặc thuật toán/SQLite phức tạp, '
+                        'hãy dùng run_code (mode="verify") kèm test ngắn để tự kiểm chứng (ruff/mypy/chạy thật) '
+                        'trước khi trả lời; chỉ khẳng định đã kiểm chứng khi run_code trả ok=true.'
+                    )
+                    msgs = form_data.get('messages')
+                    if isinstance(msgs, list):
+                        if msgs and msgs[0].get('role') == 'system' and isinstance(msgs[0].get('content'), str):
+                            if 'Thời điểm hiện tại:' not in msgs[0]['content']:
+                                msgs[0] = {**msgs[0], 'content': f"{time_hint}\n{msgs[0]['content']}"}
+                        else:
+                            msgs.insert(0, {'role': 'system', 'content': time_hint})
+                except Exception as dt_exc:
+                    log.warning('Failed to inject Qwen datetime hint: %s', dt_exc)
+
+                qwen_code_sandbox_registered = False
+                try:
+                    from qwen_chat.code_sandbox import (
+                        RUN_CODE_TOOL_SPEC,
+                        is_code_sandbox_enabled,
+                        run_isolated_code,
+                    )
+                    from qwen_chat.sandbox import resolve_user_attached_files
+
+                    if is_code_sandbox_enabled():
+                        async def _qwen_run_code(code: str = '', test_code: str = '', mode: str = 'verify'):
+                            resolved_mode = mode if mode in ('verify', 'analyze') else 'verify'
+                            user_files = []
+                            if resolved_mode == 'analyze' or qwen_has_data_files:
+                                user_files, _ = await resolve_user_attached_files(form_data, metadata, user.id)
+                            res = await run_isolated_code(
+                                code=code,
+                                test_code=test_code,
+                                mode=resolved_mode,
+                                files=user_files,
+                            )
+                            generated = res.pop('generated_files', None) or []
+                            if generated:
+                                from qwen_chat.reports import save_generated_file_for_user
+                                saved_outputs = []
+                                for item in generated:
+                                    saved_outputs.append(
+                                        await save_generated_file_for_user(
+                                            user_id=user.id,
+                                            data=item['data'],
+                                            filename=item['filename'],
+                                            fmt=item['fmt'],
+                                        )
+                                    )
+                                res['outputs'] = saved_outputs
+                            return json.dumps(res, ensure_ascii=False)
+
+                        builtin_tools['run_code'] = {
+                            'tool_id': 'builtin:run_code',
+                            'callable': _qwen_run_code,
+                            'spec': RUN_CODE_TOOL_SPEC,
+                            'type': 'builtin',
+                            'pydantic_model': None,
+                            'file_handler': False,
+                            'citation': False,
+                        }
+                        qwen_code_sandbox_registered = True
+                except Exception as cs_exc:
+                    log.warning('Failed to register Qwen isolated code sandbox tool: %s', cs_exc)
 
                 try:
                     from qwen_chat.sandbox import (
@@ -3121,11 +3195,11 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         run_sandbox_analysis,
                     )
 
-                    if (qwen_has_files or qwen_outputs) and is_sandbox_enabled():
+                    if (not qwen_code_sandbox_registered) and (qwen_has_data_files or qwen_outputs) and is_sandbox_enabled():
                         async def _qwen_analyze_attached_files(code: str = '', goal: str = ''):
                             user_files, upload_root = (
                                 await resolve_user_attached_files(form_data, metadata, user.id)
-                                if qwen_has_files
+                                if qwen_has_data_files
                                 else ([], None)
                             )
                             res = await asyncio.to_thread(
@@ -3287,9 +3361,13 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     'spec': {
                         **search_spec,
                         'description': (
-                            'Tìm thông tin công khai. Khi người dùng yêu cầu dẫn nguồn, phải tra cứu '
-                            'kể cả với kiến thức ổn định. Chỉ trích dẫn nguồn thực sự đã tra, '
-                            'không tự viết URL từ trí nhớ. Không gửi dữ liệu riêng tư.'
+                            'Tìm thông tin công khai trên web. CHỈ gọi khi cần thông tin thời sự/mới nhất '
+                            '(tin tức, thời tiết, tỷ giá, giá cả, phiên bản phần mềm mới), cần xác minh '
+                            'số liệu/sự kiện thực tế, hoặc người dùng yêu cầu tra cứu/dẫn nguồn. '
+                            'KHÔNG gọi cho câu hỏi viết/sửa code, toán học, kiến thức nền ổn định, '
+                            'dịch thuật, soạn thảo, hoặc phân tích ảnh/nội dung đã có sẵn. '
+                            'Chỉ trích dẫn nguồn thực sự đã tra, không tự viết URL từ trí nhớ. '
+                            'Không gửi dữ liệu riêng tư.'
                         ),
                     },
                 }
@@ -3368,6 +3446,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         )
     metadata['system_prompt'] = system_content or None
     metadata['user_prompt'] = get_last_user_message(form_data['messages'])
+    if sources and model.get('id') == 'qwen4-35b-a3b':
+        from qwen_chat.budget import compact_sources
+        sources = compact_sources(sources, prompt or '')
     metadata['sources'] = sources[:] if sources else []
 
     # If context is not empty, insert it into the messages
@@ -4952,6 +5033,14 @@ async def streaming_chat_response_handler(response, ctx):
                             },
                         )
 
+                review_python = False
+                if model_id == 'qwen4-35b-a3b':
+                    from qwen_chat.context import extract_latest_user_query
+                    from qwen_chat.python_review import checked_stream, enabled
+                    review_python = enabled(metadata.get('user_prompt') or extract_latest_user_query(
+                        form_data.get('messages') or []
+                    ))
+
                 async def stream_body_handler(response, form_data):
                     nonlocal usage
                     nonlocal output
@@ -5096,7 +5185,10 @@ async def streaming_chat_response_handler(response, ctx):
 
                     filter_extra_params = {'__body__': form_data, **extra_params} if filter_functions else None
 
-                    async for line in response.body_iterator:
+                    lines = response.body_iterator
+                    if review_python:
+                        lines = checked_stream(lines)
+                    async for line in lines:
                         line = line.decode('utf-8', 'replace') if isinstance(line, bytes) else line
                         data = line
 
@@ -5847,6 +5939,9 @@ async def streaming_chat_response_handler(response, ctx):
 
                 tool_call_iterations = 0
                 qwen_web_iterations = 0
+                if model_id == 'qwen4-35b-a3b':
+                    from qwen_chat.budget import ToolGuard, max_tool_iterations, stop_tools
+                    qwen_guard = ToolGuard()
                 max_tool_call_iterations = getattr(
                     request.state,
                     'max_tool_call_iterations',
@@ -5854,6 +5949,10 @@ async def streaming_chat_response_handler(response, ctx):
                 )
                 if model_id == 'htmp-erp-agent-staging':
                     max_tool_call_iterations = 1
+                elif model_id == 'qwen4-35b-a3b':
+                    _qwen_max_iter = max_tool_iterations()
+                    if max_tool_call_iterations is None or max_tool_call_iterations > _qwen_max_iter:
+                        max_tool_call_iterations = _qwen_max_iter
                 tool_call_sources = []  # Track citation sources from tool results
                 qwen_web_ids = None
                 all_tool_call_sources = []  # Accumulated sources across all iterations
@@ -5886,7 +5985,7 @@ async def streaming_chat_response_handler(response, ctx):
                     if (
                         model_id == 'qwen4-35b-a3b'
                         and response_tool_calls
-                        and all(
+                        and any(
                             tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
                             for tc in response_tool_calls
                         )
@@ -5984,6 +6083,8 @@ async def streaming_chat_response_handler(response, ctx):
                         if params is None:
                             return {}, None, None, None, False
                         tool = tools.get(name)
+                        if model_id == 'qwen4-35b-a3b' and qwen_guard.duplicate(name, params):
+                            return params, 'Duplicate call skipped. Use the earlier result.', None, None, False
                         if not tool:
                             return params, f'Error: Tool "{name}" not found.', None, None, False
                         spec = tool.get('spec', {})
@@ -6074,6 +6175,8 @@ async def streaming_chat_response_handler(response, ctx):
                         tool_call_id = tool_call.get('id', '')
                         tool_function_name = tool_call.get('function', {}).get('name', '')
                         tool_function_params, tool_result, tool, tool_type, direct_tool = tool_results[id(tool_call)]
+                        if model_id == 'qwen4-35b-a3b':
+                            qwen_guard.observe(tool_function_name, tool_result, tool_function_params)
                         if tool_result is None:
                             results.append(
                                 {
@@ -6313,16 +6416,22 @@ async def streaming_chat_response_handler(response, ctx):
                             from qwen_chat.tool_selection import restore_tool_reasoning
                             restore_tool_reasoning(new_form_data)
 
-                        # Prevent tool-call loops on the staging ERP profile.
+                        # Prevent tool-call loops on the staging ERP profile and Qwen chat.
                         if model_id == 'htmp-erp-agent-staging':
                             new_form_data['tool_choice'] = 'none'
-                        elif (
-                            model_id == 'qwen4-35b-a3b' and qwen_web_iterations >= 3
-                            and all(tc.get('function', {}).get('name') in ('search_web', 'fetch_url')
-                                    for tc in response_tool_calls)
-                        ):
-                            new_form_data.pop('tools', None)
-                            new_form_data.pop('tool_choice', None)
+                        elif model_id == 'qwen4-35b-a3b':
+                            qwen_stop_reason = stop_tools(
+                                new_form_data,
+                                tool_call_iterations,
+                                max_tool_call_iterations,
+                                qwen_web_iterations,
+                                qwen_guard.repeated,
+                            )
+                            if qwen_stop_reason:
+                                log.info('qwen_tool_stop reason=%s iter=%s web_iter=%s',
+                                         qwen_stop_reason, tool_call_iterations, qwen_web_iterations)
+                            elif isinstance(form_data.get('tool_choice'), dict):
+                                new_form_data['tool_choice'] = 'auto'
                         elif isinstance(form_data.get('tool_choice'), dict):
                             new_form_data['tool_choice'] = 'auto'
 
@@ -6399,6 +6508,14 @@ async def streaming_chat_response_handler(response, ctx):
                                                        'Nêu rõ nếu thiếu bằng chứng. Dẫn nguồn bằng mã số trong ngoặc vuông, ví dụ [1], '
                                                        'theo source_id. Không gọi thêm công cụ.',
                                         })
+                                elif 'tools' not in new_form_data:
+                                    tool_messages.append({
+                                        'role': 'user',
+                                        'content': (
+                                            'Không gọi thêm công cụ. Hãy trình bày trực tiếp câu trả lời hoàn chỉnh cho người dùng '
+                                            'dựa trên kết quả ở trên; nêu rõ nếu còn phần chưa kiểm chứng hoặc chưa đạt test.'
+                                        ),
+                                    })
 
                             new_form_data['messages'] = [
                                 *form_data['messages'],
