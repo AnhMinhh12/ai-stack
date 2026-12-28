@@ -1,16 +1,16 @@
 # RUNBOOK TRIỂN KHAI VÀ VẬN HÀNH LOCAL AI STACK
 
-> Cập nhật: **2026-12-22**
+> Cập nhật: **2026-12-28**
 >
 > Trạng thái: **P0 còn mở; chưa được phép qua production gate toàn công ty**
 >
 > Bối cảnh và kiến trúc: [`README.md`](./README.md) · [`docs/erp.md`](./docs/erp.md)
 
-## Trạng thái ERP staging & cấu hình máy chủ (15/12/2026)
+## Trạng thái runtime & cấu hình máy chủ (cập nhật 28/12/2026)
 
 - **Phần cứng NVIDIA GB10:** 20 lõi ARM (Cortex-X925/A725), **121,7 GiB Unified Memory** (LPDDR5X dùng chung CPU/GPU), 3,7 TB NVMe SSD (Ubuntu 24.04.4 LTS ARM64, CUDA 13.0), LAN `192.168.31.10` (Nginx :80/:443), Tailscale `100.112.176.35`.
-- **Runtime staging:** `htmp-erp-agent-staging` chạy Pipe `htmp_erp_agent_pipe` với **`Qwen/Qwen4-35B-A3B-FP8`** (served `qwen4-35b-a3b`, `--gpu-memory-utilization 0.62`, `--max-model-len 32768`, `--max-num-seqs 12`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`, `reasoning_effort=low`, `HF_HUB_OFFLINE=1`), `SessionStateStore` trên Redis, Qdrant `BAAI/bge-m3` (69 điểm), PostgreSQL ERP chỉ đọc, Langfuse v2 (`127.0.0.1:3001`). RAM thực tế `87/121 GiB` (trống `34 GiB`).
-- **Kiểm chứng:** **69 hợp đồng semantic + 65 báo cáo + 7 role**, **158/158 unit test**, **219/219 Golden dry-run**, **27/36 (`75,0%`, `p50=12,16 s`)** live Baseline UI trên `Qwen4-35B-A3B-FP8`. [Kết quả ERP/MES](docs/ERP_MES_COVERAGE.md)
+- **Runtime hiện hành (11 service):** `vllm-engine` chạy **`Qwen/Qwen4-35B-A3B-FP8`** (`qwen4-35b-a3b`, `--gpu-memory-utilization 0.62`, `--max-model-len 32768`, `--max-num-seqs 12`, `--kv-cache-dtype fp8`, MTP 3, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`, `reasoning_effort=low`, `HF_HUB_OFFLINE=1`); `vllm-embed` chạy GPU hợp nhất `BAAI/bge-m3` + `BAAI/bge-reranker-v2-m3` (`~3,99 GiB`, cổng `8001`); `qwen-sandbox` cô lập không egress (`run_code`/OCR/CAD STEP); tìm web Qwen ưu tiên **Serper.dev → SearXNG → DDGS**; `SessionStateStore` trên Redis, Qdrant, PostgreSQL ERP chỉ đọc, Langfuse v2 (`127.0.0.1:3001`). RAM thực tế ~`92/121 GiB` (trống `~25–29 GiB`).
+- **Kiểm chứng:** ERP **69 hợp đồng semantic + 65 báo cáo + 7 role**, **219/219 Golden dry-run**, **31/36 (`86,1%`)** live Baseline UI (16/12); Qwen **89/89** unit test `test_qwen_*.py` (27/12), soak hỗn hợp Qwen + ERP 4/8/12 phiên đồng thời **24/24** (23/12). [Kết quả ERP/MES](docs/ERP_MES_COVERAGE.md) · [Baseline Qwen](docs/QWEN_BASELINE.md)
 
 ## 1. Quy tắc vận hành
 
@@ -456,9 +456,17 @@ Từ 17/12/2026, Compose đặt `QWEN_FAST_TEXT=0` để giữ suy luận low kh
 
 Chạy `docker exec -i open-webui python3 -Bu - < scripts/probe_qwen_vllm.py` khi tải thấp. Dùng dữ liệu giả lập để đo thời gian đến token đầu, thời gian đến chữ đầu, token suy luận, tốc độ sinh và chênh lệch bộ đếm vLLM. Nếu số request hoàn tất trong cửa sổ khác một, script bỏ phần chênh lệch metric. So sánh cả số token trúng prefix cache. Với Qwen trong Open WebUI, đối chiếu log `qwen_usage` theo từng vòng và `qwen_turn` cho cả lượt. [Kết quả GB10](docs/QWEN_BASELINE.md#gb10-17122026).
 
-#### Truy hồi web 17/12/2026
+#### Truy hồi web (cập nhật 28/12/2026 — Serper.dev + SearXNG fallback)
 
-Qwen chọn gọi web. Mô tả công cụ tìm kiếm riêng của Qwen yêu cầu kiểm chứng cả kiến thức ổn định khi người dùng yêu cầu nguồn công khai. Đây là hướng dẫn cho model, không đảm bảo mọi lượt đều gọi công cụ. Với DuckDuckGo Auto, sau RSS nếu có cấu hình `HTMP_SEARXNG_URL`, thử SearXNG trước rồi mới dùng DDGS khi thiếu kết quả. Ưu tiên backend DDGS đã chọn riêng nếu có. Mặc định 8 kết quả, tối đa 10. Giữ bộ lọc miền và kiểm tra URL của WebUI. Bỏ liên kết tương đối như `/go/v1/...`, không tự gán tên miền. Khi đổi engine khác, dùng tìm kiếm mặc định của engine đó. Nếu từ khóa tìm kiếm có đúng một ngày đầy đủ (ngày/tháng/năm hoặc ISO), ưu tiên tiêu đề khớp ngày, xét đường dẫn khi tiêu đề thiếu ngày. Đây chỉ là thứ tự ứng viên, vẫn cần kiểm tra ngày trong nội dung bài. Không thay giới hạn toàn hệ thống.
+Qwen tự chọn gọi web. Mô tả công cụ tìm kiếm riêng của Qwen yêu cầu kiểm chứng cả kiến thức ổn định khi người dùng yêu cầu nguồn công khai. Đây là hướng dẫn cho model, không đảm bảo mọi lượt đều gọi công cụ.
+
+- **Thứ tự nguồn tìm kiếm (chế độ Auto trong `qwen_chat/web.py`):**
+  1. **RSS theo ngày** (`qwen_chat/news.py`, `feeds.json`) cho tin tức tổng quát trong ngày theo giờ Việt Nam.
+  2. **Serper.dev** (`https://google.serper.dev/search`, `gl=vn`, `hl=vi`, đọc `answerBox` + `organic`, timeout `(2,0 s, 5,0 s)`, giới hạn vòng 6 s) khi có `SERPER_API_KEY` (hoặc `QWEN_SERPER_API_KEY`). Tắt nhanh bằng `QWEN_SERPER_ENABLED=0` để rơi về SearXNG.
+  3. **SearXNG nội bộ** (`HTMP_SEARXNG_URL=http://searxng:8080`, dự phòng khi thiếu key Serper, hết quota hoặc lỗi; tắt bằng `QWEN_SEARXNG_FALLBACK_ENABLED=0` hoặc đổi thứ tự bằng `QWEN_SEARXNG_FIRST=0`).
+  4. **DDGS** (`duckduckgo,google,yahoo,mojeek`) làm lớp dự phòng cuối.
+- Mặc định 8 kết quả, tối đa 10. Giữ bộ lọc miền, DLP privacy guard (`qwen_chat/privacy.py`) và kiểm tra SSRF `validate_url` của WebUI. Loại bỏ URL tương đối, URL redirect nội bộ Google (`/goto`, `/url`) và bỏ qua domain login-wall mạng xã hội (`facebook.com`, `fb.com`, `instagram.com`, `tiktok.com`, `threads.net`, `linkedin.com`) khi tự động `prefetch` (vẫn giữ snippet trong kết quả `search_web`). Khi đổi engine khác ngoài `duckduckgo` trong config WebUI, dùng tìm kiếm mặc định của engine đó. Nếu từ khóa tìm kiếm có đúng một ngày đầy đủ (ngày/tháng/năm hoặc ISO), ưu tiên tiêu đề khớp ngày, xét đường dẫn khi tiêu đề thiếu ngày.
+- **Tham số cache & ngân sách hiện hành:** TTL cache tìm kiếm `180 s`, cache bài viết `900 s` (`QWEN_WEB_CACHE_ENABLED=0` để tắt); timeout đọc trước `QWEN_PREFETCH_TIMEOUT=4.0` s/trang; ngân sách ngữ cảnh web mặc định `14.000` ký tự (`QWEN_WEB_CONTEXT_BUDGET`), trần mỗi trang `4.000` ký tự, JSON tìm kiếm `2.400` ký tự khi đã có trang đọc kèm; cửa sổ context vLLM `32.768` token. (Mốc cũ ngày 17/12 dùng cache 60 s / 15.500 ký tự / 16.384 token đã được thay thế bởi các thông số này.)
 
 Khi một trong hai vòng đầu chỉ tìm web và chưa đọc trước, có trích dẫn và cả hai công cụ tích hợp được phép chạy ở chế độ full, backend chọn luân phiên từ các nhóm kết quả đã kiểm URL, tối đa ba trang HTTPS (khác hostname với kết quả ngoài RSS). Mỗi lần đọc đi qua fetch_url, có ID và được ghi trong output. `prefetched` đếm số lần thử, cần kiểm tra nội dung từng trang. Nếu chưa đủ dữ kiện, model vẫn có thể gọi tiếp. Đo `final_text_ms` từ đầu streaming đến đoạn chữ đầu của vòng cuối, tách khỏi `first_text_ms` có thể chỉ là lời dẫn.
 
@@ -466,9 +474,9 @@ Với một truy vấn tìm kiếm và ba trang đọc trước, nếu hai trang
 
 Khi bộ đọc HTML hoặc bài RSS hết thời gian chờ (tối đa 6 giây ở bước tải), trả lỗi ngay cho công cụ. PDF và lỗi phân tích vẫn có đường đọc dự phòng. Xem `qwen_article cache_hit`, `qwen_search cache_hit`, `Qwen page timed out without retry` và `Qwen skipped slow third prefetch` trong log ở mức INFO. Cache tìm kiếm chỉ đếm truy vấn có khóa hợp lệ, không bao gồm RSS trả về sớm.
 
-Cache RAM tối đa 128 danh sách kết quả tìm kiếm trong 60 giây theo tài khoản, ngày Việt Nam, từ khóa, số lượng, backend và bộ lọc miền. Kiểm lại URL trước khi dùng. Sau 0,6 giây, nếu đã kiểm được ít nhất 5 URL hợp lệ (hoặc số yêu cầu nhỏ hơn), bỏ các URL còn chờ. Nếu chưa đủ thì chờ tối đa 6 giây tổng cộng. Chỉ giữ các URL đã kiểm thành công. Không lưu câu trả lời trong cache này. Cache RSS và bài RSS riêng giữ TTL cũ. Đặt `QWEN_SEARXNG_FIRST=0` để trở về thứ tự cũ, `QWEN_WEB_PREFETCH=0` để tắt đọc trước, `QWEN_WEB_CACHE_ENABLED=0` để tắt cả cache web và RSS. Khi đổi biến môi trường, tạo lại riêng container Open WebUI.
+Cache RAM tối đa 128 danh sách kết quả tìm kiếm (TTL hiện hành `180 s`, bài viết `900 s`, phân vùng theo tài khoản, ngày Việt Nam, từ khóa, số lượng, backend và bộ lọc miền). Kiểm lại URL trước khi dùng. Sau 0,6 giây, nếu đã kiểm được ít nhất 5 URL hợp lệ (hoặc số yêu cầu nhỏ hơn), bỏ các URL còn chờ. Nếu chưa đủ thì chờ tối đa 6 giây tổng cộng. Chỉ giữ các URL đã kiểm thành công. Không lưu câu trả lời trong cache này. Đặt `QWEN_SERPER_ENABLED=0` để bỏ qua Serper, `QWEN_SEARXNG_FIRST=0` để đổi thứ tự SearXNG, `QWEN_WEB_PREFETCH=0` để tắt đọc trước, `QWEN_PREFETCH_BACKFILL=0` để tắt bù suất đọc trang lỗi/rỗng, `QWEN_WEB_CACHE_ENABLED=0` để tắt cả cache web và RSS. Khi đổi biến môi trường, tạo lại riêng container Open WebUI.
 
-Trong chat mới, so sánh một câu cần thông tin cập nhật với một phép tính. Kiểm tra trạng thái từng search_web, fetch_url, độ dài văn bản thực đọc và các trích dẫn. Trang trống hoặc hết thời gian chờ 10 giây báo lỗi để Qwen có thể chọn trang khác. Không xem trạng thái completed là chứng cứ nội dung chính xác. Các lệnh search_web trùng tham số trong một lượt dùng chung kết quả. Tổng hợp sau 2 vòng web nếu đã đọc thành công ít nhất 2 lần, hoặc sau 3 vòng khi lượt cuối chỉ gọi web. Giới hạn phần văn bản web gửi cho model khoảng 15.500 ký tự và dành khoảng 3.500 ký tự cho kết quả web trong lịch sử. Đây là ước tính ký tự, hội thoại dài vẫn có thể vượt 16.384 token. Giao diện giữ kết quả công cụ gốc. Chạy `python3 -B -m unittest tests.test_qwen_chat` và restart Open WebUI sau khi đổi middleware.
+Trong chat mới, so sánh một câu cần thông tin cập nhật với một phép tính. Kiểm tra trạng thái từng `search_web`, `fetch_url`, độ dài văn bản thực đọc và các trích dẫn. Các lệnh `search_web` trùng tham số trong một lượt dùng chung kết quả. Tổng hợp sau 2 vòng web nếu đã đọc thành công ít nhất 2 lần, hoặc sau 3 vòng khi lượt cuối chỉ gọi web. Giao diện giữ kết quả công cụ gốc. Chạy `python3 -B -m unittest discover -s tests -p 'test_qwen_*.py'` và restart Open WebUI sau khi đổi middleware/web.
 
 Khi nguồn chỉ gồm kết quả web và không kèm tài liệu, Qwen dùng hướng dẫn trích dẫn riêng. Middleware lấy số do `get_source_context` cấp cho từng URL, gắn `source_id` vào dữ liệu đưa cho model. Với tài liệu nội bộ, giữ mẫu RAG hiện hành. Đối chiếu mã trích dẫn với URL và nội dung bài, vì việc số nằm đúng phạm vi chưa chứng minh nhận định chính xác.
 
@@ -505,7 +513,7 @@ Mặc định dùng bộ công cụ được cấp. Hậu tố `:web` chỉ gi�
 
 #### Tìm kiếm kết hợp và hội thoại ngày 16/12/2026
 
-Pipe dùng SQLite của Open WebUI tại `data/webui.db` trong container với SQLite FTS5 và JSON1. CSDL nguồn mở chỉ đọc. Chỉ mục BM25 chỉ tồn tại trong RAM của tiến trình, tạo ở truy vấn chủ đề đầu tiên và thay thế khi tập tệp được phép, hash hoặc thời điểm cập nhật thay đổi. Lượt đầu và các lượt đổi phạm vi có thể chậm. Không dùng bản này cho PostgreSQL nếu chưa thay tầng đọc tệp. Qdrant tiếp tục phục vụ tìm kiếm vector. Khi nhánh vector lỗi, tra log `docs vector` và kiểm tra embedding, kết nối Qdrant, metadata. Nếu từ khóa vẫn có kết quả thì Pipe tiếp tục dùng các tệp hợp lệ.
+Pipe dùng SQLite của Open WebUI tại `data/webui.db` trong container với SQLite FTS5 và JSON1. CSDL nguồn mở chỉ đọc. Chỉ mục BM25 được cache LRU trong RAM theo từng `scope` quyền (tối đa 8 nhóm quyền, tránh rebuild khi nhiều phòng ban hỏi xen kẽ), tạo ở truy vấn đầu tiên của mỗi `scope` và thay thế khi tập tệp được phép, hash hoặc thời điểm cập nhật thay đổi. Không dùng bản này cho PostgreSQL nếu chưa thay tầng đọc tệp. Qdrant tiếp tục phục vụ tìm kiếm vector, kết hợp GPU reranker `BAAI/bge-reranker-v2-m3` (`vllm-embed:8001/v1/rerank`, tắt nhanh bằng `HTMP_DOCS_RERANKER_ENABLED=0` để rơi về xếp hạng từ khóa). Khi nhánh vector lỗi, tra log `docs vector` và kiểm tra embedding, kết nối Qdrant, metadata. Nếu từ khóa vẫn có kết quả thì Pipe tiếp tục dùng các tệp hợp lệ.
 
 Middleware chuyển tối đa sáu tin nhắn cho Pipe. Với câu nối, chỉ ID nguồn trong phản hồi trợ lý gần nhất được xét, tối đa ba ID còn trong danh sách được phép. Không cấp quyền theo đường dẫn người dùng gửi. Nếu phản hồi trước không có nguồn, hãy nêu rõ chủ đề hoặc tên tệp. Khi nâng cấp đồng thời Pipe và middleware, khởi động lại open-webui, đối chiếu SHA256 cả hai và gọi thử tài khoản có quyền cùng tài khoản bị từ chối.
 

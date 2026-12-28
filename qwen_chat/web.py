@@ -131,6 +131,84 @@ async def run_qwen_chat_tools(
 _SEARXNG_SESSION = None
 _SERPER_SESSION = None
 _SERPER_PROVIDER = "__serper__"
+_HOST_VALIDATE_TTL_SECONDS = 60.0
+_HOST_VALIDATE_MAX_ENTRIES = 512
+_HOST_VALIDATE_CACHE: dict[tuple[str, str, int | None], float] = {}
+_PREFETCH_SKIP_HOSTS = frozenset(
+    {
+        "facebook.com",
+        "fb.com",
+        "instagram.com",
+        "tiktok.com",
+        "threads.net",
+        "linkedin.com",
+    }
+)
+
+
+def _host_cache_key(url: str) -> tuple[str, str, int | None] | None:
+    from urllib.parse import urlsplit
+
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    if not parsed.scheme or not parsed.hostname:
+        return None
+    return (parsed.scheme.lower(), parsed.hostname.lower(), parsed.port)
+
+
+def record_validated_host(url: str) -> None:
+    """Record a freshly validated host so immediate prefetch reads skip a duplicate DNS check."""
+    import time
+
+    key = _host_cache_key(url)
+    if key is None:
+        return
+    now = time.monotonic()
+    if len(_HOST_VALIDATE_CACHE) >= _HOST_VALIDATE_MAX_ENTRIES:
+        expired = [k for k, exp in _HOST_VALIDATE_CACHE.items() if exp <= now]
+        for k in expired:
+            _HOST_VALIDATE_CACHE.pop(k, None)
+        if len(_HOST_VALIDATE_CACHE) >= _HOST_VALIDATE_MAX_ENTRIES:
+            _HOST_VALIDATE_CACHE.clear()
+    _HOST_VALIDATE_CACHE[key] = now + _HOST_VALIDATE_TTL_SECONDS
+
+
+def validate_url_cached(url: str, validate_fn) -> None:
+    """Validate URL via Open WebUI's SSRF check, reusing recent host validations from search."""
+    import time
+
+    key = _host_cache_key(url)
+    now = time.monotonic()
+    if key is not None:
+        expires = _HOST_VALIDATE_CACHE.get(key)
+        if expires is not None and now < expires:
+            return
+    validate_fn(url)
+    record_validated_host(url)
+
+
+def _is_google_redirect_url(url: str) -> bool:
+    """Reject Google internal redirect URLs (e.g. /goto?url=...) returned by Serper."""
+    from urllib.parse import urlsplit
+
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return True
+    host = (parsed.hostname or "").lower()
+    if host == "google.com" or host.endswith(".google.com"):
+        path = (parsed.path or "").lower()
+        if path in ("/goto", "/url") or path.startswith(("/goto/", "/url/")):
+            return True
+    return False
+
+
+def _is_prefetch_skip_host(host: str) -> bool:
+    """Skip login-walled social domains during automatic prefetch so slots go to readable pages."""
+    h = (host or "").lower().rstrip(".")
+    return any(h == domain or h.endswith("." + domain) for domain in _PREFETCH_SKIP_HOSTS)
 
 
 def _serper_api_key() -> str:
@@ -180,7 +258,7 @@ def _search_serper_sync(query: str, limit: int, domains: list[str] | None = None
         if not isinstance(item, dict):
             continue
         url = (item.get("link") or "").strip()
-        if not url.startswith(("https://", "http://")):
+        if not url.startswith(("https://", "http://")) or _is_google_redirect_url(url):
             continue
         snippet = (item.get("snippet") or "").strip()
         item_date = (item.get("date") or "").strip()
@@ -344,6 +422,7 @@ async def qwen_web_search(query, count=None, *, news=None, user_id=None, validat
             return False
         try:
             await asyncio.to_thread(validate_url, url)
+            record_validated_host(url)
             return True
         except Exception:
             return False
@@ -468,7 +547,12 @@ def html_to_readable_text(data: bytes | str) -> str:
         if lines:
             table.replace_with(soup.new_string("\n" + "\n".join(lines) + "\n"))
     candidates = [el for el in soup.find_all(["article", "main"]) if len(el.get_text(strip=True)) >= 300]
-    root = max(candidates, key=lambda el: len(el.get_text(strip=True))) if candidates else (soup.body or soup)
+    if candidates:
+        root = max(candidates, key=lambda el: len(el.get_text(strip=True)))
+    else:
+        root = soup.body or soup
+        for hdr in root.select("header"):
+            hdr.decompose()
     raw = root.get_text("\n", strip=True)
     return "\n".join(" ".join(line.split()) for line in raw.splitlines() if line.strip())
 
@@ -512,7 +596,7 @@ async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> s
         max_chars = await Config.get("web.fetch.max_content_length")
 
         def _load() -> str | None:
-            validate_url(url)
+            validate_url_cached(url, validate_url)
             with get_ssrf_safe_requests_session(store_cookies=False) as session:
                 with session.get(url, timeout=(2, 5), stream=True, allow_redirects=True) as resp:
                     if resp.status_code != 200:
@@ -544,12 +628,44 @@ async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> s
         return None
 
 
-def plan_web_reads(calls, results, tools, *, approval_mode, make_id, query: str | None = None):
+def is_usable_prefetch_result(body, *, min_chars: int = 300) -> bool:
+    """Return True when a prefetched page contains readable non-error content."""
+    if not isinstance(body, str):
+        return False
+    stripped = body.strip()
+    if len(stripped) < min_chars:
+        return False
+    if stripped.startswith(("{", "[")):
+        try:
+            parsed = json.loads(stripped)
+            if isinstance(parsed, dict) and parsed.get("error"):
+                return False
+        except ValueError:
+            pass
+    return True
+
+
+def _is_early_skipped_prefetch(body) -> bool:
+    return isinstance(body, str) and "Optional read skipped." in body
+
+
+def plan_web_reads(
+    calls,
+    results,
+    tools,
+    *,
+    approval_mode,
+    make_id,
+    query: str | None = None,
+    max_reads: int = DEFAULT_BATCH_CONCURRENCY,
+    exclude_urls: set[str] | None = None,
+    exclude_hosts: set[str] | None = None,
+):
     """Expand a search-only batch into at most one article per host, in rank order."""
     from itertools import zip_longest
     from urllib.parse import urlsplit
 
-    if approval_mode != "full" or os.getenv("QWEN_WEB_PREFETCH", "1") != "1" or not calls:
+    if approval_mode != "full" or os.getenv("QWEN_WEB_PREFETCH", "1") != "1" or not calls or max_reads <= 0:
         return []
     for name in ("search_web", "fetch_url"):
         tool = tools.get(name) or {}
@@ -587,6 +703,8 @@ def plan_web_reads(calls, results, tools, *, approval_mode, make_id, query: str 
             except ValueError:
                 continue
             is_rss = row.get("evidence") == "rss"
+            if not is_rss and (_is_prefetch_skip_host(host) or _is_google_redirect_url(url)):
+                continue
             is_homepage = (not is_rss) and (not parsed.path.strip("/"))
             overlap = 0
             if q_tokens and not is_rss:
@@ -600,15 +718,77 @@ def plan_web_reads(calls, results, tools, *, approval_mode, make_id, query: str 
 
     candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
 
-    reads, hosts, seen = [], set(), set()
+    reads = []
+    hosts = {h.lower() for h in (exclude_hosts or set())}
+    seen = set(exclude_urls or set())
     for _, _, _, _, url, host, is_rss in candidates:
-        if url in seen or (not is_rss and host in hosts):
+        host_l = host.lower()
+        if url in seen or (not is_rss and host_l in hosts):
             continue
-        hosts.add(host)
+        hosts.add(host_l)
         seen.add(url)
         reads.append({"id": make_id("call"), "type": "function", "function": {
             "name": "fetch_url", "arguments": json.dumps({"url": url}, ensure_ascii=False),
         }})
-        if len(reads) == DEFAULT_BATCH_CONCURRENCY:
+        if len(reads) == max_reads:
             return reads
     return reads
+
+
+def plan_prefetch_backfill(
+    calls,
+    results,
+    tools,
+    fetched_reads,
+    fetched_results,
+    *,
+    approval_mode,
+    make_id,
+    query: str | None = None,
+    target_reads: int = DEFAULT_BATCH_CONCURRENCY,
+):
+    """Backfill failed/empty prefetched pages from remaining ranked search candidates."""
+    from urllib.parse import urlsplit
+
+    if os.getenv("QWEN_PREFETCH_BACKFILL", "1").strip().lower() in ("0", "false", "off", "no"):
+        return []
+    if not fetched_reads or not fetched_results:
+        return []
+    usable = 0
+    early_skipped = 0
+    for item in fetched_results:
+        body = item[1] if isinstance(item, (tuple, list)) and len(item) > 1 else None
+        if is_usable_prefetch_result(body):
+            usable += 1
+        elif _is_early_skipped_prefetch(body):
+            early_skipped += 1
+    missing = min(target_reads, len(fetched_reads)) - usable - early_skipped
+    if missing <= 0:
+        return []
+    exclude_urls: set[str] = set()
+    exclude_hosts: set[str] = set()
+    for read in fetched_reads:
+        try:
+            args = json.loads(read.get("function", {}).get("arguments") or "{}")
+        except ValueError:
+            continue
+        url = args.get("url")
+        if isinstance(url, str) and url:
+            exclude_urls.add(url)
+            try:
+                host = urlsplit(url).hostname
+                if host:
+                    exclude_hosts.add(host.lower())
+            except ValueError:
+                pass
+    return plan_web_reads(
+        calls,
+        results,
+        tools,
+        approval_mode=approval_mode,
+        make_id=make_id,
+        query=query,
+        max_reads=missing,
+        exclude_urls=exclude_urls,
+        exclude_hosts=exclude_hosts,
+    )

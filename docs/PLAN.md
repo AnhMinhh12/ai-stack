@@ -1,5 +1,61 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 28/12/2026 — Nâng cấp `Tài liệu nội bộ (htmp-docs)`: GPU Reranker (`vllm-embed`), FTS5 LRU đa phòng ban, giữ số trang & chống xóa oan tóm tắt
+
+- **1. Ca lỗi / Triệu chứng thực tế:**
+  - Bộ đánh giá 100 ca (`DOCS-20261216`) ghi nhận `4/100` ca câu hỏi đồng nghĩa (*bảo vệ môi trường*, *bảo trì*, *thử việc*, *hỏi tiếp về yêu cầu*) bị rớt khỏi top 6 đoạn; số câu hiển thị số trang giảm `8 → 3` sau khi ghép BM25; `31/100` câu bị xóa phần tóm tắt (`summary=''`) khi lệch định dạng số (ví dụ `1.000` vs `1000`) hoặc tự thêm số đếm.
+  - Khi hai phòng ban có phạm vi quyền kho khác nhau hỏi xen kẽ, chỉ mục FTS5 bị đóng và dựng lại toàn bộ cho `1.578` tệp liên tục, giữ `_index_lock` chặn các lượt khác.
+- **2. Nguyên nhân gốc (Root cause):**
+  - `rerank()` trong [functions/htmp_docs_pipe.py](../functions/htmp_docs_pipe.py) chỉ đếm khớp chuỗi từ khóa thủ công, chưa gọi GPU reranker `BAAI/bge-reranker-v2-m3` (`vllm-embed:8001/v1/rerank`) đã dựng ngày 23/12.
+  - `lexical()` chỉ giữ 1 biến toàn cục `_index`/`_revision`; nhánh FTS5 trả `page=None` ghi đè hoặc tách khỏi ứng viên Qdrant có `page`; `select_answer()` so tập chữ số thô chưa chuẩn hóa phân cách hàng nghìn; `generate()` tạo mới `httpx.AsyncClient` mỗi lượt và `lookup()` đọc từng `Files.get_file_by_id` tuần tự.
+- **3. Cách khắc phục & quyết định kỹ thuật (chỉ luồng `htmp-docs`, giữ nguyên quyền model & kho Knowledge):**
+  - [functions/htmp_docs_pipe.py](../functions/htmp_docs_pipe.py):
+    - Thêm `neural_rerank()` gọi `http://vllm-embed:8001/v1/rerank` (`BAAI/bge-reranker-v2-m3`, timeout `5,0 s`), kết hợp điểm ngữ nghĩa GPU (`neural * 12`) + boost khớp cụm từ chính xác + prior thứ hạng, tự động fallback về `rerank()` từ khóa khi service lỗi hoặc đặt `HTMP_DOCS_RERANKER_ENABLED=0`.
+    - Thêm `_merge_candidates_preserve_page()` giữ metadata `page` từ nhánh vector khi trùng đoạn với FTS5.
+    - Chuyển `lexical()` sang LRU cache tối đa `8` `scope` (`OrderedDict`) để nhiều phòng ban hỏi xen kẽ không rebuild FTS5 (vẫn cách ly 100% theo `scope`), tái sử dụng `httpx.AsyncClient` theo event loop, cache `/app/backend/config/docs-approvals.json` theo `(mtime_ns, size)` và gộp `Files.get_file_by_id()` song song bằng `asyncio.gather`.
+    - Bổ sung `_normalized_numbers()` chuẩn hóa số ngăn cách hàng nghìn (`1.000`/`1,000` ↔ `1000`) trong bộ lọc chống bịa số và nhắc gọn trong prompt không tự thêm số đếm ngoài dẫn chứng.
+  - [tests/test_docs_pipe.py](../tests/test_docs_pipe.py): thêm 4 unit test cho FTS5 LRU đa `scope`, giữ `page` khi gộp ứng viên, `neural_rerank` + fallback, và `_normalized_numbers`.
+- **4. Kết quả đo trước → sau & trạng thái triển khai:**
+  - Unit test `tests.test_docs_pipe`: tăng **15/15 → 19/19 PASS** (`0,03 s`).
+  - Đã cập nhật riêng nội dung `function.id='htmp_docs_pipe'` trong `webui.db` (giữ nguyên toàn bộ `access_grant`), đối chiếu khớp SHA-256 `be54039c3921d8fb8a5d49c3451887b1a719966a93d5688f4c4b054cf7b9aa03`, restart `open-webui` (`healthy`, `/health` trả `{"status":true}`).
+  - Kiểm chứng live `neural_rerank()` trong container qua `vllm-embed:8001`: câu đồng nghĩa `"quy định bảo vệ môi trường"` (0 từ khóa trùng) xếp đúng tài liệu xử lý rác/nước thải lên #1 và giữ nguyên `page=3` (`LIVE_RERANK_OK f2 page=3`). *Phần còn mở:* chạy lại bộ 100 ca `scripts/eval_docs.py` khi tải thấp để đo đối chứng tỷ lệ đạt mới so với mốc `96/100`.
+
+## 28/12/2026 — Tối ưu không đánh đổi chất lượng cho `Qwen – Hỏi đáp`: bù suất `prefetch` rỗng/lỗi, bỏ DNS lookup lặp và mở rộng `run_code` verify cho regex/tính toán
+
+- **1. Ca lỗi / Triệu chứng thực tế:**
+  - Khi một trang web trong 3 suất `prefetch` bị timeout, HTTP 403/paywall hoặc trích xuất quá ngắn (`< 300` ký tự), Qwen bị hụt nguồn đọc và phải trả lời từ ít bằng chứng hơn (hoặc tốn thêm vòng gọi lại).
+  - `qwen_web_search()` và `fetch_readable_page()` gọi `validate_url()` 2 lần liên tiếp cho cùng host ngay trong 1 lượt; `qwen_chat/news.py` đọc lại `feeds.json` từ đĩa mỗi lượt tìm.
+  - Bộ test 100 câu trước đây từng phát hiện lỗi biên regex (`0[1]` thiếu tháng `02–09`) và lỗi tính nhầm số liệu phụ (ca OEE) do prompt mới chỉ gợi ý `run_code(mode="verify")` cho chương trình Python/SQLite dài.
+- **2. Nguyên nhân gốc (Root cause):**
+  - `plan_web_reads()` chỉ chạy 1 lần cố định trước khi tải trang, chưa có bước kiểm tra kết quả sau tải để bù ứng viên kế tiếp.
+  - Thiếu cache ngắn kết quả xác thực host giữa bước tìm kiếm và bước đọc trang ngay sau đó. *(Lỗi phát hiện ngay khi chạy unit test hồi quy `test_cache_rechecks_urls_and_skips_failed_queries`: nếu đặt cache ngay trong `qwen_web_search()` sẽ bỏ qua bước kiểm tra lại URL khi `SEARCH_CACHE` hit giữa các request khác nhau, vi phạm nguyên tắc chống DNS rebinding/đổi chính sách miền.)*
+- **3. Cách khắc phục & quyết định kỹ thuật (chỉ luồng `Qwen – Hỏi đáp`, không sửa ERP/MES hay GPT):**
+  - [qwen_chat/web.py](../qwen_chat/web.py) & [backend-patches/middleware.py](../backend-patches/middleware.py): mở rộng `plan_web_reads()` (`max_reads`, `exclude_urls`, `exclude_hosts`), bổ sung `is_usable_prefetch_result()` và `plan_prefetch_backfill()` để tự động bù 1 lượt duy nhất từ các ứng viên Serper/SearXNG kế tiếp (khác host đã lỗi/timeout, không bù khi trang 3 đã được `early_prefetch` chủ động bỏ qua; tắt nhanh qua `QWEN_PREFETCH_BACKFILL=0`).
+  - [qwen_chat/web.py](../qwen_chat/web.py): giữ nguyên `validate_url()` mỗi lần chạy `qwen_web_search()` (bảo toàn 100% kiểm tra lại SSRF giữa các request), chỉ ghi `record_validated_host()` (TTL `60 s`, không cache lỗi) để `fetch_readable_page()` dùng `validate_url_cached()` tránh DNS lookup lặp trong cùng lượt (kết nối thực tế vẫn đi qua `get_ssrf_safe_requests_session`).
+  - [qwen_chat/news.py](../qwen_chat/news.py): bổ sung `_load_feed_catalog()` cache `feeds.json` theo `(path, mtime_ns, size)`.
+  - [backend-patches/middleware.py](../backend-patches/middleware.py): mở rộng gọn gợi ý `run_code(mode="verify")` sang cả biểu thức chính quy (`regex`) và tính toán nhiều bước.
+  - [tests/test_qwen_prefetch.py](../tests/test_qwen_prefetch.py): bổ sung 3 unit test cho `plan_prefetch_backfill`, `validate_url_cached` và `_load_feed_catalog`.
+- **4. Kết quả đo trước → sau & trạng thái triển khai:**
+  - Unit test: `test_qwen_*.py` tăng **89/89 → 92/92** (`3 skip` thiếu `bs4` trên host); `tests.test_chat_latency` đạt **20/20** (giữ nguyên toàn bộ bất biến bảo mật `SEARCH_CACHE`).
+  - Đã `docker compose restart open-webui`, container `healthy`, kiểm tra import trong container đạt `CONTAINER_IMPORT_OK 5` và `https://127.0.0.1/health` trả `{"status":true}`. Chưa chạy lại benchmark UI trực tiếp sau đợt tối ưu này.
+
+## 28/12/2026 — Rà soát đồng bộ tài liệu lỗi thời (Serper.dev, 11 service, Qwen4 32K) & bổ sung quy tắc ghi hồ sơ lỗi thực tế/khi test vào `AGENTS.md`
+
+- **Lý do / Ca phát hiện:** Khi kiểm tra lại cấu hình tìm web, phát hiện `README.md`, `RUNBOOK.md`, `AGENTS.md` và `docs/erp.md` vẫn còn ghi nguồn tìm kiếm là `SearXNG/DDGS` (chưa cập nhật việc chuyển ưu tiên sang `Serper.dev` ngày 19/12), đồng thời bảng hiện trạng ở `README.md` và `AGENTS.md` vẫn còn thông số cũ (`Qwen2.5-14B`, 8 service, `max-num-seqs=20`, chưa có `vllm-embed` / `qwen-sandbox` / MTP 3).
+- **Thay đổi (chỉ tài liệu, không đổi runtime/code):**
+  - [AGENTS.md](../AGENTS.md): cập nhật kiến trúc 11 service, 4 nhóm model, thứ tự web search `RSS → Serper.dev → SearXNG → DDGS`, mốc test mới nhất (`31/36` ERP UI, `89/89` Qwen unit); bổ sung quy tắc bắt buộc mọi agent khi sửa lỗi thực tế hoặc lỗi phát hiện lúc test phải ghi đủ 4 phần (**Ca lỗi/triệu chứng → Nguyên nhân gốc → Cách khắc phục kỹ thuật → Số liệu trước/sau**) vào `docs/PLAN.md` để vừa phục vụ vận hành vừa làm bằng chứng kỹ thuật cho CV.
+  - [README.md](../README.md), [RUNBOOK.md](../RUNBOOK.md), [docs/erp.md](erp.md): đồng bộ chuỗi tìm web `Serper.dev → SearXNG → DDGS`, sơ đồ kiến trúc và bảng 11 service hiện hành (`vllm` Qwen4 32K MTP 3, `vllm-embed` GPU, `qwen-sandbox`, `searxng`), cập nhật các tham số cache/ngân sách web (`180 s / 900 s`, `14.000` ký tự, `32.768` token) và trạng thái fail-closed secret.
+- **Kiểm chứng:** Chỉ chỉnh tài liệu Markdown; giữ nguyên toàn bộ thay đổi chưa commit của người dùng (`qwen_chat/web.py`, `tests/test_qwen_prefetch.py`, mục `27/12/2026` trong `docs/PLAN.md`). Không cần restart container.
+
+## 27/12/2026 — Lọc link login-wall/redirect Google và dọn `<header>` cổng thông tin trong tìm web Qwen (ca báo lỗi `#49`)
+
+- **Lý do:** Truy vết báo lỗi `#49` (`23/12/2026`, `qwen4-35b-a3b`) cho thấy `plan_web_reads` đã tốn 1/3 suất đọc trước (`prefetch`) vào link Facebook (chỉ trả về tiêu đề 140 ký tự), Serper lọt URL redirect `google.com/goto?url=...`, và các cổng thông tin `.gov.vn` không dùng `<article>`/`<main>` bị dính menu + widget thời tiết đầu trang vào văn bản trích xuất.
+- **Thay đổi (chỉ luồng `Qwen – Hỏi đáp`, không sửa ERP/MES hay GPT):**
+  - [qwen_chat/web.py](../qwen_chat/web.py): loại URL redirect nội bộ Google (`/goto`, `/url`) trong `_search_serper_sync` và `plan_web_reads`; bỏ qua domain login-wall mạng xã hội (`facebook.com`, `fb.com`, `instagram.com`, `tiktok.com`, `threads.net`, `linkedin.com`) khi tự động `prefetch` (vẫn giữ snippet trong kết quả `search_web`); trong `html_to_readable_text`, xóa `<header>` khi fallback về `soup.body` (giữ nguyên `<header>` bên trong `<article>`/`<main>`).
+  - [tests/test_qwen_prefetch.py](../tests/test_qwen_prefetch.py): thêm unit test cho lọc domain login-wall/redirect Google và dọn `<header>`.
+- **Kiểm chứng:** `python3 -B -m unittest discover -s tests -p 'test_qwen_*.py'` đạt **89/89** (3 skip do thiếu `bs4` trên host), `tests.test_chat_latency` đạt **20/20**, kiểm tra trực tiếp `html_to_readable_text` trong container `open-webui` đạt `CONTAINER_HTML_CHECK_OK`.
+- **Trạng thái triển khai / phần còn mở:** Đã `docker compose restart open-webui`, container `healthy` và `/health` qua Nginx trả `{"status":true}` (chưa chạy lại test UI trên trình duyệt). Lưu ý riêng về dữ kiện ca `#49`: bài chính thức trên `melinh.hanoi.gov.vn` thực sự không nêu số điểm trường nên việc Qwen từ chối bịa số là đúng nguyên tắc.
+
 ## 23/12/2026 — Chuyển embedding `BAAI/bge-m3` & reranker `BAAI/bge-reranker-v2-m3` lên GPU hợp nhất (`vllm-embed`) + mở file trực tiếp theo tên trong `qwen-sandbox`
 
 - **Lý do:**

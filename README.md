@@ -1,6 +1,6 @@
 # LOCAL AI STACK TRÊN NVIDIA GB10
 
-> Cập nhật: **2026-12-22**
+> Cập nhật: **2026-12-28**
 >
 > Phạm vi: `/home/admin/ai-stack`
 >
@@ -13,7 +13,7 @@ Qwen chọn công cụ tạo file và biểu đồ theo tệp dữ liệu và y�
 
 Với bài toán lập trình hoặc phân tích file, Qwen có thể gọi tool `run_code` chạy trong container cô lập `qwen-sandbox` (mạng `internal: true` không egress, `read_only`, non-root) tích hợp sẵn `ruff`, `mypy`, `pytest`, `sqlite3`, `pandas`, `matplotlib`, OCR offline tiếng Việt/Anh cho PDF scan (`tesseract-ocr-vie`) và OpenCASCADE (`cascadio` + `trimesh`) cho CAD STEP để tự kiểm chứng mã hoặc phân tích dữ liệu trước khi trả lời. [Vận hành và cờ tắt](RUNBOOK.md#qwen-22122026).
 
-Với chat mới, Qwen tự quyết định khi nào cần tra web. Với câu hỏi tổng hợp, Qwen được hướng dẫn tìm nhiều góc nhìn, đọc bài gốc khi có thể, dẫn nguồn cạnh từng ý và phân tích tác động theo ngữ cảnh hội thoại. Qwen có thể chạy song song tối đa ba lệnh web độc lập trong mỗi nhóm, lọc đường dẫn thiếu tên miền và có thể tìm tối đa 10 kết quả mỗi truy vấn qua SearXNG hoặc DDGS. Với quyền tự động và đủ công cụ, backend đọc song song tối đa ba trang đã qua kiểm tra. Khi hai trang đầu khớp từ khóa, Qwen có thể bỏ qua trang đọc trước thứ ba nếu trang này phản hồi chậm. [Chi tiết vận hành](RUNBOOK.md#truy-hồi-web-17122026). Từ khóa tìm kiếm được gửi ra ngoài. Hãy tắt tìm kiếm web khi xử lý nội dung nhạy cảm.
+Với chat mới, Qwen tự quyết định khi nào cần tra web. Với câu hỏi tổng hợp, Qwen được hướng dẫn tìm nhiều góc nhìn, đọc bài gốc khi có thể, dẫn nguồn cạnh từng ý và phân tích tác động theo ngữ cảnh hội thoại. Qwen có thể chạy song song tối đa ba lệnh web độc lập trong mỗi nhóm, lọc đường dẫn thiếu tên miền, loại URL redirect nội bộ Google (`/goto`, `/url`) và có thể tìm tối đa 10 kết quả mỗi truy vấn theo thứ tự ưu tiên **RSS (tin theo ngày) → Serper.dev (Google Search JSON API qua `SERPER_API_KEY`) → SearXNG nội bộ (dự phòng) → DDGS (dự phòng cuối)**. Với quyền tự động và đủ công cụ, backend đọc song song tối đa ba trang HTTPS đã qua kiểm tra (bỏ qua domain login-wall mạng xã hội như Facebook/Instagram/TikTok/Threads/LinkedIn khi tự động đọc trước). Khi hai trang đầu khớp từ khóa, Qwen có thể bỏ qua trang đọc trước thứ ba nếu trang này phản hồi chậm. [Chi tiết vận hành](RUNBOOK.md#truy-hồi-web-17122026). Từ khóa tìm kiếm được gửi ra ngoài (đã có DLP guard chặn dữ liệu nội bộ trước khi gọi API). Hãy tắt tìm kiếm web khi xử lý nội dung nhạy cảm.
 Với tin tổng quát thuộc [các chủ đề đã cấu hình](qwen_chat/feeds.json), Qwen ưu tiên bài có ngày đăng hôm nay theo giờ Việt Nam từ RSS công khai khi dùng DDGS Auto. Ngày đăng có thể khác ngày diễn ra sự kiện. Danh sách nguồn trên giao diện gồm cả ứng viên chưa đọc. Phạm vi hiện tại lấy từ các báo đã cấu hình trong `qwen_chat/feeds.json` (VnExpress, Thanh Niên, Dân Trí, GenK cho mục công nghệ; VnExpress cho các mục còn lại).
 Khi Qwen đọc một URL đã có trong kết quả tìm kiếm, thông báo lỗi JSON và trang không còn chỗ trích đoạn sẽ không nhận mã nguồn của bài. Kết quả tìm kiếm vẫn giữ mã riêng. Xem [đo thử Qwen](docs/QWEN_BASELINE.md).
 
@@ -28,7 +28,8 @@ rộng tích hợp này.
 
 ## Kết quả ERP/MES gần nhất
 
-- **15/12/2026 (Chuyển `Qwen4-35B-A3B-FP8` & cắt gọn workaround cũ):** chuyển staging sang `Qwen/Qwen4-35B-A3B-FP8` (`--gpu-memory-utilization 0.62`, `--max-model-len 16384`, RAM `87/121 GiB`, trống `34 GiB`), chuyển `session_state` sang Redis, tạo khung `SkillRegistry`, và gỡ bỏ các rule/nudge cũ viết cho `qwen2.5-14b`. Offline đạt **158/158 unit test**, **7/7 role grant check**, **219/219 Golden dry-run**. Đối chứng A/B live 36 ca Baseline UI tăng từ `Qwen2.5-14B` **18/36 (`50,0%`, `p50=18,68 s`)** → `Qwen4-35B-A3B-FP8` **25/36** → sau cắt gọn **27/36 (`75,0%`, `p50=12,16 s`, `p95=35,63 s`)**. Đã nghiệm thu giao diện Open WebUI thật cho chuỗi 2 lượt `PR-01 → PR-02` và xác minh 6/6 tệp tải về XLSX/DOCX/PDF (khổ A3 ngang cho bảng 12 cột). [Nhật ký chi tiết](docs/PLAN.md) · [So sánh A/B](docs/evidence/UI-BASELINE-V1/ab-qwen4-before-vs-pruned-20261215.md)
+- **16/12/2026 (Nâng ERP Baseline UI lên `31/36`):** xử lý thêm 4 nhóm lỗi ERP trên `Qwen4-35B-A3B-FP8` (tăng từ `27/36` → **31/36 (`86,1%`)**); sau đó nâng `vllm` lên `--max-model-len 32768`, `--kv-cache-dtype fp8`, MTP 3 (`--max-num-seqs 12`) và xác nhận tải hỗn hợp Qwen + ERP 12 phiên đồng thời đạt **24/24** (23/12). [Nhật ký chi tiết](docs/PLAN.md)
+- **15/12/2026 (Chuyển `Qwen4-35B-A3B-FP8` & cắt gọn workaround cũ):** chuyển staging sang `Qwen/Qwen4-35B-A3B-FP8` (`--gpu-memory-utilization 0.62`, RAM `87/121 GiB`, trống `34 GiB`), chuyển `session_state` sang Redis, tạo khung `SkillRegistry`, và gỡ bỏ các rule/nudge cũ viết cho `qwen2.5-14b`. Đối chứng A/B live 36 ca Baseline UI tăng từ `Qwen2.5-14B` **18/36 (`50,0%`, `p50=18,68 s`)** → `Qwen4-35B-A3B-FP8` **25/36** → sau cắt gọn **27/36 (`75,0%`, `p50=12,16 s`, `p95=35,63 s`)**. [So sánh A/B](docs/evidence/UI-BASELINE-V1/ab-qwen4-before-vs-pruned-20261215.md)
 - **14/12/2026 (Phủ 65 báo cáo & 219 ca live):** hoàn tất 69 hợp đồng semantic + 65 báo cáo (**44/45** màn MES/QC phạm vi `IT.ERP`), đạt **190/219 (`86,8%`)** live backend và ổn định 13/13 ca MES sang kỳ đã chốt. [Ma trận độ phủ](docs/ERP_MES_COVERAGE.md)
 
 ## 1. Mục tiêu và cách đọc tài liệu
@@ -85,8 +86,11 @@ revision, hardware, workload và SLO.
 ```mermaid
 flowchart LR
     U["Người dùng"] -->|"HTTPS :443"| N["Nginx"]
-    N --> W["Open WebUI<br/>custom LibreOffice + Pipe/Patches"]
-    W -->|"OpenAI-compatible API"| V["vLLM<br/>Qwen4-35B-A3B-FP8"]
+    N --> W["Open WebUI<br/>source build + LibreOffice/Matplotlib + Pipes"]
+    W -->|"OpenAI-compatible API"| V["vLLM<br/>Qwen4-35B-A3B-FP8 (32K, MTP 3)"]
+    W -->|"GPU Embed + Rerank :8001"| VE["vllm-embed<br/>BGE-M3 + BGE-Reranker-v2-M3"]
+    W -->|"run_code / OCR / CAD STEP"| SB["qwen-sandbox<br/>(internal, no egress)"]
+    W -->|"Auto: Serper.dev -> SearXNG -> DDGS"| WS["Serper.dev API / SearXNG"]
     W -->|"htmp-erp-agent-staging<br/>erp_ai semantic layer (read-only)"| E["PostgreSQL ERP/MES<br/>3SERP_HTMP_DATA"]
     W -->|"RAG / semantic catalog BGE-M3"| Q["Qdrant"]
     W -->|"document extraction"| T["Apache Tika"]
@@ -143,19 +147,21 @@ Docker service trong stack này và không expose endpoint bridge ra Internet c�
 
 ## 4. Snapshot hiện trạng
 
-Snapshot Docker có evidence ngày 2026-09-09; Compose hiện hành là nguồn sự thật cho
-cấu hình được commit. Stack Compose có tám service; FreeCAD MCP nằm ngoài Compose.
+`docker-compose.yml` hiện hành là nguồn sự thật cho cấu hình được commit. Stack Compose gồm **11 service**; FreeCAD MCP nằm ngoài Compose.
 
-| Service | Cấu hình/runtime quan sát | Host exposure | Giới hạn hiện tại |
+| Service | Cấu hình/runtime hiện hành | Host exposure | Giới hạn hiện tại |
 | --- | --- | --- | --- |
-| vLLM | Image digest pin; `Qwen/Qwen2.5-14B-Instruct`; alias `qwen2.5-14b`; revision/tokenizer `cf98f3b…`; FP8 weight/KV; context 32K; `max-num-seqs=20`; prefix cache và native tool calling | `Docker internal only` | Chưa chứng minh capacity/SLO thực tế |
-| Open WebUI | Image local `open-webui-htmp:libreoffice`; không công bố package version; một replica/volume | `Docker internal only` | Chưa có bằng chứng SSO, HA hoặc ACL RAG end-to-end |
-| Tika | Image digest pin; task timeout 15 phút; read-only, tmpfs, cap-drop, memory/CPU/PID limits, healthcheck | Docker network | Chưa có queue, malware quarantine/CDR hoặc egress policy độc lập |
-| Qdrant | Image digest pin; API key; một volume | `Docker internal only` | Một API key không tạo tenant isolation; chưa HA/snapshot restore nghiệm thu |
-| Redis | Runtime image digest pin; password; AOF; một instance | `Docker internal only` | Chưa ACL/noeviction/HA; không phải semantic response cache |
-| Langfuse | Runtime `2.95.11`, image digest pin; một web container | `127.0.0.1:3001` (loopback) | Đã nối trace ERP/MES (`erp_ai/observability.py`); chưa có OTel toàn stack & alerting |
-| PostgreSQL | Runtime image digest pin; một volume | Docker network | Chưa HA/PITR/clean restore |
-| Nginx | Runtime `1.31.5`, image digest pin; TLS, SSE không buffer, upload 100 MB, timeout 600 giây | `0.0.0.0/[::]:80,443` | Chưa HA hoặc lifecycle chứng chỉ; trace E2E chưa nối |
+| vLLM (`vllm-engine`) | Image digest pin; `Qwen/Qwen4-35B-A3B-FP8` (`qwen4-35b-a3b`); revision `96ea0a8…`; FP8 KV cache; context `32768`; `max-num-seqs=12`; `gpu-memory-utilization=0.62`; prefix cache, MTP 3 (`speculative-config`) và native tool/reasoning parser | `Docker internal only` | Đã chạy soak hỗn hợp 12 phiên đồng thời (đỉnh KV `97,70%`); chưa có SLO toàn công ty |
+| vllm-embed | Image digest pin (`rag_gpu/server.py`, cổng `8001`); phục vụ đồng thời GPU `BAAI/bge-m3` (`/v1/embeddings`) và `BAAI/bge-reranker-v2-m3` (`/v1/rerank`) trên 1 CUDA context (`~3,99 GiB`) | `Docker internal only` | Một replica trên cùng GPU GB10 |
+| Open WebUI | Image digest pin (`HTMP_OPEN_WEBUI_IMAGE`, build sạch từ source gồm UI HTMP + LibreOffice + Matplotlib); một replica/volume | `Docker internal only` | Chưa có SSO, HA hoặc ACL RAG end-to-end |
+| qwen-sandbox | Container cô lập (`sandbox-net` `internal: true`, `read_only`, `cap_drop: ALL`, non-root, `1536m` RAM); chạy `run_code`, `ruff`/`mypy`/`pytest`, OCR PDF tiếng Việt, CAD STEP (`cascadio`+`trimesh`) | `Docker internal only` | Dùng local image tag `htmp/qwen-sandbox:local` trong Compose (chưa pin digest) |
+| SearXNG | `searxng/searxng:latest` trên mạng `search`; đóng vai trò fallback nội bộ sau `Serper.dev` cho Qwen web search | `Docker internal only` | Tag `latest` chưa pin digest SHA-256 |
+| Tika | Image digest pin; task timeout 15 phút; read-only, tmpfs, cap-drop, memory/CPU/PID limits, healthcheck | `Docker internal only` | Chưa có queue, malware quarantine/CDR |
+| Qdrant | Image digest pin; API key bắt buộc; một volume | `Docker internal only` | Một API key không tạo tenant isolation; chưa HA/snapshot restore nghiệm thu |
+| Redis | Image digest pin; password bắt buộc; AOF; một instance | `Docker internal only` | Chưa ACL/noeviction/HA; không phải semantic response cache |
+| Langfuse | Image digest pin; một web container | `127.0.0.1:3001` (loopback) | Đã nối trace ERP/MES (`erp_ai/observability.py`); chưa có OTel toàn stack & alerting |
+| PostgreSQL (`langfuse-db`) | Image digest pin; một volume | `Docker internal only` | Chưa HA/PITR/clean restore |
+| Nginx | Image digest pin; TLS, SSE không buffer, upload 100 MB, timeout 600 giây | `0.0.0.0/[::]:80,443` | Chưa HA hoặc lifecycle chứng chỉ; trace E2E chưa nối |
 | FreeCAD MCP bridge | FreeCAD local; bridge qua Tailscale, do operator xác nhận | Tailnet, ngoài Compose/repo | Chưa có manifest, tool allowlist, healthcheck, audit, backup hoặc test evidence trong repo |
 
 Healthcheck chỉ chứng minh process/endpoint sống tại một thời điểm; không chứng
@@ -163,19 +169,14 @@ minh security, high availability, RAG isolation, restore hay tải toàn công t
 
 ### Các điểm dễ hiểu sai
 
-- `--max-num-seqs 20` là scheduler limit, không phải 20 user đồng thời được bảo đảm.
+- `--max-num-seqs 12` là scheduler limit dùng chung cho Qwen + ERP, không phải cam kết SLO cho mọi độ dài prompt.
 - Prefix caching tái sử dụng KV của prefix token trùng nhau, không trả lại semantic response.
-- `REDIS_URL` hiện phục vụ state/token revocation/WebSocket coordination; repo
-  không có Celery worker hoặc semantic cache.
-- `VLLM_ATTENTION_BACKEND=FLASH_ATTN` thể hiện ý định; startup log/metric mới
-  chứng minh backend thực sự được dùng.
-- Speculative decoding chưa được cấu hình.
-- Open WebUI dùng `VLLM_API_KEY` để gọi vLLM; key này không được ghi vào tài liệu/log.
-- Tika là service thứ tám mới hơn snapshot tài liệu ngày 2026-09-04.
+- `REDIS_URL` phục vụ session state (`SessionStateStore` ERP), WebSocket coordination và token revocation; repo không có Celery worker hoặc semantic response cache.
+- Speculative decoding **đã bật** cho `Qwen4-35B-A3B-FP8` bằng MTP 3 (`--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`).
+- Open WebUI dùng `VLLM_API_KEY` để gọi cả `vllm` và `vllm-embed`; key này không được ghi vào tài liệu/log.
 
 ## 5. State và dữ liệu
-- Compose hiện hành đặt Qwen revision/tokenizer revision `cf98f3b…`, context 32K và
-  `--max-num-seqs=20`; các snapshot trước đó ghi khác là historical evidence.
+- Compose hiện hành đặt `Qwen/Qwen4-35B-A3B-FP8` revision `96ea0a8…`, context `32768`, `--max-num-seqs=12` và MTP 3; các snapshot cũ hơn (`Qwen2.5-14B`, `16384`, `max-num-seqs=20`) chỉ là historical evidence.
 - Một model trả lời rằng không thể điều khiển FreeCAD thường là dấu hiệu chat/model chưa
   được gán MCP tool, không phải bằng chứng bridge hoặc Tailscale đã hỏng.
 
@@ -193,7 +194,7 @@ minh security, high availability, RAG isolation, restore hay tải toàn công t
 `.env` có quyền `0600` và được Git ignore; fallback credential đã được xóa và backup mới không còn sao chép giá trị `.env`. Tuy nhiên, Compose vẫn đưa secret vào environment/command của container và `docker compose config` có thể render giá trị đó; đây là rủi ro lộ qua process, diagnostic output hoặc quyền Docker. Secret manager chưa được tích hợp và recovery key vẫn ở local `.secrets`/.
 ### Các lỗ hổng/rủi ro còn mở
 
- - Compose chỉ bắt buộc `VLLM_API_KEY`; các secret Qdrant/Redis/DB/WebUI chưa dùng cú pháp parameter-required nên cấu hình thiếu có nguy cơ khởi động với secret rỗng. Cần preflight fail-closed cho toàn bộ secret bắt buộc.
+- Các secret chính trong Compose (`VLLM_API_KEY`, `WEBUI_SECRET_KEY`, `QDRANT_API_KEY`, `REDIS_PASSWORD`, `POSTGRES_*`, `NEXTAUTH_SECRET`, `SALT`, `ENCRYPTION_KEY`, `HTMP_DB_*`) đã dùng cú pháp fail-closed `:?must be set`, nhưng vẫn truyền qua environment của container và chưa tích hợp secret manager tập trung.
 - `frontend` chưa đặt `internal: true`; Open WebUI tham gia mạng này nên cần kiểm soát egress và kiểm thử SSRF/egress. Chỉ host port 80/443 được công bố không đồng nghĩa đã giới hạn theo LAN/VPN/firewall.
 - Nginx chưa có allowlist subnet/VPN, WAF hoặc SSO; TLS lifecycle/SAN và certificate expiry alert chưa được nghiệm thu.
 - `ipc: host` của vLLM cần threat-model review; volume local và single-host là single points of failure.

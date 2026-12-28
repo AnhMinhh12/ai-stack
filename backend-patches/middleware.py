@@ -3123,9 +3123,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     vn_now = datetime.now(timezone(timedelta(hours=7))).strftime('%Y-%m-%d %H:%M (UTC+7)')
                     time_hint = (
                         f'Thời điểm hiện tại: {vn_now}. '
-                        'Khi viết chương trình Python hoàn chỉnh hoặc thuật toán/SQLite phức tạp, '
-                        'hãy dùng run_code (mode="verify") kèm test ngắn để tự kiểm chứng (ruff/mypy/chạy thật) '
-                        'trước khi trả lời; chỉ khẳng định đã kiểm chứng khi run_code trả ok=true.'
+                        'Khi viết chương trình Python, biểu thức chính quy (regex), thuật toán/SQLite phức tạp '
+                        'hoặc tính toán nhiều bước, hãy dùng run_code (mode="verify") kèm test ngắn để tự kiểm chứng '
+                        '(ruff/mypy/chạy thật) trước khi trả lời; chỉ khẳng định đã kiểm chứng khi run_code trả ok=true.'
                     )
                     msgs = form_data.get('messages')
                     if isinstance(msgs, list):
@@ -6132,12 +6132,13 @@ async def streaming_chat_response_handler(response, ctx):
                     regular_results = await run_chat_tools(model_id, regular_calls, tools, execute_tool_call)
                     if model_id == 'qwen4-35b-a3b' and qwen_web_iterations <= 2 and not prefetched and citations_enabled:
                         from qwen_chat.context import build_context_query
-                        from qwen_chat.web import plan_web_reads
+                        from qwen_chat.web import plan_prefetch_backfill, plan_web_reads
 
+                        _ctx_query = build_context_query(form_data.get('messages') or [], user_message)
                         reads = plan_web_reads(
                             response_tool_calls, regular_results, tools,
                             approval_mode=tool_approval_mode, make_id=output_id,
-                            query=build_context_query(form_data.get('messages') or [], user_message),
+                            query=_ctx_query,
                         )
                         if reads:
                             prefetched = len(reads)
@@ -6155,10 +6156,29 @@ async def streaming_chat_response_handler(response, ctx):
                                 _prefetch_timeout = 4.0
                             fetched = await run_chat_tools(
                                 model_id, reads, tools, execute_tool_call,
-                                prefetch_query=build_context_query(form_data.get('messages') or [], user_message)
-                                if len(regular_calls) == 1 else '',
+                                prefetch_query=_ctx_query if len(regular_calls) == 1 else '',
                                 prefetch_timeout=_prefetch_timeout,
                             )
+                            backfill_reads = plan_prefetch_backfill(
+                                response_tool_calls, regular_results, tools,
+                                reads, fetched,
+                                approval_mode=tool_approval_mode, make_id=output_id,
+                                query=_ctx_query,
+                            )
+                            if backfill_reads:
+                                prefetched += len(backfill_reads)
+                                for read in backfill_reads:
+                                    output.append({
+                                        'type': 'function_call', 'id': read['id'], 'call_id': read['id'],
+                                        **read['function'], 'status': 'in_progress',
+                                    })
+                                await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+                                backfill_fetched = await run_chat_tools(
+                                    model_id, backfill_reads, tools, execute_tool_call,
+                                    prefetch_timeout=_prefetch_timeout,
+                                )
+                                reads.extend(backfill_reads)
+                                fetched.extend(backfill_fetched)
                             response_tool_calls.extend(reads)
                             regular_calls.extend(reads)
                             regular_results.extend(fetched)

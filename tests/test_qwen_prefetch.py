@@ -126,3 +126,166 @@ class FocusTests(unittest.TestCase):
             self.assertTrue(offer_output_tools([{"role": "user", "content": text},
                                                 {"role": "assistant", "content": "Dùng dữ liệu nào?"},
                                                 {"role": "user", "content": "Tháng trước"}]))
+
+    def test_plan_web_reads_skips_social_login_walls_and_google_redirects(self):
+        from qwen_chat.web import plan_web_reads, _is_google_redirect_url
+
+        fb_url = "https://www.facebook.com/example/posts/123"
+        goto_url = "https://www.google.com/goto?url=CAESwAEBxCJF"
+        gov_url = "https://melinh.hanoi.gov.vn/tin-tuc/sap-nhap-truong-hoc.htm"
+        news_url = "https://dantri.com.vn/giao-duc/truong-tieu-hoc-me-linh.htm"
+        self.assertTrue(_is_google_redirect_url(goto_url))
+        self.assertFalse(_is_google_redirect_url(gov_url))
+
+        rows = [
+            {"title": "Trường Tiểu học Mê Linh sáp nhập", "link": fb_url, "snippet": "Trường Tiểu học Mê Linh điểm trường"},
+            {"title": "Trường Tiểu học Mê Linh", "link": goto_url, "snippet": "Trường Tiểu học Mê Linh"},
+            {"title": "Xã Mê Linh sắp xếp trường học", "link": gov_url, "snippet": "Trường Tiểu học Mê Linh"},
+            {"title": "Trường Tiểu học Mê Linh sáp nhập từ 3 trường", "link": news_url, "snippet": "Tráng Việt"},
+        ]
+        tools = {
+            "search_web": {
+                "type": "builtin",
+                "tool_id": "builtin:search_web",
+                "direct": False,
+                "validated_links": {r["link"] for r in rows},
+            },
+            "fetch_url": {"type": "builtin", "tool_id": "builtin:fetch_url", "direct": False},
+        }
+        calls = [{"id": "s1", "function": {"name": "search_web", "arguments": '{"query":"Trường Tiểu học Mê Linh"}'}}]
+        results = [(None, json.dumps(rows, ensure_ascii=False))]
+        ids = iter(range(1, 10))
+        reads = plan_web_reads(
+            calls,
+            results,
+            tools,
+            approval_mode="full",
+            make_id=lambda p: f"{p}_{next(ids)}",
+            query="Trường Tiểu học Mê Linh điểm trường",
+        )
+        urls = [json.loads(r["function"]["arguments"])["url"] for r in reads]
+        self.assertEqual(urls, [gov_url, news_url])
+
+    def test_html_to_readable_text_strips_site_header_when_no_article_tag(self):
+        import importlib.util
+        if importlib.util.find_spec("bs4") is None:
+            self.skipTest("bs4 not installed on host")
+        from qwen_chat.web import html_to_readable_text
+
+        gov_html = """
+        <html><body>
+          <header><div class="menu">Trang chủ Giới thiệu Thời tiết 63 tỉnh thành</div></header>
+          <div class="content"><h1>Xã Mê Linh công bố quyết định</h1><p>Nội dung chính bài viết về trường học.</p></div>
+        </body></html>
+        """
+        text = html_to_readable_text(gov_html)
+        self.assertNotIn("Thời tiết 63 tỉnh thành", text)
+        self.assertIn("Nội dung chính bài viết về trường học.", text)
+
+        article_html = """
+        <html><body>
+          <header><div>Site Top Nav</div></header>
+          <article>
+            <header><h1>Tiêu đề bài báo quan trọng</h1></header>
+            <p>""" + ("Đoạn văn nội dung bài báo dài đủ 300 ký tự để được chọn làm article chính. " * 6) + """</p>
+          </article>
+        </body></html>
+        """
+        article_text = html_to_readable_text(article_html)
+        self.assertNotIn("Site Top Nav", article_text)
+        self.assertIn("Tiêu đề bài báo quan trọng", article_text)
+
+    def test_plan_prefetch_backfill_replaces_failed_and_short_pages(self):
+        from qwen_chat.web import plan_prefetch_backfill, plan_web_reads
+
+        rows = [
+            {"title": "Python 3.15 release notes", "link": "https://host1.example/py315", "snippet": "Python release"},
+            {"title": "Python 3.15 download", "link": "https://host2.example/py315", "snippet": "Python release"},
+            {"title": "Python 3.15 features", "link": "https://host3.example/py315", "snippet": "Python release"},
+            {"title": "Python 3.15 mirror", "link": "https://host2.example/other", "snippet": "Python release"},
+            {"title": "Python 3.15 docs", "link": "https://host4.example/py315", "snippet": "Python release"},
+            {"title": "Python 3.15 guide", "link": "https://host5.example/py315", "snippet": "Python release"},
+        ]
+        tools = {
+            "search_web": {
+                "type": "builtin",
+                "tool_id": "builtin:search_web",
+                "direct": False,
+                "validated_links": {r["link"] for r in rows},
+            },
+            "fetch_url": {"type": "builtin", "tool_id": "builtin:fetch_url", "direct": False},
+        }
+        calls = [{"id": "s1", "function": {"name": "search_web", "arguments": '{"query":"Python 3.15 release"}'}}]
+        results = [(None, json.dumps(rows, ensure_ascii=False))]
+        ids = iter(range(1, 20))
+        reads = plan_web_reads(
+            calls, results, tools, approval_mode="full",
+            make_id=lambda p: f"{p}_{next(ids)}", query="Python 3.15 release",
+        )
+        good_body = "Python 3.15 official release documentation. " * 15
+        fetched = [
+            ({"url": "https://host1.example/py315"}, good_body, tools["fetch_url"], "builtin", False),
+            ({"url": "https://host2.example/py315"}, json.dumps({"error": "Page timed out."}), tools["fetch_url"], "builtin", False),
+            ({"url": "https://host3.example/py315"}, "Too short", tools["fetch_url"], "builtin", False),
+        ]
+        backfill = plan_prefetch_backfill(
+            calls, results, tools, reads, fetched, approval_mode="full",
+            make_id=lambda p: f"{p}_{next(ids)}", query="Python 3.15 release",
+        )
+        urls = [json.loads(r["function"]["arguments"])["url"] for r in backfill]
+        # host2.example is excluded because it already failed; picks host4 and host5.
+        self.assertEqual(urls, ["https://host4.example/py315", "https://host5.example/py315"])
+
+        # Early-skipped 3rd read after 2 usable pages should NOT trigger backfill.
+        fetched_early = [
+            ({"url": "https://host1.example/py315"}, good_body, tools["fetch_url"], "builtin", False),
+            ({"url": "https://host2.example/py315"}, good_body, tools["fetch_url"], "builtin", False),
+            ({"url": "https://host3.example/py315"}, json.dumps({"error": "Optional read skipped. Fetch explicitly if needed."}), tools["fetch_url"], "builtin", False),
+        ]
+        self.assertEqual(
+            plan_prefetch_backfill(
+                calls, results, tools, reads, fetched_early, approval_mode="full",
+                make_id=lambda p: f"{p}_{next(ids)}", query="Python 3.15 release",
+            ),
+            [],
+        )
+
+        # Kill switch disables backfill cleanly.
+        with patch.dict("os.environ", {"QWEN_PREFETCH_BACKFILL": "0"}):
+            self.assertEqual(
+                plan_prefetch_backfill(
+                    calls, results, tools, reads, fetched, approval_mode="full",
+                    make_id=lambda p: f"{p}_{next(ids)}", query="Python 3.15 release",
+                ),
+                [],
+            )
+
+    def test_validate_url_cached_reuses_positive_host_and_never_caches_errors(self):
+        from qwen_chat import web as qweb
+
+        qweb._HOST_VALIDATE_CACHE.clear()
+        calls = []
+
+        def fake_validate(url):
+            calls.append(url)
+            if "blocked" in url:
+                raise ValueError("SSRF blocked")
+
+        qweb.validate_url_cached("https://ok.example/page1", fake_validate)
+        qweb.validate_url_cached("https://ok.example/page2", fake_validate)
+        self.assertEqual(len(calls), 1)
+
+        with self.assertRaises(ValueError):
+            qweb.validate_url_cached("https://blocked.example/a", fake_validate)
+        with self.assertRaises(ValueError):
+            qweb.validate_url_cached("https://blocked.example/a", fake_validate)
+        self.assertEqual(len(calls), 3)
+
+    def test_news_feed_catalog_cache_reuses_parsed_catalog(self):
+        from qwen_chat import news as qnews
+
+        qnews._FEED_CATALOG_CACHE = None
+        first = qnews._load_feed_catalog()
+        second = qnews._load_feed_catalog()
+        self.assertIs(first, second)
+        self.assertIsInstance(first, list)

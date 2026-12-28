@@ -126,6 +126,22 @@ def extract(data):
     return None
 
 
+_FEED_CATALOG_CACHE: tuple[str, int, int, list] | None = None
+
+
+def _load_feed_catalog() -> list:
+    """Load feeds.json with mtime/size cache so edits take effect immediately without disk churn."""
+    global _FEED_CATALOG_CACHE
+    path = Path(__file__).with_name('feeds.json')
+    stat = path.stat()
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if _FEED_CATALOG_CACHE is not None and _FEED_CATALOG_CACHE[:3] == key:
+        return _FEED_CATALOG_CACHE[3]
+    catalog = json.loads(path.read_text())
+    _FEED_CATALOG_CACHE = (*key, catalog)
+    return catalog
+
+
 class News:
     """One instance per chat request. Only previously validated links can use the fast reader."""
     def __init__(self):
@@ -134,7 +150,7 @@ class News:
 
     async def search(self, query, limit, domains):
         today = datetime.now(VN).date()
-        catalog = json.loads(Path(__file__).with_name('feeds.json').read_text())
+        catalog = _load_feed_catalog()
         topic = topic_for(query, today, catalog)
         if not topic:
             return []

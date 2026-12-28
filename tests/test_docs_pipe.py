@@ -122,3 +122,62 @@ class DocsTest(unittest.IsolatedAsyncioTestCase):
         route=src.index("if form_data.get('model') in ('htmp-docs'")
         self.assertLess(src.index('db_messages = await load_messages_from_db'),route)
         self.assertLess(route,src.index('await compact_messages_for_request'))
+
+    def test_fts_lru_avoids_rebuild_for_alternating_scopes(self):
+        import sqlite3
+        from unittest.mock import patch
+        from functions import htmp_docs_pipe as pipe
+        real = sqlite3.connect
+        db_opens = []
+
+        def connect(path, **kwargs):
+            db = real(':memory:', **kwargs)
+            if path.startswith('file:'):
+                db_opens.append(path)
+                db.execute('create table file(id,data)')
+                db.executemany('insert into file values (?,?)', [('a', '{"content":"bàn giao"}'), ('b', '{"content":"bàn giao"}')])
+            return db
+
+        with patch.object(pipe.sqlite3, 'connect', connect), patch.object(pipe, '_index', None), patch.object(pipe, '_revision', None):
+            for key in ('a', 'b', 'a', 'b', 'a'):
+                self.assertEqual(pipe.lexical({key: 1}, ['bàn giao']), [(key, 'bàn giao')])
+            # Only 2 DB reads total (one per distinct ACL scope), not 5.
+            self.assertEqual(len(db_opens), 2)
+
+    def test_rerank_preserves_page_on_duplicate_text(self):
+        from functions.htmp_docs_pipe import rerank
+        rows = [('f1', 'quy trình kiểm soát chất lượng', None), ('f1', 'quy trình kiểm soát chất lượng', 4)]
+        top = rerank(rows, ['kiểm soát chất lượng'], [])
+        self.assertEqual(len(top), 1)
+        self.assertEqual(top[0][2], 4)
+
+    async def test_neural_rerank_promotes_semantic_match_and_falls_back(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+        from functions import htmp_docs_pipe as pipe
+
+        rows = [
+            ('f1', 'quy định chung về hồ sơ hành chính', 1),
+            ('f2', 'hướng dẫn xử lý rác thải công nghiệp và nước thải nhà máy', 2),
+        ]
+        fake_resp = SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {'results': [{'index': 1, 'relevance_score': 0.96}, {'index': 0, 'relevance_score': 0.08}]},
+        )
+        fake_client = SimpleNamespace(post=AsyncMock(return_value=fake_resp))
+        with patch.object(pipe, '_http_client', return_value=fake_client):
+            top = await pipe.neural_rerank('quy định bảo vệ môi trường', rows, ['bảo vệ môi trường'], [])
+            self.assertEqual(top[0][0], 'f2')
+            self.assertEqual(top[0][2], 2)
+
+        # Network error falls back cleanly to lexical rerank without raising.
+        failing_client = SimpleNamespace(post=AsyncMock(side_effect=RuntimeError('down')))
+        with patch.object(pipe, '_http_client', return_value=failing_client):
+            fallback = await pipe.neural_rerank('hồ sơ hành chính', rows, ['hồ sơ hành chính'], [])
+            self.assertEqual(fallback[0][0], 'f1')
+
+    def test_normalized_numbers_handles_thousand_separators(self):
+        from functions.htmp_docs_pipe import _normalized_numbers
+        ev = _normalized_numbers('Định mức là 1.000 sản phẩm mỗi ca.')
+        self.assertTrue(_normalized_numbers('Định mức 1000 sản phẩm.') <= ev)
+        self.assertFalse(_normalized_numbers('Định mức 500 sản phẩm.') <= ev)
