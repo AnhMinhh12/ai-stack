@@ -72,10 +72,12 @@ class ToolGuard:
             "query_chat_files",
             "view_file",
             "generate_report_file",
+            "edit_office_file",
         }
     )
 
-    def __init__(self) -> None:
+    def __init__(self, *, expect_deck=False) -> None:
+        self.expect_deck = expect_deck
         self.seen: set[tuple[str, str]] = set()
         self.repeated: bool = False
         self.failures: set[tuple[str, str]] = set()
@@ -91,7 +93,12 @@ class ToolGuard:
                 return
         if name in ("run_code", "analyze_attached_files"):
             self.code_runs += 1
-            if isinstance(parsed, dict) and parsed.get("ok") and parsed.get("outputs"):
+            if isinstance(parsed, dict) and parsed.get("ok") and parsed.get("outputs") and (
+                not self.expect_deck or any(
+                    isinstance(f, dict) and str(f.get("filename")).lower().endswith(".pptx")
+                    for f in parsed["outputs"]
+                )
+            ):
                 # File already generated & saved successfully; present download link instead of rewriting.
                 self.repeated = True
             elif self.code_runs >= 3:

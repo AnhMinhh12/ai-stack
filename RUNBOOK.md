@@ -1,5 +1,11 @@
 # RUNBOOK TRIỂN KHAI VÀ VẬN HÀNH LOCAL AI STACK
 
+> 29/12/2026 — Qwen Office lưu cấu trúc nguồn cùng File.data.office_source, số phiên bản và parent_id trên File.meta, không cần migration. Khi chia sẻ lưu ý dữ liệu nguồn cũng nằm trong bản ghi tệp. Kiểm tra dung lượng các bản cũ và preview riêng. Chỉ file report mới được gọi edit_office_file. QWEN_OFFICE_VISION=0 trong môi trường container tắt lượt kiểm tra ảnh. Mặc định vLLM nội bộ xem tối đa 4 trang/ảnh, 2 lượt đồng thời mỗi báo cáo, giới hạn chờ model 32 giây, chuyển đổi và render tính riêng. Lỗi đánh giá không chặn tải. Logo đóng gói tại qwen_chat/office/htmp-logo.png từ assets/htmp-logo.png. [Hướng dẫn](docs/evidence/QWEN-OFFICE-V2-20261229/README.md).
+
+> 29/12/2026 — Ba skill Office nạp theo yêu cầu từ qwen_chat/office. Restart open-webui khi thay SKILL.md. QWEN_OFFICE_SKILLS=0 chỉ tắt hướng dẫn, cần truyền vào môi trường container. Preview Word dùng PDF, Excel dùng JSON tối đa 12 sheet, 100 dòng × 24 cột mỗi sheet, 200 ký tự mỗi ô, hiện công thức gốc. Các file preview riêng cần dọn theo file gốc. [Kiểm thử](docs/evidence/QWEN-OFFICE-20261229/README.md).
+
+> 29/12/2026 — Preview Qwen dùng LibreOffice Impress và pypdfium2. Kiểm tra meta.preview_id, meta.preview_format và quyền đọc cùng chủ sở hữu. File preview riêng chứa JSON ảnh JPEG, dự phòng PDF khi thiếu thư viện, hơn 50 trang hoặc ảnh vượt 16 MiB. Tính cả file phụ khi dọn dữ liệu. Không có preview vẫn tải được PPTX. Tải lại trang sau restart để nhận JS/CSS.
+
 > Cập nhật: **2026-12-28**
 >
 > Trạng thái: **P0 còn mở; chưa được phép qua production gate toàn công ty**

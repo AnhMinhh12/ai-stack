@@ -73,6 +73,8 @@ def _status_for_tool_call(item: dict[str, Any], search_count: int) -> str:
         return "Đang đọc nội dung trang..."
     if name == "run_code":
         return "Đang chạy và kiểm thử mã..."
+    if name == "edit_office_file":
+        return "Đang xử lý phiên bản tài liệu..."
     if name in ("generate_report_file", "create_chart_image"):
         return "Đang tạo tệp kết quả..."
     return "Đang xử lý dữ liệu..."

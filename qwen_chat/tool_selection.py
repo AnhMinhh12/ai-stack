@@ -245,7 +245,7 @@ _OUTPUT_INTENT_RE = re.compile(
     r"\b(?:(?<!đề )xuất|(?<!de )xuat|kết xuất|tải về|tải xuống|lưu (?:thành|ra|file|tệp)|"
     r"file\s+(?:word|excel|pdf|ppt|pptx|docx|xlsx|csv|python|py|zip)|"
     r"tệp\s+(?:word|excel|pdf|ppt|pptx|docx|xlsx|csv|python|py|zip)|"
-    r"báo cáo|bao cao|bảng tính|"
+    r"báo cáo|bao cao|bảng tính|(?:tạo|lập|soạn|viết)\s+(?:bản |bảng )?(?:excel|word)|"
     r"biểu đồ|bieu do|đồ thị|vẽ|trình chiếu|thuyết trình|slide[s]?|powerpoint|"
     r"pptx?|docx?|xlsx?|chart|graph|plot|report|export|download|spreadsheet|workbook)\b",
     re.IGNORECASE,
@@ -262,3 +262,48 @@ def offer_output_tools(messages, *, has_files=False):
         if _OUTPUT_INTENT_RE.search(text):
             return True
     return False
+
+
+def presentation_requested(messages):
+    """Carry deck intent across short revision turns until another format wins."""
+    recent = [m for m in messages if m.get("role") == "user"][-3:]
+    for message in reversed(recent):
+        query = extract_latest_user_query([message])
+        if re.search(r"\b(slides?|pptx?|powerpoint|trình chiếu|thuyết trình)\b", query, re.I):
+            return True
+        if len(query) > 100 or re.search(r"\b(excel|xlsx|word|docx|pdf|csv|png)\b", query, re.I):
+            break
+    return False
+
+
+def requested_slide_count(messages):
+    """Look for an exact page count in a deck request or a short revision."""
+    recent = [m for m in messages if m.get("role") == "user"][-3:]
+    for message in reversed(recent):
+        query = extract_latest_user_query([message])
+        match = re.search(r"\b([1-9]\d{0,2})\s*(?:slides?|trang chiếu)\b", query, re.I)
+        if match:
+            if re.search(r"(?:[-–~]|khoảng|tầm|đến|tối đa|ít nhất|tối thiểu|từ)\s*$", query[:match.start()], re.I):
+                return None
+            return int(match[1])
+        if not presentation_requested([message]) and (
+            len(query) > 100 or re.search(r"\b(excel|xlsx|word|docx|pdf|csv|png)\b", query, re.I)
+        ):
+            break
+        if presentation_requested([message]) and re.search(r"\b(tạo|lập|viết)\b", query, re.I):
+            break
+    return None
+
+
+def deck_layout_hint(count):
+    if not count:
+        return ""
+    charts = min(5, count // 4)
+    kpi = int(count >= 5)
+    sections = count - 1 - charts - kpi
+    return (
+        f" Tổng cộng đúng {count} slide KỂ CẢ bìa. Nếu phù hợp dữ liệu, dùng 1 bìa, "
+        f"{kpi} trang KPI, chính xác {sections} phần tử sections, {charts} charts và 0 tables. "
+        "Mỗi chart ghi after_section để xen giữa các mục liên quan. Nếu thêm bảng, bớt số mục tương ứng. "
+        "Kế hoạch chưa nêu kỳ thì ưu tiên kỳ sắp tới. Tiêu đề ngắn, cụ thể, tránh khẩu hiệu. Đừng bịa dữ liệu thật."
+    )

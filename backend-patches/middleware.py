@@ -3099,7 +3099,14 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 qwen_has_files = has_attached_files(form_data, metadata)
                 qwen_has_data_files = has_non_image_files(form_data, metadata)
 
+                from qwen_chat.tool_selection import requested_slide_count
+                from qwen_chat.office import office_hint
+                from qwen_chat.office.versions import recent_files
+                office_ids = recent_files(form_data.get('messages') or [])
+                deck_target = requested_slide_count(form_data.get('messages') or [])
                 qwen_outputs = offer_output_tools(form_data.get('messages') or [], has_files=qwen_has_data_files)
+                if office_ids and re.search(r'\b(sửa|đổi|chỉnh|thêm|bản|logo|mẫu|sheet|slide|trang|đoạn|thay|cập nhật|làm lại)\b', qwen_query or '', re.I):
+                    qwen_outputs = True
                 qwen_has_knowledge = bool(get_attached_knowledge(model, metadata))
                 metadata['qwen_fast_text'] = bool(configure_text_latency(
                     form_data, has_files=qwen_has_files, has_knowledge=qwen_has_knowledge,
@@ -3127,6 +3134,18 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         'hoặc tính toán nhiều bước, hãy dùng run_code (mode="verify") kèm test ngắn để tự kiểm chứng '
                         '(ruff/mypy/chạy thật) trước khi trả lời; chỉ khẳng định đã kiểm chứng khi run_code trả ok=true.'
                     )
+                    if qwen_outputs:
+                        time_hint += (
+                            ' Khi người dùng muốn tạo tệp, ưu tiên generate_report_file. Ghi rõ dữ liệu minh họa. '
+                            'Trả lời ngắn với kết luận hữu ích và hành động cụ thể, không kể quy trình kỹ thuật. '
+                            'Chỉ chèn markdown_link của tệp hoàn thành một lần ở cuối trên dòng riêng. '
+                            'Không tự nhận đã kiểm tra trực quan.'
+                        ) + office_hint(form_data.get('messages') or [], deck_target)
+                        if office_ids:
+                            time_hint += (
+                                ' Khi sửa tệp đã tạo, gọi edit_office_file để đọc vị trí rồi sửa từng trường. '
+                                'Dùng đường dẫn từ layout, không đoán số mục theo số slide. Không tự tạo lại từ đầu.'
+                            )
                     msgs = form_data.get('messages')
                     if isinstance(msgs, list):
                         if msgs and msgs[0].get('role') == 'system' and isinstance(msgs[0].get('content'), str):
@@ -3242,13 +3261,28 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         CREATE_CHART_TOOL_SPEC,
                         GENERATE_REPORT_TOOL_SPEC,
                         build_chart_png_bytes,
-                        build_report_bytes,
                         is_report_files_enabled,
                         save_generated_file_for_user,
                     )
 
                     if qwen_outputs and is_report_files_enabled():
+                        from qwen_chat.office.versions import EDIT_SPEC, edit, publish
+                        if office_ids:
+                            async def _edit_office_file(file_id='', path='', changes=None):
+                                try:
+                                    result = await edit(user.id, office_ids, file_id, path, changes)
+                                    return json.dumps(result, ensure_ascii=False)
+                                except Exception as exc:
+                                    return json.dumps({'ok': False, 'error': str(exc)}, ensure_ascii=False)
+
+                            builtin_tools['edit_office_file'] = {
+                                'tool_id': 'builtin:edit_office_file', 'callable': _edit_office_file,
+                                'spec': EDIT_SPEC, 'type': 'builtin', 'pydantic_model': None,
+                                'file_handler': False, 'citation': False,
+                            }
+
                         async def _qwen_generate_report_file(
+                            theme: str = 'executive',
                             title: str = 'Báo cáo tổng hợp',
                             filename: str = '',
                             format: str = '',
@@ -3260,24 +3294,11 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                             charts: list | None = None,
                         ):
                             try:
-                                data, clean_name, resolved_fmt = await asyncio.to_thread(
-                                    build_report_bytes,
-                                    filename=filename,
-                                    fmt=format,
-                                    title=title,
-                                    subtitle=subtitle,
-                                    summary=summary,
-                                    kpis=kpis,
-                                    sections=sections,
-                                    tables=tables,
-                                    charts=charts,
-                                )
-                                saved = await save_generated_file_for_user(
-                                    user_id=user.id,
-                                    data=data,
-                                    filename=clean_name,
-                                    fmt=resolved_fmt,
-                                )
+                                saved = await publish(user.id, dict(
+                                    expected_slides=deck_target, theme=theme, filename=filename, fmt=format,
+                                    title=title, subtitle=subtitle, summary=summary, kpis=kpis,
+                                    sections=sections, tables=tables, charts=charts,
+                                ))
                                 return json.dumps(saved, ensure_ascii=False)
                             except Exception as exc:
                                 return json.dumps({'ok': False, 'error': str(exc)}, ensure_ascii=False)
@@ -5937,11 +5958,13 @@ async def streaming_chat_response_handler(response, ctx):
                     if response.background:
                         await response.background()
 
+                office_files = {}
                 tool_call_iterations = 0
                 qwen_web_iterations = 0
                 if model_id == 'qwen4-35b-a3b':
                     from qwen_chat.budget import ToolGuard, max_tool_iterations, stop_tools
-                    qwen_guard = ToolGuard()
+                    from qwen_chat.tool_selection import presentation_requested
+                    qwen_guard = ToolGuard(expect_deck=presentation_requested(form_data.get('messages') or []))
                 max_tool_call_iterations = getattr(
                     request.state,
                     'max_tool_call_iterations',
@@ -6197,6 +6220,9 @@ async def streaming_chat_response_handler(response, ctx):
                         tool_function_params, tool_result, tool, tool_type, direct_tool = tool_results[id(tool_call)]
                         if model_id == 'qwen4-35b-a3b':
                             qwen_guard.observe(tool_function_name, tool_result, tool_function_params)
+                            if tool_type == 'builtin':
+                                from qwen_chat.office.artifacts import collect
+                                collect(office_files, tool_function_name, tool_result)
                         if tool_result is None:
                             results.append(
                                 {
@@ -6900,6 +6926,10 @@ async def streaming_chat_response_handler(response, ctx):
                 if usage.get('completion_tokens') and turn_elapsed > 0:
                     usage['response_token/s'] = round(usage['completion_tokens'] / turn_elapsed, 2)
 
+                if office_files:
+                    from qwen_chat.office.artifacts import finalize
+                    finalize(output, office_files, output_id)
+                    content_parts[:] = [get_output_text(output)]
                 current_output = visible_output()
                 title = await Chats.get_chat_title_by_id(metadata['chat_id']) if save_to_chat else ''
                 data = {

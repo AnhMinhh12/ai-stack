@@ -1,5 +1,11 @@
 # LOCAL AI STACK TRÊN NVIDIA GB10
 
+> 29/12/2026 — Qwen Office có 4 mẫu executive, industrial, minimal, htmp, kiểm tra bố cục bằng Qwen nội bộ và chỉnh theo phiên bản. [Mẫu trước/sau, cách dùng và phạm vi](docs/evidence/QWEN-OFFICE-V2-20261229/README.md).
+
+> 29/12/2026 — Qwen tự chọn [skill Office](qwen_chat/office/NOTICE.md) cho PowerPoint, Word, Excel. [Mẫu và giới hạn](docs/evidence/QWEN-OFFICE-20261229/README.md).
+
+> 29/12/2026 — Qwen có thẻ tải Excel, Word và PowerPoint. Với PPTX do công cụ báo cáo tạo, nút xem trước mở [trình chiếu có ảnh thu nhỏ](docs/evidence/QWEN-SLIDES-20261229/preview.png), chuyển trang bằng phím mũi tên và thoát bằng Esc. [Mẫu 15 trang](docs/evidence/QWEN-SLIDES-20261229/Ke-hoach-Q1.pdf).
+
 > Cập nhật: **2026-12-28**
 >
 > Phạm vi: `/home/admin/ai-stack`

@@ -1,5 +1,33 @@
 # Kế hoạch & Trạng thái Triển khai Local AI Stack / Chatbot ERP-MES
 
+## 29/12/2026 — Office theo phiên bản, kiểm tra số liệu và hình ảnh
+
+1. **Triệu chứng.** Chưa sửa được từng phần hay giữ phiên bản. Model thử ảnh xem 41.800 đ và trần 42.000 đ là mâu thuẫn. Thử sửa D3 từ 12.500 thành 13.000 thì tổng tăng nhưng Bieu_do giữ 12.500. Test lần đầu KeyError Chi tiết.
+2. **Nguyên nhân.** Chưa giữ nguồn và ánh xạ slide. Câu hỏi kiểm tra ảnh cho model suy luận số liệu. Biểu đồ dùng bảng số sao chép. Fixture có một bảng không có section nên bảng nằm ở Tong_quan.
+3. **Khắc phục.** qwen_chat/office có bộ mẫu, công cụ chỉnh trường theo bản cha, kiểm tra quyền, công thức liên kết Excel và biểu thức cộng/tỷ lệ cho văn bản, giới hạn model thị giác trả mã lỗi bố cục. UI xem kiểm tra và mở bản trước. Fixture thêm section để kiểm tra sheet riêng.
+4. **Kết quả.** Excel Bieu_do!B2 thành 13.000, tổng 81.650. Model nội bộ trả mã bố cục 20/20 trang kết xuất và chọn đúng đường dẫn sửa tiêu đề slide 3 trong lượt thử riêng. Host Qwen 102 đạt, 6 skip, latency 20/20. Container Office 11/11. Restart Open WebUI. [Bằng chứng và giới hạn](evidence/QWEN-OFFICE-V2-20261229/README.md). Chưa kiểm chứng phiên đăng nhập thật, kho file thật và mọi nhận định số liệu tự do.
+
+## 29/12/2026 — Skill Office cho Qwen
+
+1. **Triệu chứng.** Dùng chung chỉ dẫn PowerPoint cho mọi file, link có thể lặp hoặc lên đầu. Biểu đồ PPTX là PNG, thiếu KPI thứ năm. Khi gọi trực tiếp vLLM xuất hiện một tiêu đề lẫn chữ Trung. Qwen ghi đáp ứng 96% dù hai tổng bằng nhau, mô tả SUM theo máy dù chỉ có tổng chung.
+2. **Nguyên nhân.** Chưa chọn hướng dẫn riêng, renderer giới hạn bốn thẻ và raster hóa biểu đồ. Lệnh thử bỏ qua block_cjk của adapter. Model tự viết nhận định tách rời bảng số liệu và hành vi sinh công thức.
+3. **Sửa.** Việt hóa ba skill Apache 2.0 từ JetBrains/skills tại 3f53782, thay CLI bằng renderer Python có sẵn. qwen_chat/office và middleware gom link từ kết quả công cụ, chọn hướng dẫn riêng và dựng biểu đồ sửa được. Word có Heading 1, A4, Excel phân biệt SUM hệ thống và chữ bắt đầu bằng dấu bằng. UI xem trước bảng và Word. Thử lại với bộ lọc ngôn ngữ. Biên tập mẫu, thêm hướng dẫn đối chiếu số liệu.
+4. **Đo lại.** 3/3 yêu cầu trực tiếp có tham số công cụ. PPTX 15 trang, 3 biểu đồ native, đủ 5 KPI, lần thử lại không còn CJK. Excel tính lại được 81.150 trên 9 dòng. Word 2 trang. Host Qwen 97 đạt, 5 skip, latency 20/20, Office container 5/5. Restart Open WebUI, health và static HTTP 200. [Bằng chứng và phần chưa kiểm](evidence/QWEN-OFFICE-20261229/README.md). Chưa có đối soát tự động mọi diễn giải hoặc thử trọn lượt có tài khoản.
+
+## 29/12/2026 — Kiểm tra số slide và trình chiếu Qwen
+
+1. **Triệu chứng.** Câu tạo kế hoạch sản xuất 15 slide gọi trực tiếp Qwen4 kèm schema báo cáo sinh 22 trang. Khung PDF phụ thuộc trình duyệt.
+2. **Nguyên nhân.** Model đếm 15 mục, renderer cộng bìa, KPI, biểu đồ và bảng. Lượt có hướng dẫn phân bổ vẫn dư 1 mục. Kiểm thử đóng dialog đôi khi đọc DOM trước sự kiện close.
+3. **Khắc phục.** tool_selection và middleware truyền số trang, reports ghép biểu đồ có after_section với mục ngắn nếu dư, kiểm slide XML trước lưu và báo chênh lệch để gọi lại. deck_preview chạy PDFium riêng, JS/CSS thêm danh sách, điều hướng, trình chiếu, PDF dự phòng. Test đợi dialog rời DOM.
+4. **Đo lại.** 22 → 16 → 15 trang với 3 biểu đồ từ lượt thứ hai. [Mẫu Qwen](evidence/QWEN-SLIDES-20261229/Qwen-live.pdf) dùng kỳ minh họa Q1/2026, chưa đánh giá nghiệp vụ. Sau đó đã bổ sung gợi ý kỳ sắp tới, chưa đo lại lựa chọn kỳ. Host Qwen 93 đạt, 4 skip, latency 20/20. Container 3/3 ca deck. Chromium desktop và mobile chạy với API file giả lập và ảnh thật, chưa chạy toàn luồng tài khoản. Open WebUI restart healthy, JS/CSS mới HTTP 200.
+
+## 29/12/2026 — Qwen tạo PowerPoint và hiển thị file
+
+1. **Triệu chứng.** Yêu cầu kế hoạch sản xuất 15 slide, sửa cho sinh động. Qwen báo 5 PNG, lượt sau báo file not created và hỏi lại.
+2. **Nguyên nhân.** ToolGuard dừng khi có bất kỳ output thành công. PNG có thể kết thúc sớm lượt tạo PPTX. Chưa xác định lỗi script cuối từ nội dung lưu. Renderer cũ dồn biểu đồ cuối bài. Chưa thấy quy tắc buộc link tải lên đầu.
+3. **Khắc phục.** tool_selection và budget giữ mục tiêu PPTX qua lượt ngắn. Middleware hướng dẫn viết kết luận trước, link cuối. reports.py thêm thẻ, bố cục hai cột và after_section, tạo PDF riêng cùng chủ file cho deck của renderer. JS/CSS thêm thẻ Office và khung PDF. Giữ nguyên lịch sử.
+4. **Kết quả.** Từ lỗi không xuất được file trong chat đến mẫu tổng hợp chạy trực tiếp renderer 15/15 trang, 4 biểu đồ, đã xem ảnh thu nhỏ toàn bộ. Chromium với API giả lập mở và đóng khung. Sandbox hạn chế kết nối, chạy lại ngoài sandbox Qwen đạt 92, bỏ qua 3, latency 20/20. Restart Open WebUI, health và JS/CSS HTTP 200. Chưa thử trọn lượt Qwen qua tài khoản thật.
+
 ## 28/12/2026 — Nâng cấp `Tài liệu nội bộ (htmp-docs)`: GPU Reranker (`vllm-embed`), FTS5 LRU đa phòng ban, giữ số trang & chống xóa oan tóm tắt
 
 - **1. Ca lỗi / Triệu chứng thực tế:**

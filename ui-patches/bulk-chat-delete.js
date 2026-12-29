@@ -390,3 +390,226 @@
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
 	else start();
 })();
+
+// Generated Office documents. Keep the original link usable without JavaScript.
+(() => {
+	const selector = '.markdown-prose a[href*="/api/v1/files/"]';
+	const uuid = /^[a-f0-9-]{36}$/i;
+	async function readFile(id, content = false) {
+		if (!uuid.test(id)) throw Error();
+		const token = localStorage.getItem('token');
+		const response = await fetch('/api/v1/files/' + id + (content ? '/content' : ''), {
+			headers: token ? {Authorization: 'Bearer ' + token} : {}
+		});
+		if (!response.ok) throw Error();
+		return content ? response.blob() : response.json();
+	}
+	function showSlides(panel, pages) {
+		if (!Array.isArray(pages) || !pages.length || pages.length > 50 ||
+			pages.some(src => typeof src !== 'string' || !src.startsWith('/9j/'))) throw Error();
+		const body = document.createElement('section');
+		body.innerHTML = `<nav aria-label="Danh sách slide"></nav>
+			<main><img alt=""><footer><button aria-label="Trang trước">‹</button>
+			<output aria-live="polite"></output><button aria-label="Trang sau">›</button>
+			<button class="present">▷ Trình chiếu</button></footer></main>`;
+		const nav = body.querySelector('nav'), stage = body.querySelector('main img');
+		const [prev, next, present] = body.querySelectorAll('footer button');
+		let current = 0;
+		const thumbs = pages.map((src, i) => {
+			const btn = document.createElement('button');
+			btn.textContent = String(i+1);
+			btn.setAttribute('aria-label', 'Slide ' + (i+1));
+			const img = new Image();
+			img.alt = '';
+			img.src = 'data:image/jpeg;base64,' + src;
+			btn.append(img);
+			btn.onclick = () => select(i);
+			nav.append(btn);
+			return btn;
+		});
+		function select(index) {
+			if (index < 0 || index >= pages.length) return;
+			thumbs[current].removeAttribute('aria-current');
+			current = index;
+			thumbs[index].setAttribute('aria-current', 'page');
+			thumbs[index].scrollIntoView({block:'nearest', inline:'nearest'});
+			stage.src = thumbs[index].querySelector('img').src;
+			stage.alt = 'Slide ' + (index + 1);
+			body.querySelector('output').textContent = (index+1) + ' / ' + pages.length;
+			prev.disabled = index === 0;
+			next.disabled = index === pages.length-1;
+		}
+		function toggle() {
+			const active = panel.classList.toggle('presenting');
+			present.textContent = active ? 'Thu nhỏ' : '▷ Trình chiếu';
+			select(current);
+		}
+		prev.onclick = () => select(current-1);
+		next.onclick = stage.onclick = () => select(current+1);
+		present.onclick = toggle;
+		panel.onkeydown = e => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				if (panel.classList.contains('presenting')) toggle();
+				else panel.close();
+				return;
+			}
+			const move = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1,PageUp:-1,PageDown:1}[e.key];
+			if (move) {
+				e.preventDefault();
+				e.stopPropagation();
+				select(current + move);
+			}
+		};
+		panel.querySelector('p').replaceWith(body);
+		select(0);
+	}
+	function showWorkbook(panel, data) {
+		const body = document.createElement('div');
+		body.className = 'htmp-workbook';
+		body.innerHTML = '<div class="sheet-tabs"></div><small></small><div class="sheet-scroll"><table></table></div>';
+		const tabs = body.querySelector('.sheet-tabs');
+		const table = body.querySelector('table');
+		function select(index) {
+			const sheet = data.sheets[index];
+			table.replaceChildren();
+			for (const values of sheet.rows) {
+				const tr = table.insertRow();
+				for (const text of values) tr.insertCell().textContent = text;
+			}
+			Array.from(tabs.children).forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === index)));
+			body.querySelector('small').textContent =
+				`Xem trước ${sheet.rows.length}/${sheet.height} dòng · ${sheet.rows[0]?.length || 0}/${sheet.width} cột · ${data.sheets.length}/${data.count} trang tính. Hiện công thức gốc. Tải Excel để xem biểu đồ và định dạng đầy đủ.`;
+			body.querySelector('.sheet-scroll').scrollTo(0, 0);
+		}
+		data.sheets.forEach((sheet, i) => {
+			const tab = document.createElement('button');
+			tab.textContent = sheet.title;
+			tab.onclick = () => select(i);
+			tabs.append(tab);
+		});
+		select(0);
+		panel.querySelector('p').replaceWith(body);
+	}
+	function addOfficeControls(panel, meta, link) {
+		if (!meta.version) return;
+		const header = panel.querySelector('header');
+		const version = document.createElement('button');
+		version.className = 'office-version';
+		version.textContent = 'v' + meta.version;
+		version.title = 'Phiên bản ' + meta.version;
+		header.querySelector('strong').after(version);
+		if (uuid.test(meta.parent_id)) {
+			version.textContent += ' ▾';
+			version.title = 'Xem phiên bản trước';
+			version.onclick = async () => {
+				version.disabled = true;
+				try {
+					const parent = await readFile(meta.parent_id);
+					if (!parent.meta || !uuid.test(parent.meta.preview_id)) throw Error();
+					if (!panel.open) return;
+					const back = link.cloneNode(false);
+					back.href = '/api/v1/files/' + meta.parent_id + '/content';
+					panel.close();
+					preview(parent.meta, back);
+				} catch {
+					version.textContent = 'Bản trước không khả dụng';
+				}
+			};
+		} else version.disabled = true;
+		const review = document.createElement('button');
+		review.textContent = 'Kiểm tra';
+		review.setAttribute('aria-expanded','false');
+		review.className = 'office-checks';
+		version.after(review);
+		const box = document.createElement('aside');
+		box.className = 'office-review';
+		box.hidden = true;
+		panel.append(box);
+		function line(text, tag = 'div') {
+			const el = document.createElement(tag);
+			el.textContent = text;
+			box.append(el);
+		}
+		line('Mẫu ' + meta.theme + ' · Phiên bản ' + meta.version,'strong');
+		const audit = meta.visual_review;
+		if (Array.isArray(audit?.pages)) {
+			line('Qwen đã xem bố cục ' + audit.checked + '/' + audit.pages.length + ' trang kết xuất.');
+			const issues = audit.pages.map((message, i) => [message,i]).filter(([message]) => message !== 'Chưa thấy lỗi bố cục');
+			for (const [message,i] of issues) line('Trang ' + (i+1) + ' · ' + message);
+			if (!issues.length) line('Chưa thấy lỗi bố cục trên ảnh thu nhỏ.');
+		} else line('Chưa đánh giá được bố cục bằng hình ảnh.');
+		line(meta.metric_checks ? 'Đã kiểm tra ' + meta.metric_checks + ' liên kết hoặc điều kiện số liệu.' : 'Chưa có số liệu liên kết để đối chiếu.');
+		line('Cần rà soát nội dung và dữ liệu nguồn trước khi sử dụng.', 'small');
+		review.onclick = () => {
+			box.hidden = !box.hidden;
+			review.setAttribute('aria-expanded', String(!box.hidden));
+		};
+	}
+	async function preview(meta, link) {
+		const panel = document.createElement('dialog');
+		panel.className = 'htmp-deck';
+		panel.innerHTML = '<header><strong></strong><a>Tải PPTX</a><button aria-label="Đóng">✕</button></header><p>Đang mở bản xem trước…</p>';
+		panel.querySelector('strong').textContent = meta.name;
+		panel.querySelector('a').href = link.href;
+		panel.querySelector('a').textContent = 'Tải ' + link.dataset.ext;
+		panel.querySelector('button').onclick = () => panel.close();
+		addOfficeControls(panel, meta, link);
+		document.body.append(panel);
+		let url;
+		panel.onclose = () => {
+			if (url) URL.revokeObjectURL(url);
+			panel.remove();
+		};
+		panel.showModal();
+		panel.onkeydown = e => { if (e.key === 'Escape') panel.close(); };
+		try {
+			const blob = await readFile(meta.preview_id, true);
+			if (!panel.open) return;
+			if (meta.preview_format === 'workbook') {
+				const workbook = JSON.parse(await blob.text());
+				if (panel.open) showWorkbook(panel, workbook);
+				return;
+			}
+			if (meta.preview_format === 'json') {
+				const pages = JSON.parse(await blob.text());
+				if (panel.open) showSlides(panel, pages);
+				return;
+			}
+			if (await blob.slice(0,4).text() !== '%PDF') throw Error();
+			const frame = document.createElement('iframe');
+			frame.title = meta.name;
+			url = URL.createObjectURL(new Blob([blob], {type:'application/pdf'}));
+			frame.src = url + '#pagemode=thumbs&view=Fit';
+			panel.querySelector('p').replaceWith(frame);
+		} catch {
+			panel.querySelector('p').textContent = 'Không mở được bản xem trước. Bạn có thể tải tệp ở trên.';
+		}
+	}
+	async function enhance(link) {
+		const match = link.pathname.match(/^\/api\/v1\/files\/([a-f0-9-]{36})\/content$/i);
+		if (!match || link.origin !== location.origin || link.dataset.checkedFile === match[1]) return;
+		link.dataset.checkedFile = match[1];
+		try {
+			const {meta} = await readFile(match[1]);
+			if (!link.isConnected || meta?.generated_by !== 'qwen_chat' || !/\.(pptx|xlsx|docx)$/i.test(meta.name)) return;
+			link.classList.add('htmp-office');
+			link.dataset.ext = meta.name.split('.').pop().toUpperCase();
+			if (uuid.test(meta.preview_id)) {
+				const button = document.createElement('button');
+				button.className = 'htmp-view';
+				button.textContent = meta.slide_count ? 'Xem trước · ' + meta.slide_count + ' slide' : 'Xem trước';
+				if (meta.version) button.textContent += ' · v' + meta.version;
+				button.onclick = () => preview(meta, link);
+				link.after(button);
+			}
+		} catch { /* Preserve ordinary links on shared or expired sessions. */ }
+	}
+	const scan = () => document.querySelectorAll(selector).forEach(enhance);
+	let timer;
+	new MutationObserver(() => {
+		clearTimeout(timer);
+		timer = setTimeout(scan, 300);
+	}).observe(document.body, {childList:true, subtree:true});
+	scan();
+})();

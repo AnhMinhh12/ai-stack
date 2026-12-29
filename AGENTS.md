@@ -1,5 +1,9 @@
 # Hướng dẫn làm việc với repo chatbot HTMP
 
+> 29/12/2026 — Với Office chạy thêm tests.test_qwen_office_versions trên host và container. Giữ kiểm tra chủ tệp, link trong hội thoại, tính bất biến bản cũ và số liệu liên kết. [Bằng chứng](docs/evidence/QWEN-OFFICE-V2-20261229/README.md).
+
+> 29/12/2026 — Skill Office của Qwen nằm trong qwen_chat/office, tách khỏi skill Codex. Khi thay đổi chạy tests.test_qwen_office cả trong container và kiểm tra [mẫu Office](docs/evidence/QWEN-OFFICE-20261229/README.md).
+
 > Rà soát ngày 28/12/2026.
 
 Đọc [README.md](README.md) để nắm kiến trúc và [RUNBOOK.md](RUNBOOK.md) khi công việc liên quan vận hành. Với thay đổi ERP/MES, xem [quy trình kiểm tra](docs/ERP_CHANGE_CHECKLIST.md). Khi sửa, giới hạn phạm vi theo model, profile và đường xử lý đã xác định.

@@ -207,3 +207,46 @@ class Context(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(g2.repeated)
         g2.observe("run_code", {"ok": True})
         self.assertTrue(g2.repeated)
+
+class DeckProgressTests(unittest.TestCase):
+    def test_intermediate_images_do_not_finish_deck(self):
+        from qwen_chat.tool_selection import presentation_requested
+        messages = [{"role": "user", "content": q} for q in ("tạo 15 slide", "sinh động hơn", "làm đi")]
+        self.assertTrue(presentation_requested(messages))
+        self.assertFalse(presentation_requested(messages + [{"role":"user", "content":"xuất Excel"}]))
+        guard = ToolGuard(expect_deck=True)
+        for filename in ("chart.png", "slides.pptx"):
+            guard.observe("run_code", {"ok":True, "outputs":[{"filename":filename}]})
+            self.assertEqual(guard.repeated, filename.endswith("pptx"))
+
+    def test_requested_total_and_real_slide_parts(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+        from qwen_chat.reports import verified_slide_count
+        from qwen_chat.tool_selection import requested_slide_count, deck_layout_hint
+        def ask(*queries):
+            return requested_slide_count([dict(role="user", content=q) for q in queries])
+        self.assertEqual(ask("tạo 15 slide", "sinh động hơn", "làm đi"), 15)
+        self.assertEqual(ask("tạo 15 slide", "rút xuống 8 slides"), 8)
+        self.assertIsNone(ask("tạo 10–15 slide"))
+        self.assertIsNone(ask("tạo 15 slide", "xuất Excel"))
+        self.assertIn("10 phần tử sections", deck_layout_hint(15))
+        stream = BytesIO()
+        with ZipFile(stream, "w") as archive:
+            for n in range(1, 23):
+                archive.writestr(f"ppt/slides/slide{n}.xml", "")
+            archive.writestr("ppt/slides/_rels/slide1.xml.rels", "")
+        self.assertEqual(verified_slide_count(stream.getvalue()), 22)
+        with self.assertRaisesRegex(ValueError, "giảm 7"):
+            verified_slide_count(stream.getvalue(), 15)
+
+    def test_chart_and_text_share_one_page_only_when_needed(self):
+        import importlib.util
+        if not importlib.util.find_spec("pptx"):
+            self.skipTest("requires python-pptx")
+        from qwen_chat.reports import build_report_bytes, verified_slide_count
+        kwargs = dict(fmt="pptx", sections=[{"heading":"Dự báo", "bullets":["Theo tháng"]}],
+                      charts=[{"title":"Sản lượng", "labels":["T1","T2"], "values":[10,20], "after_section":1}])
+        for target in (2, 3):
+            data, _, _ = build_report_bytes(expected_slides=target, **kwargs)
+            self.assertEqual(verified_slide_count(data), target)

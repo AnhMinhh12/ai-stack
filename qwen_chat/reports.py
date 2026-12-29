@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import datetime as _dt
 import hashlib
@@ -11,10 +12,13 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import uuid
 from pathlib import Path
 from typing import Any
+
+from qwen_chat.office.themes import LOGO, THEMES, palette
 
 log = logging.getLogger(__name__)
 
@@ -195,6 +199,7 @@ def _normalize_charts(charts: Any) -> list[dict[str, Any]]:
             continue
         out.append(
             {
+                "after_section": item.get("after_section"),
                 "chart_type": str(item.get("chart_type") or "bar").strip().lower(),
                 "title": str(item.get("title") or "Biểu đồ").strip(),
                 "labels": labels,
@@ -288,6 +293,8 @@ def _build_xlsx(
     sections: list[dict],
     tables: list[dict],
     *,
+    layout: dict | None = None,
+    theme: str = "executive",
     subtitle: str = "",
     kpis: list[dict[str, str]] | None = None,
     charts: list[dict[str, Any]] | None = None,
@@ -297,25 +304,26 @@ def _build_xlsx(
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
 
+    primary, accent, callout = palette(theme)
     wb = openpyxl.Workbook()
-    primary_fill = PatternFill(start_color=_HEX_PRIMARY, end_color=_HEX_PRIMARY, fill_type="solid")
+    primary_fill = PatternFill(start_color=primary, end_color=primary, fill_type="solid")
     zebra_fill = PatternFill(start_color=_HEX_ZEBRA, end_color=_HEX_ZEBRA, fill_type="solid")
-    callout_fill = PatternFill(start_color=_HEX_CALLOUT_BG, end_color=_HEX_CALLOUT_BG, fill_type="solid")
+    callout_fill = PatternFill(start_color=callout, end_color=callout, fill_type="solid")
     total_fill = PatternFill(start_color=_HEX_TOTAL_BG, end_color=_HEX_TOTAL_BG, fill_type="solid")
 
     banner_font = Font(name="Arial", size=14, bold=True, color="FFFFFF")
     header_font = Font(name="Arial", size=10, bold=True, color="FFFFFF")
-    sub_font = Font(name="Arial", size=11, bold=True, color=_HEX_PRIMARY)
+    sub_font = Font(name="Arial", size=11, bold=True, color=primary)
     body_font = Font(name="Arial", size=10, color=_HEX_TEXT)
     bold_font = Font(name="Arial", size=10, bold=True, color=_HEX_TEXT)
     muted_font = Font(name="Arial", size=9, italic=True, color=_HEX_MUTED)
     kpi_label_font = Font(name="Arial", size=9, bold=True, color=_HEX_MUTED)
-    kpi_val_font = Font(name="Arial", size=14, bold=True, color=_HEX_PRIMARY)
+    kpi_val_font = Font(name="Arial", size=14, bold=True, color=primary)
     kpi_delta_font = Font(name="Arial", size=9, bold=True, color="059669")
 
     thin = Side(border_style="thin", color=_HEX_BORDER)
-    accent_side = Side(border_style="medium", color=_HEX_ACCENT)
-    top_total = Side(border_style="medium", color=_HEX_PRIMARY)
+    accent_side = Side(border_style="medium", color=accent)
+    top_total = Side(border_style="medium", color=primary)
     cell_border = Border(left=thin, right=thin, top=thin, bottom=thin)
     kpi_border = Border(left=accent_side, right=thin, top=thin, bottom=thin)
     total_border = Border(left=thin, right=thin, top=top_total, bottom=top_total)
@@ -328,6 +336,9 @@ def _build_xlsx(
                 if val is not None and not str(val).startswith("="):
                     max_len = max(max_len, min(46, len(str(val)) + 4))
             ws.column_dimensions[get_column_letter(col_idx)].width = max_len
+
+    generated_formulas = set()
+    table_locations = []
 
     def _write_styled_table(ws, start_row: int, tbl: dict[str, Any], *, add_chart: bool = True) -> int:
         r = start_row
@@ -349,6 +360,10 @@ def _build_xlsx(
         r += 1
 
         data_start = r
+        table_locations.append((ws.title, data_start))
+        if layout is not None:
+            layout[ws.title] = dict(path=f"tables.{next(i for i,t in enumerate(tables,1) if t is tbl)}",
+                                    first_data_row=data_start, header_row=header_row)
         col_parsed: list[list[tuple[Any, str | None]]] = [[] for _ in range(col_count)]
         has_existing_total = False
         for row_idx, row_vals in enumerate(tbl["rows"]):
@@ -400,6 +415,7 @@ def _build_xlsx(
                     elif c_idx in sum_cols:
                         col_ltr = get_column_letter(c_idx)
                         cell.value = f"=SUM({col_ltr}{data_start}:{col_ltr}{data_end})"
+                        generated_formulas.add(cell)
                         sample_fmt = next((f for _, f in col_parsed[c_idx - 1] if f), "#,##0")
                         cell.number_format = sample_fmt
                         cell.alignment = Alignment(horizontal="right", vertical="center")
@@ -504,7 +520,7 @@ def _build_xlsx(
         _auto_fit(ws_main)
         used_names = {ws_main.title}
         for idx, tbl in enumerate(tables, start=1):
-            raw_name = re.sub(r"[\[\]:*?/\\]", "_", tbl["title"] or f"Bang_{idx}")[:28] or f"Bang_{idx}"
+            raw_name = re.sub(r"[\[\]:*?/\\]", "_", tbl["title"] or f"Bang_{idx}")[:28].strip() or f"Bang_{idx}"
             sname = raw_name
             suffix = 2
             while sname in used_names:
@@ -515,23 +531,41 @@ def _build_xlsx(
             _write_styled_table(ws, 1, tbl, add_chart=True)
             _auto_fit(ws)
 
-    # Embed any explicit Matplotlib PNG charts on a dedicated sheet
-    embedded_charts = _render_embedded_charts(charts or [])
-    if embedded_charts:
-        from openpyxl.drawing.image import Image as XLImage
-
-        ws_ch = wb.create_sheet(title="Bieu_do")
-        ws_ch.views.sheetView[0].showGridLines = False
-        anchor_row = 2
-        for ch_title, png_bytes in embedded_charts:
-            ws_ch.cell(row=anchor_row - 1, column=1, value=ch_title).font = sub_font
-            xl_img = XLImage(io.BytesIO(png_bytes))
-            xl_img.width = 760
-            xl_img.height = 440
-            ws_ch.add_image(xl_img, f"A{anchor_row}")
-            anchor_row += 25
+    if theme == "htmp":
+        from openpyxl.drawing.image import Image as ExcelImage
+        badge = ExcelImage(str(LOGO))
+        badge.width = badge.height = 46
+        ws_main.add_image(badge, f"{get_column_letter(banner_span + 1)}1")
+    if charts:
+        from qwen_chat.office.charts import add_sheet_charts
+        from qwen_chat.office.metrics import chart_links
+        references = {}
+        links = chart_links({"charts":charts, "tables":tables})
+        for ci,(ti,groups) in links.items():
+            if len(table_locations) != len(tables):
+                break
+            sheet_name, first = table_locations[ti]
+            from openpyxl.utils.cell import quote_sheetname
+            for si, group in enumerate(groups):
+                for li,(row,col) in enumerate(group):
+                    references[ci,si,li] = f"={quote_sheetname(sheet_name)}!{get_column_letter(col+1)}{first+row}"
+        generated_formulas.update(add_sheet_charts(wb, charts, references))
 
     buf = io.BytesIO()
+    for sheet in wb:
+        sheet.sheet_view.showGridLines = False
+        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+        sheet.page_setup.fitToWidth = 1
+        sheet.page_setup.fitToHeight = 0
+        sheet.page_setup.orientation = "landscape" if sheet.max_column > 6 or sheet._charts else "portrait"
+        if sheet.freeze_panes:
+            header = int(sheet.freeze_panes[1:]) - 1
+            sheet.print_title_rows = f"{header}:{header}"
+        # Text received through the report tool is data. Only backend expressions execute.
+        for row in sheet.iter_rows():
+            for cell in row:
+                if cell.data_type == "f" and cell not in generated_formulas:
+                    cell.data_type = "s"
     wb.save(buf)
     return buf.getvalue()
 
@@ -609,6 +643,7 @@ def _build_docx(
     sections: list[dict],
     tables: list[dict],
     *,
+    theme: str = "executive",
     subtitle: str = "",
     kpis: list[dict[str, str]] | None = None,
     charts: list[dict[str, Any]] | None = None,
@@ -620,8 +655,11 @@ def _build_docx(
     from docx.oxml.ns import nsdecls
     from docx.shared import Inches, Pt, RGBColor
 
+    primary, accent, callout = palette(theme)
     doc = docx.Document()
     for section in doc.sections:
+        section.page_width = Inches(210 / 25.4)
+        section.page_height = Inches(297 / 25.4)
         section.top_margin = Inches(0.75)
         section.bottom_margin = Inches(0.75)
         section.left_margin = Inches(0.8)
@@ -629,6 +667,9 @@ def _build_docx(
         # Subtle running header & footer
         hdr_p = section.header.paragraphs[0]
         hdr_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        if theme == "htmp":
+            hdr_p.add_run().add_picture(str(LOGO), width=Inches(.36))
+            hdr_p.add_run("   ")
         hdr_r = hdr_p.add_run(title[:70])
         hdr_r.font.name = "DejaVu Sans"
         hdr_r.font.size = Pt(8.5)
@@ -640,6 +681,7 @@ def _build_docx(
 
     normal_style = doc.styles["Normal"]
     normal_style.font.name = "DejaVu Sans"
+    normal_style.paragraph_format.widow_control = True
     normal_style.font.size = Pt(10.5)
     normal_style.font.color.rgb = RGBColor(0x1E, 0x29, 0x3B)
     normal_style.paragraph_format.space_after = Pt(5)
@@ -653,10 +695,10 @@ def _build_docx(
     r_title.bold = True
     r_title.font.name = "DejaVu Sans"
     r_title.font.size = Pt(18)
-    r_title.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+    r_title.font.color.rgb = RGBColor.from_string(primary)
     p_title._p.get_or_add_pPr().append(
         parse_xml(
-            f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="16" w:space="6" w:color="{_HEX_ACCENT}"/></w:pBdr>'
+            f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="16" w:space="6" w:color="{accent}"/></w:pBdr>'
         )
     )
 
@@ -676,12 +718,12 @@ def _build_docx(
         kpi_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
         for idx, kpi in enumerate(kpis):
             cell = kpi_tbl.rows[0].cells[idx]
-            _set_docx_cell_shading(cell, _HEX_CALLOUT_BG)
+            _set_docx_cell_shading(cell, callout)
             _set_docx_cell_margins(cell, top=110, bottom=110, left=140, right=120)
             cell._tc.get_or_add_tcPr().append(
                 parse_xml(
                     f'<w:tcBorders {nsdecls("w")}>'
-                    f'<w:top w:val="single" w:sz="12" w:space="0" w:color="{_HEX_PRIMARY}"/>'
+                    f'<w:top w:val="single" w:sz="12" w:space="0" w:color="{primary}"/>'
                     f'<w:left w:val="single" w:sz="4" w:space="0" w:color="FFFFFF"/>'
                     f'<w:right w:val="single" w:sz="4" w:space="0" w:color="FFFFFF"/>'
                     f'<w:bottom w:val="single" w:sz="4" w:space="0" w:color="{_HEX_BORDER}"/>'
@@ -700,7 +742,7 @@ def _build_docx(
             rv = p2.add_run(kpi["value"])
             rv.bold = True
             rv.font.size = Pt(13)
-            rv.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+            rv.font.color.rgb = RGBColor.from_string(primary)
 
             if kpi.get("delta"):
                 p3 = cell.add_paragraph()
@@ -717,12 +759,12 @@ def _build_docx(
         box = doc.add_table(rows=1, cols=1)
         box.alignment = WD_TABLE_ALIGNMENT.CENTER
         cell = box.rows[0].cells[0]
-        _set_docx_cell_shading(cell, _HEX_CALLOUT_BG)
+        _set_docx_cell_shading(cell, callout)
         _set_docx_cell_margins(cell, top=120, bottom=120, left=180, right=150)
         cell._tc.get_or_add_tcPr().append(
             parse_xml(
                 f'<w:tcBorders {nsdecls("w")}>'
-                f'<w:left w:val="single" w:sz="24" w:space="0" w:color="{_HEX_PRIMARY}"/>'
+                f'<w:left w:val="single" w:sz="24" w:space="0" w:color="{primary}"/>'
                 f'<w:top w:val="none"/><w:right w:val="none"/><w:bottom w:val="none"/>'
                 f"</w:tcBorders>"
             )
@@ -732,21 +774,21 @@ def _build_docx(
         rh = p_h.add_run("Tóm tắt điều hành")
         rh.bold = True
         rh.font.size = Pt(10.5)
-        rh.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+        rh.font.color.rgb = RGBColor.from_string(primary)
         p_b = cell.add_paragraph(summary)
         p_b.paragraph_format.space_after = Pt(0)
         doc.add_paragraph().paragraph_format.space_after = Pt(4)
 
     for sec in sections:
         if sec["heading"]:
-            p_sec = doc.add_paragraph()
+            p_sec = doc.add_paragraph(style="Heading 1")
             p_sec.paragraph_format.space_before = Pt(10)
             p_sec.paragraph_format.space_after = Pt(4)
             p_sec.paragraph_format.keep_with_next = True
             rs = p_sec.add_run(sec["heading"])
             rs.bold = True
             rs.font.size = Pt(12.5)
-            rs.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+            rs.font.color.rgb = RGBColor.from_string(primary)
         for para in sec["paragraphs"]:
             doc.add_paragraph(para)
         for bul in sec["bullets"]:
@@ -763,14 +805,14 @@ def _build_docx(
 
     for tbl in tables:
         if tbl["title"]:
-            p_tbl = doc.add_paragraph()
+            p_tbl = doc.add_paragraph(style="Caption")
             p_tbl.paragraph_format.space_before = Pt(10)
             p_tbl.paragraph_format.space_after = Pt(4)
             p_tbl.paragraph_format.keep_with_next = True
             rt = p_tbl.add_run(tbl["title"])
             rt.bold = True
             rt.font.size = Pt(11.5)
-            rt.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+            rt.font.color.rgb = RGBColor.from_string(primary)
         col_count = max(len(tbl["headers"]), max((len(r) for r in tbl["rows"]), default=0))
         if col_count == 0:
             continue
@@ -782,7 +824,7 @@ def _build_docx(
         hdr_cells = dtbl.rows[0].cells
         for idx in range(col_count):
             cell = hdr_cells[idx]
-            _set_docx_cell_shading(cell, _HEX_PRIMARY)
+            _set_docx_cell_shading(cell, primary)
             _set_docx_cell_margins(cell, top=100, bottom=100, left=110, right=110)
             p = cell.paragraphs[0]
             p.paragraph_format.space_after = Pt(0)
@@ -820,7 +862,7 @@ def _build_docx(
 # ---------------------------------------------------------------------------
 # PDF (.pdf) — LibreOffice headless conversion from styled DOCX, fpdf2 fallback
 # ---------------------------------------------------------------------------
-def _docx_bytes_to_pdf_via_libreoffice(docx_bytes: bytes) -> bytes | None:
+def _docx_bytes_to_pdf_via_libreoffice(docx_bytes: bytes, extension="docx") -> bytes | None:
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice:
         return None
@@ -829,7 +871,7 @@ def _docx_bytes_to_pdf_via_libreoffice(docx_bytes: bytes) -> bytes | None:
     try:
         with tempfile.TemporaryDirectory(prefix="qwen_pdf_") as tmpdir:
             tmp = Path(tmpdir)
-            in_path = tmp / "report.docx"
+            in_path = tmp / f"report.{extension}"
             profile_dir = tmp / "lo_profile"
             in_path.write_bytes(docx_bytes)
             proc = subprocess.run(
@@ -989,8 +1031,11 @@ def _build_pptx(
     sections: list[dict],
     tables: list[dict],
     *,
+    layout: dict | None = None,
+    theme: str = "executive",
     subtitle: str = "",
     kpis: list[dict[str, str]] | None = None,
+    expected_slides: int | None = None,
     charts: list[dict[str, Any]] | None = None,
 ) -> bytes:
     from pptx import Presentation
@@ -999,12 +1044,10 @@ def _build_pptx(
     from pptx.enum.text import PP_ALIGN
     from pptx.util import Inches, Pt
 
-    NAVY = RGBColor(0x1E, 0x3A, 0x8A)
-    SKY = RGBColor(0x0E, 0xA5, 0xE9)
+    NAVY, SKY, CALLOUT = map(RGBColor.from_string, palette(theme))
     DARK = RGBColor(0x1E, 0x29, 0x3B)
     MUTED = RGBColor(0x64, 0x74, 0x8B)
     LIGHT_BG = RGBColor(0xF8, 0xFA, 0xFC)
-    CALLOUT = RGBColor(0xEF, 0xF6, 0xFF)
     WHITE = RGBColor(0xFF, 0xFF, 0xFF)
     GREEN = RGBColor(0x05, 0x96, 0x69)
     RED = RGBColor(0xDC, 0x26, 0x26)
@@ -1014,6 +1057,9 @@ def _build_pptx(
     prs.slide_height = Inches(7.5)
     blank_layout = prs.slide_layouts[6]
     slide_no = 0
+    paths = layout if layout is not None else {}
+    paths["1"] = ["title", "subtitle"]
+    chart_paths = {id(c): f"charts.{i}" for i,c in enumerate(charts or [],1)}
 
     def _add_chrome(slide, heading_text: str) -> None:
         nonlocal slide_no
@@ -1021,7 +1067,7 @@ def _build_pptx(
         # Top accent bar
         bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(0.14))
         bar.fill.solid()
-        bar.fill.fore_color.rgb = NAVY
+        bar.fill.fore_color.rgb = SKY
         bar.line.fill.background()
 
         tb = slide.shapes.add_textbox(Inches(0.65), Inches(0.35), Inches(12.0), Inches(0.65))
@@ -1030,7 +1076,7 @@ def _build_pptx(
         p = tf.paragraphs[0]
         p.text = heading_text
         p.font.name = "DejaVu Sans"
-        p.font.size = Pt(24)
+        p.font.size = Pt(23 if len(heading_text) < 56 else 17)
         p.font.bold = True
         p.font.color.rgb = NAVY
 
@@ -1042,6 +1088,8 @@ def _build_pptx(
         ft = slide.shapes.add_textbox(Inches(0.65), Inches(7.05), Inches(12.0), Inches(0.3))
         fp = ft.text_frame.paragraphs[0]
         fp.alignment = PP_ALIGN.RIGHT
+        if theme == "htmp":
+            slide.shapes.add_picture(str(LOGO), Inches(.65), Inches(6.96), width=Inches(.43))
         fp.text = f"{title[:50]}  |  {slide_no}"
         fp.font.name = "DejaVu Sans"
         fp.font.size = Pt(9.5)
@@ -1050,6 +1098,17 @@ def _build_pptx(
     # 1. Cover slide
     cover = prs.slides.add_slide(blank_layout)
     slide_no += 1
+    cover.background.fill.solid()
+    cover.background.fill.fore_color.rgb = NAVY
+    if theme in {"minimal", "htmp"}:
+        cover.background.fill.fore_color.rgb = WHITE
+    if theme == "industrial":
+        band = cover.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, Inches(5.85), prs.slide_width, Inches(.08))
+        band.fill.solid()
+        band.fill.fore_color.rgb = RGBColor.from_string("F1AD62")
+        band.line.fill.background()
+    if theme == "htmp":
+        cover.shapes.add_picture(str(LOGO), Inches(10.95), Inches(.3), width=Inches(1.42))
     left_panel = cover.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(0.55), Inches(7.5))
     left_panel.fill.solid()
     left_panel.fill.fore_color.rgb = NAVY
@@ -1066,9 +1125,9 @@ def _build_pptx(
     pt = tf_t.paragraphs[0]
     pt.text = title
     pt.font.name = "DejaVu Sans"
-    pt.font.size = Pt(36)
+    pt.font.size = Pt(34 if len(title) < 70 else 25)
     pt.font.bold = True
-    pt.font.color.rgb = NAVY
+    pt.font.color.rgb = NAVY if theme in {"htmp", "minimal"} else WHITE
 
     sub_text = subtitle or summary or f"Ngày lập: {_dt.datetime.now().strftime('%d/%m/%Y')}"
     tb_sub = cover.shapes.add_textbox(Inches(1.25), Inches(3.85), Inches(10.5), Inches(1.6))
@@ -1078,33 +1137,36 @@ def _build_pptx(
     ps.text = sub_text[:300]
     ps.font.name = "DejaVu Sans"
     ps.font.size = Pt(17)
-    ps.font.color.rgb = DARK
+    ps.font.color.rgb = DARK if theme in {"htmp", "minimal"} else CALLOUT
 
     tb_date = cover.shapes.add_textbox(Inches(1.25), Inches(6.55), Inches(8.0), Inches(0.4))
     pd_p = tb_date.text_frame.paragraphs[0]
     pd_p.text = f"Ngày lập: {_dt.datetime.now().strftime('%d/%m/%Y %H:%M')}"
     pd_p.font.name = "DejaVu Sans"
     pd_p.font.size = Pt(11)
-    pd_p.font.color.rgb = MUTED
+    pd_p.font.color.rgb = DARK if theme in {"htmp", "minimal"} else CALLOUT
 
     # 2. KPI + Executive Summary slide (if provided)
     if kpis:
         s_kpi = prs.slides.add_slide(blank_layout)
         _add_chrome(s_kpi, "Tổng quan chỉ số chính")
-        n = min(len(kpis), 4)
+        paths[str(slide_no)] = ["kpis","summary"]
+        n = len(kpis)
+        columns = 3 if n > 4 else n
         gap = 0.3
         total_w = 12.0
-        card_w = (total_w - gap * (n - 1)) / n
+        card_w = (total_w - gap * (columns - 1)) / columns
         for idx, kpi in enumerate(kpis[:n]):
-            x = 0.65 + idx * (card_w + gap)
+            x = 0.65 + (idx % columns) * (card_w + gap)
+            y = 1.35 + (idx // columns) * 1.8 if n > 4 else 1.55
             card = s_kpi.shapes.add_shape(
-                MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(1.55), Inches(card_w), Inches(2.1)
+                MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(card_w), Inches(1.65 if n > 4 else 2.1)
             )
             card.fill.solid()
             card.fill.fore_color.rgb = CALLOUT
             card.line.color.rgb = SKY
 
-            tb_c = s_kpi.shapes.add_textbox(Inches(x + 0.2), Inches(1.75), Inches(card_w - 0.4), Inches(1.75))
+            tb_c = s_kpi.shapes.add_textbox(Inches(x + 0.2), Inches(y + .08), Inches(card_w - 0.4), Inches(1.5))
             tf_c = tb_c.text_frame
             tf_c.word_wrap = True
             p1 = tf_c.paragraphs[0]
@@ -1118,7 +1180,7 @@ def _build_pptx(
             p2.text = kpi["value"]
             p2.space_before = Pt(8)
             p2.font.name = "DejaVu Sans"
-            p2.font.size = Pt(26)
+            p2.font.size = Pt(19 if n > 4 or len(kpi["value"]) > 10 else 26)
             p2.font.bold = True
             p2.font.color.rgb = NAVY
 
@@ -1133,55 +1195,126 @@ def _build_pptx(
 
         if summary:
             sum_box = s_kpi.shapes.add_shape(
-                MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.65), Inches(4.05), Inches(12.0), Inches(2.4)
+                MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.65), Inches(5 if n > 4 else 4.05), Inches(12.0), Inches(1.8 if n > 4 else 2.4)
             )
             sum_box.fill.solid()
             sum_box.fill.fore_color.rgb = LIGHT_BG
             sum_box.line.color.rgb = RGBColor(0xCB, 0xD5, 0xE1)
-            tb_sm = s_kpi.shapes.add_textbox(Inches(0.95), Inches(4.25), Inches(11.4), Inches(2.0))
+            tb_sm = s_kpi.shapes.add_textbox(Inches(0.95), Inches(5.1 if n > 4 else 4.25), Inches(11.4), Inches(1.6 if n > 4 else 2.0))
             tf_sm = tb_sm.text_frame
             tf_sm.word_wrap = True
             p_sm = tf_sm.paragraphs[0]
             p_sm.text = summary[:650]
             p_sm.font.name = "DejaVu Sans"
-            p_sm.font.size = Pt(15)
+            p_sm.font.size = Pt(13 if n > 4 else 15)
             p_sm.font.color.rgb = DARK
 
-    # 3. Content sections
-    for sec in sections:
+    from qwen_chat.office.charts import place_chart
+
+    def add_chart(chart):
+        slide = prs.slides.add_slide(blank_layout)
+        _add_chrome(slide, chart["title"])
+        paths[str(slide_no)] = [chart_paths[id(chart)]]
+        place_chart(slide, chart, theme=theme)
+
+    planned = slide_no + len(sections) + len(tables) + len(charts or [])
+    merges = max(0, planned - expected_slides) if expected_slides else 0
+    grouped = {}
+    related = set()
+    for chart in charts or []:
+        pos = chart.get("after_section")
+        if not isinstance(pos, int) or not 1 <= pos <= len(sections):
+            pos = len(sections)
+        else:
+            related.add(pos)
+        grouped.setdefault(pos, []).append(chart)
+
+    for index, sec in enumerate(sections, 1):
         slide = prs.slides.add_slide(blank_layout)
         _add_chrome(slide, sec["heading"] or title)
-        tb = slide.shapes.add_textbox(Inches(0.75), Inches(1.4), Inches(11.8), Inches(5.3))
-        tf = tb.text_frame
-        tf.word_wrap = True
-        first = True
-        for para in sec["paragraphs"]:
-            p = tf.paragraphs[0] if first else tf.add_paragraph()
-            p.text = para
-            p.space_after = Pt(10)
-            p.font.name = "DejaVu Sans"
-            p.font.size = Pt(16)
-            p.font.color.rgb = DARK
-            first = False
-        for bul in sec["bullets"]:
-            p = tf.paragraphs[0] if first else tf.add_paragraph()
-            p.text = f"▸  {bul}"
-            p.space_after = Pt(8)
-            p.font.name = "DejaVu Sans"
-            p.font.size = Pt(15.5)
-            p.font.color.rgb = DARK
-            first = False
+        paths[str(slide_no)] = [f"sections.{index}"]
+        items = sec["paragraphs"] + sec["bullets"]
+        if merges and index in related and 1 <= len(items) <= 3 and sum(map(len, items)) <= 200:
+            chart = next(c for c in grouped[index] if c.get("after_section") == index)
+            grouped[index].remove(chart)
+            paths[str(slide_no)].append(chart_paths[id(chart)])
+            place_chart(slide, chart, beside_text=True, theme=theme)
+            note = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(8), Inches(1.45), Inches(4.7), Inches(5.2))
+            note.fill.solid()
+            note.fill.fore_color.rgb = CALLOUT
+            note.line.fill.background()
+            frame = note.text_frame
+            frame.word_wrap = True
+            frame.margin_left = frame.margin_right = Inches(.25)
+            frame.text = "\n".join(items)
+            for i, para in enumerate(frame.paragraphs):
+                para.font.name = "DejaVu Sans"
+                para.font.size = Pt(14)
+                para.font.bold = i == 0
+                para.font.color.rgb = SKY if i == 0 else NAVY
+                para.space_after = Pt(10)
+            merges -= 1
+        elif len(items) == 2 and index % 2 and max(map(len, items)) <= 105:
+            for i, item in enumerate(items):
+                card = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(.65 + i * 6.15),
+                                              Inches(1.6), Inches(5.85), Inches(4.7))
+                card.fill.solid()
+                card.fill.fore_color.rgb = NAVY if i == 0 else CALLOUT
+                card.line.fill.background()
+                frame = card.text_frame
+                frame.word_wrap = True
+                frame.margin_left = frame.margin_right = Inches(.4)
+                frame.text = f"0{i+1}\n{item}"
+                for j, para in enumerate(frame.paragraphs):
+                    para.alignment = PP_ALIGN.LEFT
+                    para.font.name = "DejaVu Sans"
+                    para.font.size = Pt(30 if j == 0 else 18)
+                    para.font.bold = j == 0
+                    para.font.color.rgb = (WHITE if i == 0 else NAVY) if j else (RGBColor(76,218,205) if not i else SKY)
+                    para.space_after = Pt(14)
+        elif 1 <= len(items) <= 5 and max(map(len, items)) <= (155 if len(items) <= 3 else 105):
+            height = min(2.1, 5.1 / len(items))
+            for idx, item in enumerate(items):
+                y = 1.45 + idx * height
+                for x, width, label, bg, fg in (
+                    (0.65, 1.1, f"{idx+1:02}", SKY if idx == 0 else NAVY, WHITE),
+                    (1.75, 10.9, "  " + item, CALLOUT if idx == 0 else LIGHT_BG, DARK),
+                ):
+                    box = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y),
+                                                 Inches(width), Inches(height - 0.12))
+                    box.fill.solid()
+                    box.fill.fore_color.rgb = bg
+                    box.line.fill.background()
+                    box.text_frame.word_wrap = True
+                    para = box.text_frame.paragraphs[0]
+                    para.alignment = PP_ALIGN.CENTER if x < 1 else PP_ALIGN.LEFT
+                    para.text = label
+                    para.font.name = "DejaVu Sans"
+                    para.font.size = Pt(16 if len(label) < 70 else 14)
+                    para.font.bold = idx == 0 or x < 1
+                    para.font.color.rgb = fg
+        else:
+            frame = slide.shapes.add_textbox(Inches(.75), Inches(1.4), Inches(11.8), Inches(5.3)).text_frame
+            frame.word_wrap = True
+            frame.text = "\n".join(sec["paragraphs"] + ["• " + b for b in sec["bullets"]])
+            for para in frame.paragraphs:
+                para.font.name = "DejaVu Sans"
+                para.font.size = Pt(15)
+                para.font.color.rgb = DARK
+                para.space_after = Pt(8)
+            from pptx.enum.text import MSO_AUTO_SIZE
+            frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
 
-    # 4. Embedded chart slides
-    for ch_title, png_bytes in _render_embedded_charts(charts or []):
-        slide = prs.slides.add_slide(blank_layout)
-        _add_chrome(slide, ch_title)
-        slide.shapes.add_picture(io.BytesIO(png_bytes), Inches(1.25), Inches(1.35), width=Inches(10.8))
+        for chart in grouped.get(index, []):
+            add_chart(chart)
+    for chart in grouped.get(0, []):
+        add_chart(chart)
 
     # 5. Table slides
-    for tbl in tables:
+    for index, tbl in enumerate(tables,1):
         slide = prs.slides.add_slide(blank_layout)
         _add_chrome(slide, tbl["title"] or title)
+        paths[str(slide_no)] = [f"tables.{index}"]
         rows_to_show = tbl["rows"][:12]
         col_count = max(len(tbl["headers"]), max((len(r) for r in rows_to_show), default=0))
         if col_count == 0:
@@ -1239,6 +1372,8 @@ def _build_csv(tables: list[dict], sections: list[dict]) -> bytes:
 
 def build_report_bytes(
     *,
+    layout: dict | None = None,
+    theme: str = "executive",
     filename: str | None = None,
     fmt: str | None = None,
     title: str = "Báo cáo tổng hợp",
@@ -1247,6 +1382,7 @@ def build_report_bytes(
     tables: list[dict[str, Any]] | None = None,
     subtitle: str = "",
     kpis: list[dict[str, Any]] | None = None,
+    expected_slides: int | None = None,
     charts: list[dict[str, Any]] | None = None,
 ) -> tuple[bytes, str, str]:
     """Build report file bytes in memory. Returns (data, clean_filename, format)."""
@@ -1266,6 +1402,8 @@ def build_report_bytes(
             clean_summary,
             norm_sections,
             norm_tables,
+            layout=layout,
+            theme=theme,
             subtitle=clean_subtitle,
             kpis=norm_kpis,
             charts=norm_charts,
@@ -1276,6 +1414,7 @@ def build_report_bytes(
             clean_summary,
             norm_sections,
             norm_tables,
+            theme=theme,
             subtitle=clean_subtitle,
             kpis=norm_kpis,
             charts=norm_charts,
@@ -1296,9 +1435,12 @@ def build_report_bytes(
             clean_summary,
             norm_sections,
             norm_tables,
+            layout=layout,
+            theme=theme,
             subtitle=clean_subtitle,
             kpis=norm_kpis,
             charts=norm_charts,
+            expected_slides=expected_slides,
         )
     else:
         data = _build_csv(norm_tables, norm_sections)
@@ -1683,17 +1825,92 @@ def build_chart_png_bytes(
         )
 
 
+def _preview_payload(pdf: bytes):
+    try:
+        result = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).with_name("deck_preview.py"))],
+            input=pdf, capture_output=True, timeout=15, check=True,
+        )
+        return result.stdout, "json"
+    except (OSError, subprocess.SubprocessError):
+        log.warning("Using PDF viewer fallback")
+        return pdf, "pdf"
+
+
+def verified_slide_count(data, target=None):
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(data)) as deck:
+        count = sum(bool(re.fullmatch(r"ppt/slides/slide[0-9]+.xml", n)) for n in deck.namelist())
+    if target and count != target:
+        action = "giảm" if count > target else "tăng"
+        raise ValueError(
+            f"Đã dựng {count} slide, yêu cầu {target}. Chưa lưu file. "
+            f"Gọi lại generate_report_file ngay, {action} {abs(count-target)} mục sections "
+            "nếu giữ nguyên số biểu đồ, bảng và trang KPI. Gộp ý liên quan để giữ đủ nội dung."
+        )
+    return count
+
+
 async def save_generated_file_for_user(
     *,
     user_id: str,
     data: bytes,
     filename: str,
     fmt: str,
+    preview_office: bool = False,
+    revision: dict | None = None,
+    expected_slides: int | None = None,
 ) -> dict[str, Any]:
     """Persist generated bytes into Open WebUI UPLOAD_DIR and register ownership in Files table."""
     from open_webui.config import UPLOAD_DIR
     from open_webui.models.files import FileForm, Files
 
+    extra = {}
+    record_data = {"status": "completed"}
+    if revision:
+        record_data["office_source"] = {"plan":revision["plan"], "layout":revision["layout"]}
+        extra.update(version=revision["version"], parent_id=revision["parent_id"],
+                     theme=revision["plan"]["theme"], metric_checks=len(revision["checks"]))
+    # Only the report writer may request conversion, never sandbox outputs or uploads.
+    if preview_office and fmt in {"pptx", "docx", "xlsx"}:
+        if fmt == "pptx":
+            extra["slide_count"] = verified_slide_count(data, expected_slides)
+        try:
+            if fmt == "xlsx":
+                from qwen_chat.office.preview import workbook_preview
+                payload = await asyncio.to_thread(workbook_preview, data)
+                kind = "workbook"
+            else:
+                payload = await asyncio.to_thread(_docx_bytes_to_pdf_via_libreoffice, data, fmt)
+                if not payload or not payload.startswith(b"%PDF"):
+                    raise ValueError("Office conversion unavailable")
+                kind = "pdf"
+                if fmt == "pptx":
+                    payload, kind = await asyncio.to_thread(_preview_payload, payload)
+            suffix = "pdf" if kind == "pdf" else "json"
+            preview = await save_generated_file_for_user(
+                user_id=user_id, filename=Path(filename).stem + ".preview." + suffix, fmt=suffix, data=payload
+            )
+            extra.update(preview_format=kind, preview_id=preview["file_id"])
+        except Exception as exc:
+            log.warning("Office preview unavailable fmt=%s error=%s", fmt, type(exc).__name__)
+    if revision and extra.get("preview_id") and os.getenv("QWEN_OFFICE_VISION", "1").lower() not in {"0", "off", "false"}:
+        try:
+            from qwen_chat.office.review import review_pages
+            if fmt == "xlsx":
+                pdf = await asyncio.to_thread(_docx_bytes_to_pdf_via_libreoffice, data, fmt)
+            elif fmt == "docx":
+                pdf = payload
+            else:
+                pdf = None
+            if pdf:
+                images, image_type = await asyncio.to_thread(_preview_payload, pdf)
+            else:
+                images, image_type = payload, kind
+            if image_type == "json":
+                extra["visual_review"] = await review_pages(images)
+        except Exception as exc:
+            log.warning("Office review unavailable: %s", type(exc).__name__)
     file_id = str(uuid.uuid4())
     disk_name = f"{file_id}_{filename}"
     upload_root = Path(UPLOAD_DIR)
@@ -1710,16 +1927,20 @@ async def save_generated_file_for_user(
             hash=sha256,
             filename=filename,
             path=str(disk_path),
-            data={"status": "completed"},
+            data=record_data,
             meta={
                 "name": filename,
                 "content_type": mime,
                 "size": len(data),
                 "generated_by": "qwen_chat",
+                **extra,
             },
         ),
     )
-    saved_id = record.id if record else file_id
+    if not record:
+        disk_path.unlink(missing_ok=True)
+        raise RuntimeError("Không đăng ký được tệp")
+    saved_id = record.id
     url = f"/api/v1/files/{saved_id}/content"
     return {
         "ok": True,
@@ -1727,6 +1948,8 @@ async def save_generated_file_for_user(
         "filename": filename,
         "format": fmt,
         "size_bytes": len(data),
+        **{k:extra[k] for k in ("theme","version","metric_checks","visual_review") if k in extra},
+        **({"slide_count": extra["slide_count"]} if "slide_count" in extra else {}),
         "download_url": url,
         "markdown_link": f"[Tải {filename}]({url})",
         "markdown_image": f"![{Path(filename).stem}]({url})" if fmt == "png" else None,
@@ -1743,6 +1966,7 @@ GENERATE_REPORT_TOOL_SPEC: dict[str, Any] = {
     "parameters": {
         "type": "object",
         "properties": {
+            "theme": {"type": "string", "enum": list(THEMES), "description": "Mẫu Office: executive điều hành, industrial sản xuất, minimal tối giản, htmp có logo khi người dùng yêu cầu."},
             "filename": {"type": "string", "description": "Tên file mong muốn, ví dụ 'bao-cao-thang-12.xlsx', '.docx', '.pdf', '.pptx', '.csv'."},
             "format": {"type": "string", "enum": ["xlsx", "docx", "pdf", "pptx", "csv"], "description": "Định dạng file đầu ra."},
             "title": {"type": "string", "description": "Tiêu đề chính của báo cáo."},
@@ -1791,6 +2015,7 @@ GENERATE_REPORT_TOOL_SPEC: dict[str, Any] = {
                 "items": {
                     "type": "object",
                     "properties": {
+                        "after_section": {"type": "integer", "description": "PPTX: xen biểu đồ sau mục liên quan, tính từ 1."},
                         "chart_type": {"type": "string", "enum": ["bar", "barh", "line", "pie", "donut", "grouped_bar", "stacked_bar", "combo"]},
                         "title": {"type": "string"},
                         "labels": {"type": "array", "items": {"type": "string"}},

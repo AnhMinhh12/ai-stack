@@ -762,3 +762,73 @@ html.dark #auth-login-card::after {
 		font-size: 20px !important;
 	}
 }
+
+.markdown-prose a.htmp-office, .htmp-view {
+	display:inline-flex; align-items:center; gap:10px; max-width:100%;
+	padding:12px 16px; border:1px solid #8797a755; border-radius:14px;
+	font-weight:600; font-size:14px; text-decoration:none; overflow-wrap:anywhere;
+}
+.htmp-office::before {content:attr(data-ext); color:#c24121; font-size:11px; letter-spacing:.06em}
+.htmp-office[data-ext=XLSX]::before {color:#168158}
+.htmp-office[data-ext=DOCX]::before {color:#387be1}
+.htmp-view {margin:5px; color:#087b79; background:#e4f6f4}
+.htmp-deck {margin:auto 0 auto auto; width:min(72vw,1250px); height:100dvh; max-height:none; padding:0; background:white; color:#142939}
+.htmp-deck::backdrop {background:#12253738}
+.htmp-deck header {display:flex; gap:20px; padding:16px; align-items:center; height:66px}
+.htmp-deck strong {flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.htmp-deck a {color:#007875}
+.htmp-deck iframe {width:100%; height:calc(100% - 66px); border:0}
+.htmp-deck p {padding:20px}
+@media(max-width:800px){.htmp-deck {width:100vw; max-width:none}}
+.htmp-deck {overflow:hidden; border:0; box-shadow:0 0 32px #14293920}
+.htmp-deck header {border-bottom:1px solid #e4e8eb}
+.htmp-deck section {display:flex; height:calc(100% - 66px); background:#f4f6f8}
+.htmp-deck nav {display:flex; flex-direction:column; flex:0 0 clamp(135px,16vw,210px); gap:6px; padding:12px 8px; overflow:auto; background:white}
+.htmp-deck nav button {display:grid; grid-template-columns:22px 1fr; align-items:center; padding:9px 10px 9px 4px; font-size:12px; border-radius:12px}
+.htmp-deck nav img {width:100%; border-radius:5px; box-shadow:0 1px 6px #13273726}
+.htmp-deck nav [aria-current] {background:#def0ff; color:#005ca8}
+.htmp-deck nav [aria-current] img {outline:2px solid #0076db}
+.htmp-deck main {flex:1; min-width:0; display:grid; grid-template-rows:minmax(0,1fr) auto; padding:20px; gap:12px}
+.htmp-deck main img {width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 4px 12px #14293914); cursor:pointer}
+.htmp-deck footer {display:flex; align-items:center; justify-content:center; gap:14px; font-size:14px}
+.htmp-deck footer button,.htmp-deck header button {padding:6px 14px; background:white; border-radius:22px; border:1px solid #d9dfe4}
+.htmp-deck button:hover {background:#e6f3fa}
+.htmp-deck button:disabled {opacity:.4}
+.htmp-deck.presenting {width:100vw; max-width:none; background:#101720}
+.htmp-deck.presenting section {height:100%; background:transparent}
+.htmp-deck.presenting output {color:white}
+.htmp-deck.presenting :is(header,nav) {display:none}
+@media(max-width:650px){
+ .htmp-deck section {flex-direction:column-reverse}
+ .htmp-deck nav {flex-direction:row; flex-basis:104px}
+ .htmp-deck nav button {flex:0 0 128px}
+ .htmp-deck main {min-height:0; padding:9px}
+}
+.htmp-deck, .htmp-deck * {box-sizing:border-box}
+.htmp-deck {font:14px/1.45 system-ui,sans-serif}
+.htmp-deck :is(a,button) {cursor:pointer; text-decoration:none}
+.htmp-deck button {font:inherit; border:none; background:transparent; color:inherit}
+.htmp-deck footer button,.htmp-deck header button {background:white; border:1px solid #d9dfe4}
+.htmp-deck header strong {overflow:hidden; text-overflow:ellipsis}
+.htmp-deck nav button {font-size:12px}
+.htmp-workbook {display:flex; flex-direction:column; height:calc(100% - 66px)}
+.htmp-workbook .sheet-tabs {display:flex; gap:6px; padding:10px; overflow-x:auto; flex-shrink:0}
+.htmp-workbook .sheet-tabs button {padding:8px 12px; white-space:nowrap; border-radius:8px}
+.htmp-workbook [aria-pressed=true] {background:#d9f3ea; color:#056746; font-weight:600}
+.htmp-workbook small {padding:0 16px 12px; color:#506274}
+.htmp-workbook .sheet-scroll {overflow:auto}
+.htmp-workbook table {border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums}
+.htmp-workbook td {padding:9px 12px; border:1px solid #dce3ea; min-width:90px; max-width:340px; overflow-wrap:anywhere}
+.htmp-workbook tr:nth-child(odd) {background:#f3f8fa}
+.htmp-workbook tr:first-child {background:#173651; color:white; font-weight:600}
+.htmp-deck .office-review {position:absolute; z-index:3; right:16px; top:62px; width:min(365px,90vw); padding:20px; max-height:70vh; overflow:auto; border-radius:16px; background:white; box-shadow:0 8px 40px #17263830; border:1px solid #dbe3e8}
+.htmp-deck .office-review div {margin:10px 0}
+.htmp-deck .office-review small {color:#536376}
+.htmp-deck header .office-checks {color:#12695a; background:#e5f6f0}
+.htmp-deck header button {white-space:nowrap}
+.htmp-deck.presenting .office-review {display:none}
+@media(max-width:680px){
+ .htmp-deck header {gap:6px; padding:8px; font-size:12px}
+ .htmp-deck header button {padding:6px 8px}
+ .htmp-deck header a {white-space:nowrap}
+}
