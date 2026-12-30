@@ -1,8 +1,16 @@
 # Hướng dẫn làm việc với repo chatbot HTMP
 
+> 30/12/2026 — Đã nạp bản sửa HTTP `identity`, chặn retry URL lỗi, nối `strip_missing_citations`, cập nhật `WEB_POLICY` sang `run_code` và tối ưu Docs (`htmp_docs_pipe` hash `7a6d93a4…`, chống drop nhầm tóm tắt + `block_cjk`). Host 353/353 (7 skip), image cách ly 166/166; live Chrome 159: **100/100 Qwen** lượt đầu (`within_target` 45/45, `total_s` p50 `4,73 s` / p95 `19,20 s`, 16/16 web có citation), **14/14 Docs** (`has_summary` `4/11 → 8/11`). [Chi tiết](docs/PLAN.md).
+
+> 30/12/2026 — Chrome 159 trên WebUI 0.14.3 đã kiểm tra chọn và bỏ chọn lịch sử, Docs, Qwen Web, sandbox, Excel v1/v2 và cuộn ERP. [Chi tiết và giới hạn](docs/PLAN.md).
+
+> 30/12/2026 — Với Open WebUI 0.14.3 chạy thêm `bash scripts/check_webui_image.sh "<image>@sha256:<digest>"` trước khi đổi image. Không tính skip là đạt. Kiểm tra ảnh từng slide và đường Config.get_many. [Kết quả](docs/PLAN.md).
+
 > 29/12/2026 — Với Office chạy thêm tests.test_qwen_office_versions trên host và container. Giữ kiểm tra chủ tệp, link trong hội thoại, tính bất biến bản cũ và số liệu liên kết. [Bằng chứng](docs/evidence/QWEN-OFFICE-V2-20261229/README.md).
 
 > 29/12/2026 — Skill Office của Qwen nằm trong qwen_chat/office, tách khỏi skill Codex. Khi thay đổi chạy tests.test_qwen_office cả trong container và kiểm tra [mẫu Office](docs/evidence/QWEN-OFFICE-20261229/README.md).
+
+> 29/12/2026 · [Đối chiếu ITG2 và 200 màn hình](docs/evidence/ITG2-20261229/README.md). Phân biệt số LSX, số WO, SL NG và SL đăng ký lỗi. 13 báo cáo tra cứu đã có diễn giải từ dữ liệu xác minh qua `answer_summary`. Golden giả lập đạt 221/221. Kết quả live cũ dùng bộ 219 ca.
 
 > Rà soát ngày 28/12/2026.
 
@@ -24,10 +32,10 @@ Thực hiện từ gốc repo.
 
 | Lệnh | Trạng thái xác minh |
 | --- | --- |
-| `python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture tests.test_erp_session_and_skills` | Đã chạy, đạt **158+/158+** (chạy đầy đủ sau mỗi sửa đổi ERP). |
+| `python3 -B -m unittest tests.test_erp_agent tests.test_erp_semantic_query tests.test_erp_semantic_retrieval tests.test_erp_export tests.test_erp_incident_changes tests.test_erp_golden_pipeline tests.test_openwebui_speed_selector_patch tests.test_erp_canonical_architecture tests.test_erp_session_and_skills` | Đã chạy, đạt **179/179** (chạy đầy đủ sau mỗi sửa đổi ERP). |
 | `python3 -B -m unittest discover -s tests -p 'test_qwen_*.py'` | Đã chạy ngày 27/12, **89/89** (3 skip thiếu `bs4` trên host) + `tests.test_chat_latency` **20/20**. |
 | `python3 scripts/generate_erp_grants.py --check` | Xác nhận **7 role** phòng ban hợp lệ với **69 dataset** và **65 báo cáo**. |
-| `python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0` | **219/219** ca đạt (`p50=50ms`). |
+| `python3 -B scripts/eval_erp_golden.py --suite all --dry-run --min-pass-rate 1.0` | **221/221** ca đạt (`p50=41ms`). |
 | `docker cp scripts/sync_semantic_qdrant.py open-webui:/tmp/sync_semantic_qdrant.py && docker exec -e HTMP_AGENT_ROOT=/app/backend open-webui python3 -B /tmp/sync_semantic_qdrant.py && docker exec open-webui rm -f /tmp/sync_semantic_qdrant.py` | Upsert 69 điểm (`dim=1024`, `BAAI/bge-m3`). Dùng `--recreate` khi cần tạo lại collection. |
 | `docker cp scripts/run_ui_baseline.py open-webui:/tmp/run_ui_baseline.py && docker cp docs/evidence/UI-BASELINE-V1/suite-v1-36.json open-webui:/tmp/suite-v1-36.json && docker exec -e HTMP_AGENT_ROOT=/app/backend open-webui python3 -B /tmp/run_ui_baseline.py --suite /tmp/suite-v1-36.json --model-url http://vllm:8000/v1/ --model qwen4-35b-a3b` | Đã nâng từ `Qwen2.5-14B` **18/36** → `Qwen4` **27/36** (15/12) → **31/36 (`86,1%`)** (16/12). |
 | `bash scripts/test_erp_agent_postgres.sh` | 13/13 kiểm thử SQL trên container PostgreSQL 15 cô lập đạt. |
@@ -39,7 +47,7 @@ Mốc gần nhất: ERP live 219 ca **190/219 (`86,8%`)**, Baseline UI 36 ca **3
 
 - Giữ bí mật ngoài tài liệu, test fixture và log. Tránh đọc `.env` thật, in biến môi trường hoặc render Compose ra terminal khi có cấu hình bí mật. Dùng fixture tổng hợp và bằng chứng đã ẩn dữ liệu.
 - Mặc định bắt đầu bằng đọc code và test cục bộ. Xác định quyền trước khi truy cập ERP/DB thật, gọi endpoint nội bộ, đổi cấu hình, restart hoặc triển khai. Giữ nguyên thay đổi đang có của người dùng. Commit và push theo yêu cầu.
-- Backend quyết định quyền, phạm vi dữ liệu và hợp đồng truy vấn; mọi quy ước chuẩn hóa và mở rộng (`cues`, `secondary_cues`, `param_schema`, `presentation`, `direct_render`, `person_lookup`, `alternate_filter_fields`, `field_labels`, `value_aliases`, `default_dimensions`, `default_metrics`, `bounded_date_fields`, `alternate_date_field`, `alternate_date_label`, `parent_prefix_fallback`, `next_step_note`, `notes`) khai báo trong [erp-agent.json](config/erp-agent.json), không thêm `if/else` đặc thù theo tên dataset/report trong code Python. Giữ riêng trạng thái rỗng, số 0, lỗi, thiếu quyền và dữ liệu bị cắt; không để LLM tự tính ước lượng khi chưa có công thức backend.
+- Backend quyết định quyền, phạm vi dữ liệu và hợp đồng truy vấn; mọi quy ước chuẩn hóa và mở rộng (`cues`, `secondary_cues`, `param_schema`, `presentation`, `answer_summary`, `direct_render`, `person_lookup`, `alternate_filter_fields`, `field_labels`, `value_aliases`, `default_dimensions`, `default_metrics`, `bounded_date_fields`, `alternate_date_field`, `alternate_date_label`, `parent_prefix_fallback`, `next_step_note`, `notes`) khai báo trong [erp-agent.json](config/erp-agent.json), không thêm `if/else` đặc thù theo tên dataset/report trong code Python. Giữ riêng trạng thái rỗng, số 0, lỗi, thiếu quyền và dữ liệu bị cắt; không để LLM tự tính ước lượng khi chưa có công thức backend.
 - Trước khi thêm/sửa hợp đồng hoặc báo cáo mới, phải đối chiếu màn hình 3SERP thật (kể cả các cột ngày trên lưới chi tiết như `ct91.ngay_yc` *Ngày nhận hàng* khác `ph91.ngay_ct` *Ngày lập*), thêm ca vào [eval_erp_golden.py](scripts/eval_erp_golden.py), và **bắt buộc `docker compose restart open-webui`** sau khi sửa `erp_ai/`, `qwen_chat/`, `backend-patches/` hoặc `config/` (tiến trình `uvicorn` không tự nạp lại module Python đã import khi chạy qua bind mount). Không nhồi thêm luật đặc thù theo từng câu hỏi vào `SYSTEM` prompt hoặc code Python.
 - **Ghi lại mọi thay đổi & hồ sơ lỗi thực tế/khi test (phục vụ vận hành và CV kỹ thuật).** Trước khi báo hoàn tất, thêm hoặc cập nhật mục có ngày `DD/MM/YYYY` trong [nhật ký dự án](docs/PLAN.md). Đặc biệt với **mọi lỗi thực tế (production/pilot) và lỗi phát hiện trong quá trình test/benchmark**, bắt buộc ghi đầy đủ 4 phần:
   1. **Ca lỗi / Triệu chứng thực tế** (mã ca/ngữ cảnh, hành vi sai quan sát được).

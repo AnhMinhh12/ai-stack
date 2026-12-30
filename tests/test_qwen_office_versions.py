@@ -39,6 +39,23 @@ class Numbers(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_changes(model(),[dict(path="charts.1.series.1.values.1",value="999")])
 
+    def test_single_series_links_by_unique_labels_and_values(self):
+        plan = dict(
+            fmt="xlsx", theme="executive", title="Báo cáo", sections=[], summary="",
+            tables=[dict(title="Sản lượng", headers=["Máy", "Sản lượng (sp)", "Tỷ lệ (%)"], rows=[
+                ["M01", 1200, "26.7%"], ["M02", 1500, "33.3%"], ["M03", 1800, "40.0%"]])],
+            charts=[dict(title="Sản lượng các máy Q1", chart_type="bar",
+                         labels=["M01", "M02", "M03"], values=[1200, 1500, 1800], unit="sp")],
+        )
+        self.assertEqual(chart_links(plan), {0: (0, [[(0, 1), (1, 1), (2, 1)]])})
+        edited = apply_changes(plan, [dict(path="tables.1.rows.2.2", value="2100")])
+        self.assertEqual(edited["tables"][0]["rows"][1][1], 2100)
+        self.assertEqual(edited["charts"][0]["values"], [1200, 2100, 1800])
+        # Ambiguous duplicate value columns must still refuse to guess.
+        ambiguous = dict(plan, tables=[dict(title="T", headers=["Máy", "Cột A", "Cột B"], rows=[
+            ["M01", 1200, 1200], ["M02", 1500, 1500], ["M03", 1800, 1800]])])
+        self.assertFalse(chart_links(ambiguous))
+
     def test_inconsistent(self):
         with self.assertRaisesRegex(ValueError,"dòng 2"):
             bind_metrics({"tables":[dict(title="T",headers=["Kỳ","SL"],rows=[["A",5],["B",10]])],
@@ -104,6 +121,8 @@ class Storage(unittest.IsolatedAsyncioTestCase):
             result=await edit("owner",[fid],changes=[dict(path="tables.1.rows.1.3",value="25")])
             rec=records[result["file_id"]]
             self.assertEqual((rec.meta["version"],rec.meta["parent_id"]),(2,fid))
+            self.assertEqual(rec.filename, records[fid].filename)
+            self.assertNotIn("-v2", rec.filename)
             self.assertEqual(Path(records[fid].path).read_bytes(),original)
             book=load_workbook(io.BytesIO(Path(rec.path).read_bytes()))
             self.assertEqual(book["Chi tiết"]["C3"].value,25)

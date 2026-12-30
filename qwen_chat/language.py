@@ -32,6 +32,30 @@ def user_requests_cjk(user_text: str | None) -> bool:
     return bool(_USER_CJK_SCRIPT_RE.search(user_text) or _USER_CJK_INTENT_RE.search(user_text))
 
 
+def _extract_message_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, dict) and isinstance(item.get("text"), str):
+                parts.append(item["text"])
+        return "\n".join(parts)
+    return ""
+
+
+def should_block_cjk_in_vllm(messages: list[dict[str, Any]] | None) -> bool:
+    """Return True when vLLM should mask CJK/Cyrillic tokens for this Qwen turn."""
+    if not is_cjk_guard_enabled():
+        return False
+    if not isinstance(messages, list):
+        return False
+    for msg in reversed(messages):
+        if isinstance(msg, dict) and msg.get("role") == "user":
+            return not user_requests_cjk(_extract_message_text(msg.get("content")))
+    return False
+
+
 def contains_cjk(text: str | None) -> bool:
     return bool(text and _CJK_CHAR_RE.search(text))
 

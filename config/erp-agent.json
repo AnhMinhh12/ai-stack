@@ -1662,7 +1662,7 @@
     },
     {
       "id": "mes_ng_session_detail_period",
-      "title": "Tổng hợp NG từng phiên và sản phẩm",
+      "title": "Đăng ký lỗi NG theo phiên và sản phẩm",
       "tables": [
         "public.userinfo",
         "public.mflist_line",
@@ -1714,8 +1714,8 @@
         }
       },
       "presentation": {
-        "title": "Tổng hợp NG từng phiên và sản phẩm",
-        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "title": "Đăng ký lỗi NG theo phiên và sản phẩm",
+        "scope_template": "Dây chuyền {machine}, phiên bắt đầu và kết thúc trong kỳ {date_from} đến {date_to} (SL đăng ký lỗi có thể khác SL NG trên xác nhận sản xuất)",
         "summary_noun": "dòng dữ liệu",
         "summary_zero_on_empty": false,
         "columns": [
@@ -1731,7 +1731,7 @@
           },
           {
             "key": "work_order",
-            "label": "Work Order",
+            "label": "Số WO (mã lịch)",
             "type": "text"
           },
           {
@@ -1746,7 +1746,7 @@
           },
           {
             "key": "ng_quantity",
-            "label": "Lượng NG",
+            "label": "SL đăng ký lỗi",
             "type": "number"
           }
         ]
@@ -3947,7 +3947,7 @@
       },
       "presentation": {
         "title": "Tổng hợp đăng ký NG MES theo kỳ phiên làm việc",
-        "scope_template": "Dây chuyền {machine}, từ {date_from} đến {date_to}",
+        "scope_template": "Dây chuyền {machine}, phiên bắt đầu và kết thúc trong kỳ {date_from} đến {date_to} (SL đăng ký lỗi có thể khác SL NG trên xác nhận sản xuất)",
         "summary_noun": "dây chuyền",
         "summary_zero_on_empty": false,
         "columns": [
@@ -3968,7 +3968,7 @@
           },
           {
             "key": "ng_quantity",
-            "label": "Số lượng NG",
+            "label": "SL đăng ký lỗi",
             "type": "number"
           }
         ]
@@ -4525,6 +4525,15 @@
     },
     {
       "id": "price_list",
+      "answer_summary": {
+        "sentences": [
+          "Mã {ma_vt} của {ten_kh} ({ma_kh})",
+          "MOQ là {sl_min} {dvt}",
+          "Giá trước VAT là {gia0} {ma_nt}/{dvt}",
+          "Đơn giá {gia} {ma_nt}/{dvt}",
+          "Kỳ áp dụng từ {ngay_bd} đến {ngay_kt}"
+        ]
+      },
       "title": "Danh mục bảng giá và MOQ",
       "tables": [
         "public.dmbanggia",
@@ -4591,6 +4600,37 @@
     },
     {
       "id": "product_structure",
+      "answer_summary": {
+        "sentences": [
+          "Theo BOM {bom_code}, mã {ma_sp_me} dùng {ten_vt} ({material_code})",
+          "Định mức là {sl_dinh_muc} {dvt} cho một sản phẩm",
+          "BOM có hiệu lực từ {valid_from} đến {valid_to}"
+        ],
+        "conversion": {
+          "quantity": "sl_dinh_muc",
+          "unit": "dvt",
+          "from": "KG",
+          "to": "g",
+          "factor": 1000
+        },
+        "followup": {
+          "cues": [
+            "thay thế",
+            "thay được",
+            "thay bằng"
+          ],
+          "dataset": "planning_bom_and_alternatives",
+          "field": "alt_material",
+          "link": {
+            "ma_sp_me": "product_code",
+            "material_code": "material",
+            "bom_code": "bom_version"
+          },
+          "hint": "Tra vật tư thay thế bằng query_semantic_plan với planning_bom_and_alternatives, lọc product_code theo mã SP mẹ và bom_source = BOM_THAY_THE, lấy các chiều product_code, material, alt_material, bom_version.",
+          "missing": "Chưa xác nhận được vật tư thay thế cho đúng mã nguyên liệu và BOM này.",
+          "label": "Các mã thay thế trong danh mục (chưa xác nhận hiệu lực)"
+        }
+      },
       "title": "Cấu trúc sản phẩm và định mức BOM",
       "tables": [
         "public.mfbom",
@@ -4647,6 +4687,12 @@
     },
     {
       "id": "customer_master",
+      "answer_summary": {
+        "sentences": [
+          "{ten_kh} có mã khách hàng {ma_kh}",
+          "Tên viết tắt là {ten_viet_tat}"
+        ]
+      },
       "title": "Danh mục khách hàng",
       "tables": [
         "public.dmkh"
@@ -4699,6 +4745,12 @@
     },
     {
       "id": "employee_master",
+      "answer_summary": {
+        "sentences": [
+          "{ten_nv} có mã nhân viên {ma_nv}, thuộc bộ phận {ma_bp}",
+          "Chức vụ là {chuc_vu}"
+        ]
+      },
       "title": "Danh mục nhân viên và tài khoản ERP",
       "tables": [
         "public.dmkh",
@@ -4738,6 +4790,11 @@
     },
     {
       "id": "material_customer",
+      "answer_summary": {
+        "sentences": [
+          "Mã hàng {ma_vt} được khai báo cho {ten_kh} ({ma_kh})"
+        ]
+      },
       "title": "Khách hàng khai báo trên mã vật tư",
       "tables": [
         "public.dmvt",
@@ -5053,6 +5110,12 @@
     },
     {
       "id": "forecast_po",
+      "answer_summary": {
+        "sentences": [
+          "Mã {ma_vt} của khách {ma_kh} có số lượng {so_luong} theo nguồn {nguon_du_lieu}",
+          "Ngày giao là {ngay_giao_hang}, ngày tính là {ngay_tinh_toan}"
+        ]
+      },
       "title": "Kế hoạch PO và dự báo FCST",
       "tables": [
         "public.mfkhsx_po_fc"
@@ -5106,6 +5169,13 @@
     },
     {
       "id": "packaging_spec",
+      "answer_summary": {
+        "sentences": [
+          "Mã {ma_vt} có {so_luong_sp_tui} sản phẩm mỗi túi",
+          "Mỗi khay có {so_luong_vt_khay} vật tư",
+          "Mỗi pallet có {so_luong_thung_pallet} thùng"
+        ]
+      },
       "title": "Quy cách đóng gói vật tư sản phẩm",
       "tables": [
         "public.dmvt"
@@ -5159,6 +5229,12 @@
     },
     {
       "id": "mold_profile",
+      "answer_summary": {
+        "sentences": [
+          "Khuôn {ma_khuon} gắn với mã {ma_sp}",
+          "Hồ sơ ghi tổng số shot là {tong_so_shot}, số shot bảo hành là {so_shot_bh}"
+        ]
+      },
       "title": "Hồ sơ thiết bị khuôn và tuổi thọ shot",
       "tables": [
         "public.dmhosokhuon",
@@ -5212,6 +5288,11 @@
     },
     {
       "id": "mold_label_stock",
+      "answer_summary": {
+        "sentences": [
+          "Khuôn {ma_khuon} có số lượng {so_luong} ở mã trạng thái QC {status_qc}"
+        ]
+      },
       "title": "Báo cáo tồn kho theo số khuôn và die_no",
       "tables": [
         "public.intem_log"
@@ -5387,6 +5468,12 @@
     },
     {
       "id": "sales_order_price_gaps",
+      "answer_summary": {
+        "sentences": [
+          "Mã {ma_vt} có {order_lines} dòng đơn hàng",
+          "Có {null_price_lines} dòng thiếu giá và {zero_price_lines} dòng giá bằng 0"
+        ]
+      },
       "title": "Ứng viên đơn hàng thiếu giá chuẩn",
       "tables": [
         "public.ph64",
@@ -5453,6 +5540,11 @@
     },
     {
       "id": "delivery_order",
+      "answer_summary": {
+        "sentences": [
+          "Lệnh giao {so_ct} có trạng thái {statusname}"
+        ]
+      },
       "title": "Bảng kê lệnh giao hàng",
       "tables": [
         "public.ph96",
@@ -5496,6 +5588,11 @@
     },
     {
       "id": "qc_label_status",
+      "answer_summary": {
+        "sentences": [
+          "Trạng thái QC {trang_thai_qc} có {so_tem} tem, số lượng {so_luong}"
+        ]
+      },
       "title": "Báo cáo tồn kho theo trạng thái tem QC",
       "tables": [
         "public.intem_log",
@@ -5542,6 +5639,12 @@
     },
     {
       "id": "replacement_orders",
+      "answer_summary": {
+        "sentences": [
+          "Chứng từ {so_ct} ngày {ngay_ct} ghi nhận số lượng {so_luong}",
+          "Mã trạng thái là {status}"
+        ]
+      },
       "title": "Báo cáo lệnh giao hàng giao bù NG",
       "tables": [
         "public.ph96",
@@ -14595,11 +14698,11 @@
       ]
     },
     "work_order": {
-      "label": "Lệnh SX (WO)",
+      "label": "Lệnh sản xuất (LSX)",
       "type": "text"
     },
     "schedule_code": {
-      "label": "Mã lịch SX",
+      "label": "Mã lịch SX (WO)",
       "type": "text"
     },
     "mold": {

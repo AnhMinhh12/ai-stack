@@ -197,12 +197,12 @@ class QwenWebGlobalConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import AsyncMock
         from qwen_chat.web import qwen_web_search
 
-        cfg = SimpleNamespace(
-            WEB_SEARCH_ENGINE="duckduckgo",
-            DDGS_BACKEND="auto",
-            WEB_SEARCH_DOMAIN_FILTER_LIST=[],
-            WEB_SEARCH_CONCURRENT_REQUESTS=1,
-        )
+        cfg = {
+            "web.search.engine": "duckduckgo",
+            "web.search.ddgs_backend": "auto",
+            "web.search.domain.filter_list": [],
+            "web.search.concurrent_requests": 1,
+        }
 
         def failing_ddgs(*args, **kwargs):
             raise RuntimeError("ddgs rate limited")
@@ -220,8 +220,8 @@ class QwenWebGlobalConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(
             sys.modules,
             {
+                "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get_many=AsyncMock(return_value=cfg))),
                 "open_webui.routers.retrieval": SimpleNamespace(
-                    get_retrieval_config=AsyncMock(return_value=cfg),
                     search_duckduckgo=failing_ddgs,
                 ),
                 "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=validate),
@@ -238,12 +238,12 @@ class QwenWebGlobalConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import AsyncMock
         from qwen_chat.web import qwen_web_search
 
-        cfg = SimpleNamespace(
-            WEB_SEARCH_ENGINE="duckduckgo",
-            DDGS_BACKEND="auto",
-            WEB_SEARCH_DOMAIN_FILTER_LIST=[],
-            WEB_SEARCH_CONCURRENT_REQUESTS=2,
-        )
+        cfg = {
+            "web.search.engine": "duckduckgo",
+            "web.search.ddgs_backend": "auto",
+            "web.search.domain.filter_list": [],
+            "web.search.concurrent_requests": 2,
+        }
         serper_rows = [
             {"title": f"KQ {i}", "link": f"https://vn{i}.example/quang-minh", "snippet": "Thoi tiet Quang Minh"}
             for i in range(1, 6)
@@ -261,8 +261,8 @@ class QwenWebGlobalConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         ), patch.dict(
             sys.modules,
             {
+                "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get_many=AsyncMock(return_value=cfg))),
                 "open_webui.routers.retrieval": SimpleNamespace(
-                    get_retrieval_config=AsyncMock(return_value=cfg),
                     search_duckduckgo=lambda *a, **k: [],
                 ),
                 "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=lambda u: None),
@@ -282,8 +282,8 @@ class QwenWebGlobalConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         ), patch.dict(
             sys.modules,
             {
+                "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get_many=AsyncMock(return_value=cfg))),
                 "open_webui.routers.retrieval": SimpleNamespace(
-                    get_retrieval_config=AsyncMock(return_value=cfg),
                     search_duckduckgo=lambda *a, **k: [],
                 ),
                 "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=lambda u: None),

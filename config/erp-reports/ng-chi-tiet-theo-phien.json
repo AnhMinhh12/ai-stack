@@ -1,6 +1,6 @@
 {
   "id": "ng-chi-tiet-theo-phien",
-  "title": "Tổng hợp NG từng phiên và sản phẩm",
+  "title": "Đăng ký lỗi NG theo phiên và sản phẩm",
   "match_phrases": [
     "bao cao tong hop hang ng theo phien",
     "ng tung phien va san pham",
@@ -40,7 +40,7 @@
     },
     {
       "field": "work_order",
-      "label": "Work Order"
+      "label": "Số WO (mã lịch)"
     },
     {
       "field": "product",
@@ -52,7 +52,7 @@
     },
     {
       "field": "ng_quantity",
-      "label": "Lượng NG"
+      "label": "SL đăng ký lỗi"
     }
   ]
 }

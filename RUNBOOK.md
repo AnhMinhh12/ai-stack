@@ -1,10 +1,22 @@
 # RUNBOOK TRIỂN KHAI VÀ VẬN HÀNH LOCAL AI STACK
 
+> 30/12/2026 — [Bàn giao Qwen và Docs](docs/QWEN-DOCS-HANDOFF-20261230.md). Docs chỉ lấy metadata sau kiểm tra quyền. Qwen từ chối lô tệp không đầy đủ. Lớp HTTP yêu cầu identity trên đĩa chưa nạp khi bàn giao.
+
+> 30/12/2026 — Chrome 159 trên WebUI 0.14.3 đã kiểm tra chọn và bỏ chọn lịch sử, Docs, Qwen Web, sandbox, Excel v1/v2 và cuộn ERP. [Chi tiết và giới hạn](docs/PLAN.md).
+
+## Kiểm tra image Open WebUI 0.14.3 ngày 30/12/2026
+
+Chạy `bash scripts/check_webui_image.sh "<image>@sha256:<digest>"` từ gốc repo. Script chạy container không mạng với code, test và fixture chỉ đọc. Bất kỳ test bỏ qua nào cũng làm lệnh thất bại. Script build đã gọi bước này sau khi push, trước khi thay release-image.env. Chỉ chuyển biến HTMP_OPEN_WEBUI_IMAGE sang digest đạt kiểm thử. Kiểm tra code bind mount đi cùng bản phát hành, volume dữ liệu và sao lưu theo quy trình bên dưới. Áp dụng đổi image bằng `docker compose up -d --no-deps --wait open-webui`. Xác nhận /api/version, đăng nhập, thử tạo và sửa tệp, kiểm tra cả xem trước. Health HTTP không xác nhận khả năng tạo Office. ENABLE_BROWSER_SESSION_BINDING đang tắt từ cutover, cần nghiệm thu lại trước khi bật.
+
+Mốc trước lớp Office cùng schema 0.14.3 là `127.0.0.1:5443/ai/open-webui-htmp@sha256:de5f3bdca9730744f8a93dc869e4339753f32e14a75f018f3b0dbbbd779b5b32`. Mốc đó thiếu thư viện Office. Đổi image không hoàn tác code bind mount. Không áp dụng mốc cùng schema cho rollback 0.11.1. [Nhật ký](docs/PLAN.md).
+
 > 29/12/2026 — Qwen Office lưu cấu trúc nguồn cùng File.data.office_source, số phiên bản và parent_id trên File.meta, không cần migration. Khi chia sẻ lưu ý dữ liệu nguồn cũng nằm trong bản ghi tệp. Kiểm tra dung lượng các bản cũ và preview riêng. Chỉ file report mới được gọi edit_office_file. QWEN_OFFICE_VISION=0 trong môi trường container tắt lượt kiểm tra ảnh. Mặc định vLLM nội bộ xem tối đa 4 trang/ảnh, 2 lượt đồng thời mỗi báo cáo, giới hạn chờ model 32 giây, chuyển đổi và render tính riêng. Lỗi đánh giá không chặn tải. Logo đóng gói tại qwen_chat/office/htmp-logo.png từ assets/htmp-logo.png. [Hướng dẫn](docs/evidence/QWEN-OFFICE-V2-20261229/README.md).
 
 > 29/12/2026 — Ba skill Office nạp theo yêu cầu từ qwen_chat/office. Restart open-webui khi thay SKILL.md. QWEN_OFFICE_SKILLS=0 chỉ tắt hướng dẫn, cần truyền vào môi trường container. Preview Word dùng PDF, Excel dùng JSON tối đa 12 sheet, 100 dòng × 24 cột mỗi sheet, 200 ký tự mỗi ô, hiện công thức gốc. Các file preview riêng cần dọn theo file gốc. [Kiểm thử](docs/evidence/QWEN-OFFICE-20261229/README.md).
 
 > 29/12/2026 — Preview Qwen dùng LibreOffice Impress và pypdfium2. Kiểm tra meta.preview_id, meta.preview_format và quyền đọc cùng chủ sở hữu. File preview riêng chứa JSON ảnh JPEG, dự phòng PDF khi thiếu thư viện, hơn 50 trang hoặc ảnh vượt 16 MiB. Tính cả file phụ khi dọn dữ liệu. Không có preview vẫn tải được PPTX. Tải lại trang sau restart để nhận JS/CSS.
+
+> 29/12/2026 · [Đối chiếu ITG2 và 200 màn hình](docs/evidence/ITG2-20261229/README.md). Phân biệt số LSX, số WO, SL NG và SL đăng ký lỗi. 13 báo cáo tra cứu đã có diễn giải từ dữ liệu xác minh qua `answer_summary`. Golden giả lập đạt 221/221. Kết quả live cũ dùng bộ 219 ca.
 
 > Cập nhật: **2026-12-28**
 >
@@ -16,7 +28,7 @@
 
 - **Phần cứng NVIDIA GB10:** 20 lõi ARM (Cortex-X925/A725), **121,7 GiB Unified Memory** (LPDDR5X dùng chung CPU/GPU), 3,7 TB NVMe SSD (Ubuntu 24.04.4 LTS ARM64, CUDA 13.0), LAN `192.168.31.10` (Nginx :80/:443), Tailscale `100.112.176.35`.
 - **Runtime hiện hành (11 service):** `vllm-engine` chạy **`Qwen/Qwen4-35B-A3B-FP8`** (`qwen4-35b-a3b`, `--gpu-memory-utilization 0.62`, `--max-model-len 32768`, `--max-num-seqs 12`, `--kv-cache-dtype fp8`, MTP 3, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`, `reasoning_effort=low`, `HF_HUB_OFFLINE=1`); `vllm-embed` chạy GPU hợp nhất `BAAI/bge-m3` + `BAAI/bge-reranker-v2-m3` (`~3,99 GiB`, cổng `8001`); `qwen-sandbox` cô lập không egress (`run_code`/OCR/CAD STEP); tìm web Qwen ưu tiên **Serper.dev → SearXNG → DDGS**; `SessionStateStore` trên Redis, Qdrant, PostgreSQL ERP chỉ đọc, Langfuse v2 (`127.0.0.1:3001`). RAM thực tế ~`92/121 GiB` (trống `~25–29 GiB`).
-- **Kiểm chứng:** ERP **69 hợp đồng semantic + 65 báo cáo + 7 role**, **219/219 Golden dry-run**, **31/36 (`86,1%`)** live Baseline UI (16/12); Qwen **89/89** unit test `test_qwen_*.py` (27/12), soak hỗn hợp Qwen + ERP 4/8/12 phiên đồng thời **24/24** (23/12). [Kết quả ERP/MES](docs/ERP_MES_COVERAGE.md) · [Baseline Qwen](docs/QWEN_BASELINE.md)
+- **Kiểm chứng:** ERP **69 hợp đồng semantic + 65 báo cáo + 7 role**, **221/221 Golden dry-run**, **31/36 (`86,1%`)** live Baseline UI (16/12); Qwen **89/89** unit test `test_qwen_*.py` (27/12), soak hỗn hợp Qwen + ERP 4/8/12 phiên đồng thời **24/24** (23/12). [Kết quả ERP/MES](docs/ERP_MES_COVERAGE.md) · [Baseline Qwen](docs/QWEN_BASELINE.md)
 
 ## 1. Quy tắc vận hành
 

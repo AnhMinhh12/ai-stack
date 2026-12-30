@@ -143,8 +143,8 @@ SEMANTIC_FIELD_META = {
     "machine": ("Mã máy", "text"),
     "line_group": ("Nhóm máy", "text"),
     "shift": ("Ca SX", "text"),
-    "work_order": ("Lệnh SX (WO)", "text"),
-    "schedule_code": ("Mã lịch SX", "text"),
+    "work_order": ("Lệnh sản xuất (LSX)", "text"),
+    "schedule_code": ("Mã lịch SX (WO)", "text"),
     "mold": ("Mã khuôn", "text"),
     "mold_name": ("Tên khuôn", "text"),
     "wo_status": ("Trạng thái WO", "text"),
@@ -720,10 +720,75 @@ def receipt_blocks(question, verified, status, *, config=None):
         if isinstance(pres, dict):
             blocks.extend(_configured_report_blocks(question, item, pres, report))
         elif tool_name in reports_by_tool or tool_name.startswith("query_"):
-            blocks.extend(_generic_lookup_blocks(item, report=report, config=config))
+            for table in _generic_lookup_blocks(item, report=report, config=config):
+                blocks.append(_lookup_summary(report, question, verified, table))
+                blocks.append(table)
     if blocks and status not in ("answered", "partial") and any(b.get("type") == "table" for b in blocks):
         blocks.append({"type": "warning", "text": f"Truy vấn dừng sớm ({status}); các dòng trên là phần dữ liệu đã kịp xác minh.", "source_ids": []})
     return blocks
+
+
+def lookup_followup(report, question):
+    spec = (report.get("answer_summary") or {}).get("followup") or {}
+    if any(normalize_text(cue) in normalize_text(question) for cue in spec.get("cues", ())):
+        return spec
+    return {}
+
+
+def _lookup_summary(report, question, verified, table):
+    """Render bounded prose from visible fields, retaining units and row boundaries."""
+    spec = report.get("answer_summary") or {}
+    follow = lookup_followup(report, question)
+    rows = table["rows"]
+    labels = {c["key"]: c["label"] for c in table["columns"]}
+    lines = []
+    incomplete = False
+    ids = list(table["source_ids"])
+    for row in rows[:3]:
+        values = {k: _cell(v) for k, v in row.items() if v is not None and str(v).strip()}
+        conv = spec.get("conversion")
+        if conv and str(row.get(conv["unit"])).strip().upper() == conv["from"]:
+            key = conv["quantity"]
+            try:
+                amount = Decimal(str(row.get(key)))
+            except ArithmeticError:
+                amount = None
+            if amount is not None and amount.is_finite():
+                values[key] = _format_decimal_clean(amount * conv["factor"]).replace(".", ",")
+                values[conv["unit"]] = conv["to"]
+        parts = []
+        for sentence in spec.get("sentences", ()):
+            keys = re.findall(r"\{(\w+)\}", sentence)
+            if all(k in values for k in keys):
+                parts.append(sentence.format_map(values))
+            else:
+                parts.extend(f"{labels[k]} {values[k]}" for k in keys if k in values)
+                parts.extend(f"Chưa có {labels[k]}" for k in keys if k not in values and k in labels)
+        if not parts:
+            parts = [f"{labels[k]} {v}" for k, v in list(values.items())[:5]]
+        if follow:
+            matches = []
+            for item in verified:
+                evidence = item.get("result") or {}
+                if evidence.get("contract_id") != follow["dataset"]:
+                    continue
+                for other in evidence.get("rows") or []:
+                    if all(row.get(k) and row[k] == other.get(v) for k, v in follow["link"].items()):
+                        if other.get(follow["field"]):
+                            matches.append(_cell(other[follow["field"]]))
+                            ids.extend(src["id"] for src in evidence.get("sources", []))
+            if matches:
+                parts.append(follow["label"] + " gồm " + ", ".join(dict.fromkeys(matches[:5])))
+            else:
+                incomplete = True
+                parts.append(follow["missing"].rstrip("."))
+        lines.append(". ".join(parts or ["Các trường trả về chưa có giá trị"]) + ".")
+    if len(rows) > 1:
+        lines = ["- " + line for line in lines]
+    if len(rows) > 3 or table["has_more"] or (table["total_rows"] or 0) > len(rows):
+        lines.insert(0, f"Chỉ tóm tắt {min(3, len(rows))} dòng đầu của {table['title']}.")
+    return {"type": "summary", "text": "\n".join(lines), "source_ids": list(dict.fromkeys(ids)),
+            "incomplete": incomplete}
 
 
 def _generic_lookup_blocks(item, *, report=None, config=None):

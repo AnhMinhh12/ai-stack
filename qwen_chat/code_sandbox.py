@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -32,23 +33,29 @@ def get_code_sandbox_url() -> str:
 
 
 def _encode_attached_files(files: list[dict[str, Any]]) -> list[dict[str, str]]:
-    encoded: list[dict[str, str]] = []
-    for f in files[:10]:
-        raw_path = f.get("path")
-        if not isinstance(raw_path, str) or not raw_path:
-            continue
-        p = Path(raw_path)
-        if not p.is_file():
-            continue
-        data = p.read_bytes()
-        if len(data) > 15 * 1024 * 1024:
-            continue
-        encoded.append(
-            {
-                "name": str(f.get("name") or p.name),
-                "content_b64": base64.b64encode(data).decode("ascii"),
-            }
-        )
+    """Validate the complete batch before sending it to the sandbox."""
+    if len(files) > 10:
+        raise ValueError("Sandbox hỗ trợ tối đa 10 tệp mỗi lần. Hãy chia nhỏ danh sách.")
+    encoded = []
+    names = set()
+    limit = 15 * 1024 * 1024
+    for index, item in enumerate(files):
+        raw_path = item.get("path")
+        if not isinstance(raw_path, str) or not raw_path or not Path(raw_path).is_file():
+            raise ValueError(f"Không đọc được tệp thứ {index + 1}. Hãy đính kèm lại.")
+        path = Path(raw_path)
+        name = str(item.get("name") or path.name)
+        # Match qwen_sandbox.server._safe_filename: two entries must never share a destination.
+        safe = re.sub(r"[^a-zA-Z0-9._-]+", "-", Path(name).name).strip(".-")
+        destination = (safe or f"file_{index}")[:120]
+        if destination in names:
+            raise ValueError("Tên tệp trùng sau chuẩn hóa. Hãy đặt tên khác nhau trước khi phân tích.")
+        names.add(destination)
+        with path.open("rb") as stream:
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError(f"Tệp thứ {index + 1} vượt giới hạn 15 MiB của sandbox.")
+        encoded.append({"name": name, "content_b64": base64.b64encode(data).decode("ascii")})
     return encoded
 
 
@@ -66,21 +73,27 @@ async def run_isolated_code(
     import json
     import urllib.request
 
+    try:
+        inputs = await asyncio.to_thread(_encode_attached_files, files) if files else []
+    except OSError:
+        return {"ok": False, "error": "Không đọc được đủ tệp. Hãy đính kèm lại."}
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+
     payload = {
         "code": code or "",
         "test_code": test_code or "",
         "mode": mode if mode in ("verify", "analyze") else "verify",
-        "files": _encode_attached_files(files or []),
+        "files": inputs,
         "timeout_s": max(1, min(25, int(timeout_s))),
         "run_static": bool(run_static),
     }
     url = f"{get_code_sandbox_url()}/execute"
-    req_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
     def _post() -> dict[str, Any]:
         req = urllib.request.Request(
             url,
-            data=req_bytes,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )

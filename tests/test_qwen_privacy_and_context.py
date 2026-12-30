@@ -108,12 +108,13 @@ class QwenMiddlewareP0IntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         provider = MagicMock(side_effect=AssertionError("Provider must not be called for blocked query"))
         news = SimpleNamespace(search=AsyncMock(side_effect=AssertionError("News must not be called")))
-        cfg = SimpleNamespace(WEB_SEARCH_ENGINE="duckduckgo", DDGS_BACKEND="auto",
-                              WEB_SEARCH_DOMAIN_FILTER_LIST=[], WEB_SEARCH_CONCURRENT_REQUESTS=1)
+        cfg = {"web.search.engine": "duckduckgo", "web.search.ddgs_backend": "auto",
+                              "web.search.domain.filter_list": [], "web.search.concurrent_requests": 1}
 
         with patch.dict(sys.modules, {
+            "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get_many=AsyncMock(return_value=cfg))),
             "open_webui.routers.retrieval": SimpleNamespace(
-                get_retrieval_config=AsyncMock(return_value=cfg), search_duckduckgo=provider),
+                search_duckduckgo=provider),
             "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=lambda u: None),
         }):
             raw = await scope["qwen_web_search"]("lỗi server 192.168.31.10 phiếu 001-2612-000095", news=news)

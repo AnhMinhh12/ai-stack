@@ -1,0 +1,4 @@
+{"id": "coding_python", "batch": 0, "messages": 1, "chars": 419, "missing": [], "unexpected_cjk": false, "first_s": 2.77, "total_s": 5.66, "tables": 0, "lists": 0, "links": 0, "details": 0}
+{"id": "compare_sql_nosql", "batch": 0, "messages": 1, "chars": 794, "missing": [], "unexpected_cjk": false, "first_s": 1.95, "total_s": 8.54, "tables": 1, "lists": 0, "links": 0, "details": 0}
+{"id": "ext_math_pct", "batch": 0, "messages": 1, "chars": 2, "missing": [], "unexpected_cjk": false, "first_s": 1.5, "total_s": 1.56, "tables": 0, "lists": 0, "links": 0, "details": 0}
+{"id": "ext_know_index_db", "batch": 0, "messages": 1, "chars": 680, "missing": [], "unexpected_cjk": false, "first_s": 2.07, "total_s": 7.47, "tables": 0, "lists": 0, "links": 0, "details": 0}

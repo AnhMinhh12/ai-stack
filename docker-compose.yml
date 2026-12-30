@@ -16,9 +16,11 @@ services:
       - inference
     volumes:
       - /var/lib/vllm/models:/root/.cache/huggingface
+      - ./vllm_plugins:/app/vllm_plugins:ro
     environment:
       - HF_HUB_OFFLINE=1
       - OMP_NUM_THREADS=8
+      - PYTHONPATH=/app/vllm_plugins
       - VLLM_CONFIGURE_LOGGING=0
       - VLLM_API_KEY=${VLLM_API_KEY:?VLLM_API_KEY must be set}
     entrypoint: ["/bin/sh"]
@@ -43,6 +45,7 @@ services:
         --tool-call-parser qwen4
         --reasoning-parser qwen4
         --default-chat-template-kwargs '{"reasoning_effort": "low"}'
+        --logits-processors cjk_logits_processor:ConditionalCJKBlockerLogitsProcessor
         --api-key "$$VLLM_API_KEY"
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
@@ -147,6 +150,7 @@ services:
       - WEBSOCKET_MANAGER=redis
       - WEBSOCKET_REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0
       - ENABLE_SIGNUP=False
+      - ENABLE_BROWSER_SESSION_BINDING=False
       # - WEBUI_AUTH=False
       - DEFAULT_USER_ROLE=${DEFAULT_USER_ROLE:-user}
       - DEFAULT_LOCALE=${DEFAULT_LOCALE:-vi-VN}

@@ -1,5 +1,7 @@
 # Qwen – Hỏi đáp · 23/12/2026
 
+> 30/12/2026 — Đã nạp HTTP `identity`, chặn retry URL lỗi, nhắc `[source_id]` vòng 1, nối `strip_missing_citations` và cập nhật `WEB_POLICY` sang `run_code`. Live Chrome 159 trọn bộ 100 ca (`--workers 1`, 1 lượt duy nhất): **100/100 đạt** (`0` lỗi/timeout/retry), `within_target` **45/45**, `0` CJK, **`first_s` p50 `2,02 s` / p95 `9,30 s`**, **`total_s` p50 `4,73 s` / p95 `19,20 s`** (trước `7,37 s / 34,38 s`), **16/16 ca web** có link hoặc nút citation native. [Bằng chứng](evidence/QWEN-DOCS-20261230/final100.jsonl) · [Nhật ký](PLAN.md).
+
 ## Đo tải hỗn hợp Qwen + ERP trên GB10 & quyết định 32K vs 64K (23/12/2026)
 
 Chạy [scripts/soak_qwen_erp_gb10.py](../scripts/soak_qwen_erp_gb10.py) trên cùng `vllm-engine` (`Qwen/Qwen4-35B-A3B-FP8`, `--max-model-len 32768`, `--gpu-memory-utilization 0.62`, `--kv-cache-dtype fp8`, MTP 3, `--max-num-seqs 12`), trộn 50% prompt Qwen (`thinking_token_budget=256`) + 50% prompt ERP (`reasoning_effort=low`), trung bình `5.662` prompt token/ca:

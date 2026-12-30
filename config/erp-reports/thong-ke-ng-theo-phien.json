@@ -46,7 +46,7 @@
     },
     {
       "field": "ng_quantity",
-      "label": "Số lượng NG"
+      "label": "SL đăng ký lỗi"
     }
   ],
   "output": {

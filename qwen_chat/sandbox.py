@@ -499,7 +499,10 @@ async def resolve_user_attached_files(
         for item in raw_files:
             if not isinstance(item, dict):
                 continue
-            fid = item.get("id") or (item.get("file") or {}).get("id")
+            if item.get("type") in ("collection", "knowledge"):
+                continue
+            nested = item.get("file")
+            fid = item.get("id") or (nested.get("id") if isinstance(nested, dict) else None)
             if isinstance(fid, str) and fid and fid not in seen_ids:
                 seen_ids.append(fid)
 
@@ -510,14 +513,13 @@ async def resolve_user_attached_files(
             # Also allow read if user has access (e.g. shared knowledge file)
             if await Files.check_access_by_user_id(fid, user_id, "read"):
                 fobj = await Files.get_file_by_id(fid)
-        if fobj and getattr(fobj, "path", None):
-            resolved.append(
-                {
-                    "id": fobj.id,
-                    "name": fobj.filename or Path(fobj.path).name,
-                    "path": fobj.path,
-                }
-            )
+        if not fobj or not getattr(fobj, "path", None):
+            raise ValueError("Không thể đọc đủ tệp đính kèm. Hãy kiểm tra quyền và đính kèm lại.")
+        resolved.append({
+            "id": fobj.id,
+            "name": fobj.filename or Path(fobj.path).name,
+            "path": fobj.path,
+        })
     return resolved, UPLOAD_DIR
 
 

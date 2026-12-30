@@ -1,5 +1,6 @@
 """Render our own LibreOffice deck PDF in a separate PDFium process."""
 import base64
+from contextlib import closing
 import io
 import json
 import sys
@@ -10,7 +11,7 @@ def render(pdf):
 
     pages = []
     total = 0
-    with pypdfium2.PdfDocument(pdf) as document:
+    with closing(pypdfium2.PdfDocument(pdf)) as document:
         if not 1 <= len(document) <= 50:
             raise ValueError("Deck outside preview limits")
         for page in document:

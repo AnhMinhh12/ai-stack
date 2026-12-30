@@ -106,7 +106,9 @@ def apply_changes(plan, changes):
 def describe(plan, layout):
     return dict(theme=plan["theme"], title=plan["title"], layout=layout,
                 sections=[s["heading"] for s in plan["sections"]],
-                tables=[dict(title=t["title"],headers=t["headers"],rows=len(t["rows"])) for t in plan["tables"]],
+                tables=[dict(title=t["title"],
+                             headers=[f"{i}:{h}" for i, h in enumerate(t["headers"], 1)],
+                             rows=len(t["rows"])) for t in plan["tables"]],
                 charts=[dict(title=c["title"],chart_type=c["chart_type"]) for c in plan["charts"]],
                 kpis=plan["kpis"])
 
@@ -125,8 +127,8 @@ async def publish(user_id, args, parent=None):
         rev = 1
         if parent:
             rev = parent.meta["version"] + 1
-            stem = re.sub(r"-v[0-9]+$", "", Path(parent.filename).stem)[:66]
-            args["filename"] = f"{stem}-v{rev}.{args['fmt']}"
+            stem = re.sub(r"-v[0-9]+$", "", Path(parent.filename).stem)[:72]
+            args["filename"] = f"{stem}.{args['fmt']}"
         revision = dict(plan=source, layout=layout, checks=checks, version=rev,
                         parent_id=parent.id if parent else None)
     data, name, fmt = await asyncio.to_thread(build_report_bytes, layout=layout, **args)
@@ -151,6 +153,12 @@ async def edit(user_id, candidates, file_id="", path="", changes=None):
         if changes:
             return await publish(user_id, apply_changes(info["plan"],changes), obj)
         selection = lookup(info["plan"],path) if path else describe(info["plan"],info["layout"])
+        m_row = re.fullmatch(r"tables\.(\d+)\.rows\.(\d+)", path or "")
+        if m_row and isinstance(selection, list):
+            tbl = lookup(info["plan"], f"tables.{m_row.group(1)}")
+            headers = tbl.get("headers") or []
+            if len(headers) == len(selection):
+                selection = {f"{i}:{h}": v for i, (h, v) in enumerate(zip(headers, selection), 1)}
         if len(json.dumps(selection,ensure_ascii=False)) > 9000:
             raise ValueError("Chọn đường dẫn cụ thể hơn, ví dụ tables.1.rows.1")
         return dict(ok=True, file_id=fid, filename=obj.filename, version=obj.meta["version"], selection=selection)

@@ -1,0 +1,14 @@
+{"i": 0, "kind": "named", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 1, "passed": true, "latency_s": 3.38}
+{"i": 1, "kind": "named", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 2, "passed": true, "latency_s": 5.19}
+{"i": 2, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "latency_s": 13.46}
+{"i": 3, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 3, "passed": true, "latency_s": 9.49}
+{"i": 4, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "latency_s": 8.49}
+{"i": 5, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "latency_s": 9.19}
+{"i": 6, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 5, "passed": true, "latency_s": 9.88}
+{"i": 7, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "latency_s": 8.95}
+{"i": 8, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "refs": 0, "passed": true, "latency_s": 1.38}
+{"i": 9, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "refs": 0, "passed": true, "latency_s": 1.02}
+{"i": 10, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "refs": 0, "passed": true, "latency_s": 1.16}
+{"i": 11, "kind": "follow", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 1, "passed": true, "latency_s": 3.09}
+{"i": 12, "kind": "follow", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 2, "passed": true, "latency_s": 6.91}
+{"i": 13, "kind": "compare", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "latency_s": 14.65}

@@ -1,9 +1,14 @@
 (() => {
 	const selected = new Set();
+	// Browser sessions can authenticate exclusively with same-origin cookies.
+	const authHeaders = () => {
+		const token = localStorage.getItem('token');
+		return token ? { Authorization: 'Bearer ' + token } : {};
+	};
 	let toolbar;
 
 	const chatRows = () => {
-		return [...document.querySelectorAll('a#sidebar-chat-item[href^="/c/"]')]
+		return [...document.querySelectorAll('#sidebar-chat-item > a[href^="/c/"]')]
 			.map((link) => {
 				const id = new URL(link.href, window.location.origin).pathname.split('/')[2];
 				return id ? { id, link } : null;
@@ -73,7 +78,7 @@
 			button.textContent = 'Đang tải lịch sử…';
 			try {
 				const response = await fetch('/api/v1/chats/?include_pinned=true&include_folders=true', {
-					headers: { Authorization: `Bearer ${localStorage.token}` },
+					headers: authHeaders(),
 					credentials: 'same-origin',
 				});
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -102,12 +107,6 @@
 		const confirmed = window.confirm(`Xóa vĩnh viễn ${ids.length} hội thoại đã chọn?`);
 		if (!confirmed) return;
 
-		const token = localStorage.token;
-		if (!token) {
-			window.alert('Không tìm thấy phiên đăng nhập. Vui lòng đăng nhập lại.');
-			return;
-		}
-
 		const succeeded = [];
 		const failed = [];
 		for (let index = 0; index < ids.length; index += 8) {
@@ -116,7 +115,7 @@
 				try {
 					const response = await fetch(`/api/v1/chats/${encodeURIComponent(id)}`, {
 						method: 'DELETE',
-						headers: { Authorization: `Bearer ${token}` },
+						headers: authHeaders(),
 						credentials: 'same-origin',
 					});
 					return { id, ok: response.ok };
@@ -358,7 +357,11 @@
 		for (const { id, link } of chatRows()) {
 			const row = link.parentElement;
 			if (!row) continue;
-			let checkbox = [...row.querySelectorAll('[data-htmp-chat-id]')].find((node) => node.dataset.htmpChatId === id);
+			let checkbox = row.querySelector(':scope > [data-htmp-chat-id]');
+			if (checkbox && checkbox.dataset.htmpChatId !== id) {
+				checkbox.remove();
+				checkbox = null;
+			}
 			if (!checkbox) {
 				checkbox = document.createElement('input');
 				checkbox.type = 'checkbox';

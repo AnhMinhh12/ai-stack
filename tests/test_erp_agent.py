@@ -536,7 +536,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
                        'sources': [{'id': 'records:mold'}]},
         }
         blocks = receipt_blocks('Tuổi thọ khuôn K_QC5-2919-000-V1', [mold_item], 'answered')
-        self.assertEqual([b['type'] for b in blocks], ['table'])
+        self.assertEqual([b['type'] for b in blocks], ['summary', 'table'])
         html = render_erp_embed({'blocks': blocks})
         self.assertIn('<th scope="col" class="num-col">Tổng số shot đã chạy</th>', html)
         self.assertIn('1,760,047', html)

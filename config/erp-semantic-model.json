@@ -283,11 +283,11 @@
       ]
     },
     "work_order": {
-      "label": "Lệnh SX (WO)",
+      "label": "Lệnh sản xuất (LSX)",
       "type": "text"
     },
     "schedule_code": {
-      "label": "Mã lịch SX",
+      "label": "Mã lịch SX (WO)",
       "type": "text"
     },
     "mold": {

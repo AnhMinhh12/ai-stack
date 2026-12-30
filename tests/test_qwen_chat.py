@@ -24,6 +24,19 @@ class QwenChatTests(unittest.TestCase):
         self.assertEqual(meta["defaultFeatureIds"], ["memory", "web_search"])
         self.assertEqual(params["function_calling"], "native")
 
+    def test_update_deduplicates_stacked_policies_and_lowers_default_temp(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE model(id,params,meta,updated_at,base_model_id)")
+        stacked = "Hôm nay là {{CURRENT_DATE}}. Bản cũ 1.\nHôm nay là {{CURRENT_DATE}}. Bản cũ 2.\n" + WEB_POLICY
+        db.execute("INSERT INTO model VALUES(?,?,?,0,NULL)", (
+            QWEN, json.dumps({"system": stacked, "temperature": 0.3}), json.dumps({})))
+        configure_web(db, 1)
+        params = json.loads(db.execute("SELECT params FROM model WHERE id=?", (QWEN,)).fetchone()[0])
+        self.assertEqual(params["system"], WEB_POLICY)
+        self.assertEqual(params["system"].count("Hôm nay là {{CURRENT_DATE}}."), 1)
+        self.assertEqual(params["temperature"], 0.2)
+
 
 class WebResultsTests(unittest.IsolatedAsyncioTestCase):
     async def test_retry_relative_urls_and_respect_provider_policy(self):
@@ -40,8 +53,8 @@ class WebResultsTests(unittest.IsolatedAsyncioTestCase):
         fn = next(f for f in tree.body if getattr(f, "name", "") == "qwen_web_search")
         scope = dict(asyncio=asyncio, json=json, log=logging.getLogger(__name__))
         exec(compile(ast.Module([fn], []), str(source), "exec"), scope)
-        cfg = SimpleNamespace(WEB_SEARCH_ENGINE="duckduckgo", DDGS_BACKEND="auto",
-                              WEB_SEARCH_DOMAIN_FILTER_LIST=["example.org"], WEB_SEARCH_CONCURRENT_REQUESTS=2)
+        cfg = {"web.search.engine": "duckduckgo", "web.search.ddgs_backend": "auto",
+                              "web.search.domain.filter_list": ["example.org"], "web.search.concurrent_requests": 2}
         calls = []
 
         def provider(query, count, domains, concurrent_requests, backend):
@@ -56,8 +69,9 @@ class WebResultsTests(unittest.IsolatedAsyncioTestCase):
                 raise ValueError
 
         with patch.dict(sys.modules, {
+            "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get_many=AsyncMock(return_value=cfg))),
             "open_webui.routers.retrieval": SimpleNamespace(
-                get_retrieval_config=AsyncMock(return_value=cfg), search_duckduckgo=provider),
+                search_duckduckgo=provider),
             "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=validate),
         }):
             search = scope["qwen_web_search"]
@@ -66,7 +80,7 @@ class WebResultsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len({r["link"].split("#")[0] for r in rows}), 10)
             self.assertTrue(all(r["link"].startswith("https://example.org/") for r in rows))
             self.assertEqual(calls, [(p, 10, ["example.org"]) for p in ("auto", "duckduckgo,google,yahoo,mojeek")])
-            cfg.WEB_SEARCH_ENGINE = "other"
+            cfg["web.search.engine"] = "other"
             self.assertIsNone(await search("public"))
 
     def test_compact_web_only_preserves_links_and_tool_pairs(self):

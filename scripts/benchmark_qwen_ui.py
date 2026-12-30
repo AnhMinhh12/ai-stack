@@ -12,6 +12,37 @@ from playwright.async_api import TimeoutError as BrowserTimeout, async_playwrigh
 MODEL = "qwen4-35b-a3b"
 SUITE = Path(__file__).resolve().parents[1] / "docs/evidence/QWEN-UI-100/suite.json"
 
+# Keep the guard local to the test tab. CDP route interception caused failed fetches
+# with Chrome 159. Validate before sending, then verify the observed request too.
+GUARD = r"""
+(() => {
+    if (window !== window.top) return;
+    const send = window.fetch.bind(window);
+    const normalize = s => s.normalize('NFC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+        .trim().replace(/\s+/g, ' ');
+    const reject = reason => {
+        window.qaRejected = reason;
+        throw Error(reason);
+    };
+    window.fetch = (url, init) => {
+        const path = new URL(url.url || url, location.href).pathname;
+        if ((init?.method || url.method || "GET").toUpperCase() === "POST") {
+            if (path.includes("/chats/new")) reject("saved chat");
+            if (path.endsWith("/chat/completions")) {
+                const body = JSON.parse(init.body);
+                const expected = window.qaExpected;
+                if (!expected || !body.chat_id?.startsWith("temporary") ||
+                    body.model !== expected.model || !body.features?.web_search) reject("profile");
+                const turns = body.messages.filter(m => m.role === "user");
+                if (turns.length !== expected.turn || typeof turns.at(-1)?.content !== "string" ||
+                    normalize(turns.at(-1).content) !== expected.prompt) reject("history");
+            }
+        }
+        return send(url, init);
+    };
+})();
+"""
+
 # Measure in the page, so the SSH round trip is not counted on every delta.
 WATCH = """() => {
     const start = performance.now();
@@ -55,7 +86,8 @@ WATCH = """() => {
             tables: blocks.reduce((n,x)=>n+x.querySelectorAll('table').length,0),
             lists: blocks.reduce((n,x)=>n+x.querySelectorAll('li').length,0),
             links: blocks.reduce((n,x)=>n+x.querySelectorAll('a[href^="http"]').length,0),
-            details: msg.querySelectorAll('details').length
+            details: msg.querySelectorAll('details').length,
+            inline_buttons: blocks.reduce((n,x)=>n+x.querySelectorAll('button[id^="bits-"]').length,0)
         };
         timer = setTimeout(() => {
             observer.disconnect();
@@ -84,44 +116,42 @@ async def exercise(page, origin, group, batch, gate, output):
     arrived = False
     posted = asyncio.Event()
     rejected = []
+    statuses = []
 
-    async def guard(route):
-        req = route.request
-        path = urlsplit(req.url).path
-        if req.method == "POST" and path.endswith("/chat/completions"):
-            body = req.post_data_json
-            if (body.get("model") != MODEL or not str(body.get("chat_id")).startswith("temporary")
-                    or not (body.get("features") or {}).get("web_search")):
-                rejected.append("profile")
-                await route.abort()
-                return
-            messages = body.get("messages") or []
-            if (not messages or normalized_prompt(messages[-1].get("content")) != normalized_prompt(case["prompt"])
-                    or sum(m.get("role") == "user" for m in messages) != len(sent) + 1):
-                rejected.append("history")
-                await route.abort()
-                return
-            sent.append(len(body.get("messages", [])))
-            posted.set()
-        elif req.method == "POST" and "/chats/new" in path:
-            await route.abort()
+    def record_status(response):
+        if response.request.method == "POST" and urlsplit(response.url).path.endswith("/chat/completions"):
+            statuses.append(response.status)
+
+    def observe(req):
+        if req.method != "POST" or not urlsplit(req.url).path.endswith("/chat/completions"):
             return
-        await route.continue_()
+        body = req.post_data_json
+        messages = body.get("messages") or []
+        if (body.get("model") != MODEL or not str(body.get("chat_id")).startswith("temporary")
+                or not (body.get("features") or {}).get("web_search")):
+            rejected.append("profile")
+        if (not messages or normalized_prompt(messages[-1].get("content")) != normalized_prompt(case["prompt"])
+                or sum(m.get("role") == "user" for m in messages) != len(sent) + 1):
+            rejected.append("history")
+        sent.append(len(messages))
+        posted.set()
 
     case = group[0]
     try:
-        if page.url == "about:blank":
+        if page.url == "about:blank" or not await page.locator("#new-chat-button").count():
             await page.goto(f"{origin}/?models={MODEL}&temporary-chat=true",
                             wait_until="domcontentloaded", timeout=45000)
         else:
             await page.evaluate('document.querySelector("#new-chat-button").click()')
             await page.wait_for_function("!document.querySelector('.user-message')", timeout=7000)
         await page.wait_for_function("location.pathname === '/auth' || !!document.querySelector('#chat-input[contenteditable=\"true\"]')",
-                                     timeout=25000)
+                                     timeout=45000)
         if urlsplit(page.url).path == "/auth":
             raise LoginRequired()
         box = page.locator("#chat-input")
-        await page.route("**/api/**", guard)
+        await page.wait_for_timeout(700)
+        page.on("request", observe)
+        page.on("response", record_status)
         for i, case in enumerate(group):
             await box.fill(case["prompt"], timeout=9000)
             if normalized_prompt(await box.inner_text()) != normalized_prompt(case["prompt"]):
@@ -137,29 +167,45 @@ async def exercise(page, origin, group, batch, gate, output):
                 arrived = True
                 await asyncio.wait_for(gate.wait(), 120)
             posted.clear()
+            await page.evaluate("e => {window.qaExpected = e; window.qaRejected = null}",
+                                dict(model=MODEL, prompt=normalized_prompt(case["prompt"]), turn=i+1))
             await page.evaluate(WATCH)
             await page.evaluate('document.querySelector("#send-message-button").click()')
-            await asyncio.wait_for(posted.wait(), 10)
+            try:
+                await asyncio.wait_for(posted.wait(), 20)
+            except asyncio.TimeoutError:
+                reason = await page.evaluate("window.qaRejected")
+                if reason:
+                    rejected.append(reason)
+                raise
+            if rejected:
+                raise ValueError("unexpected chat request")
             await page.wait_for_function("!!window.qaResult", polling=250, timeout=120000)
             result = await page.evaluate("window.qaResult")
             if len(sent) != i + 1 or (i and sent[-1] < 3):
                 raise ValueError("unexpected request sequence")
             answer = result.pop("answer")
+            status = statuses[i] if len(statuses) > i else 0
+            if not 200 <= status < 300 or re.match(r"(?i)^(failed to fetch|unexpected token|internal server error)", answer):
+                output(dict(id=case["id"], error="TransportError", status=status), "")
+                return
             missing = [s for s in case.get("expect_contains", [])
                        if s.casefold() not in answer.casefold()
                        and not (s == "|" and result["tables"])
                        and not (s == "-" and result.get("lists"))]
             cjk = bool(re.search(r"[\u4e00-\u9fff\u0400-\u04ff]", answer)) and not case.get("allow_cjk")
-            row = dict(id=case["id"], batch=batch, messages=sent[-1], chars=len(answer),
+            row = dict(id=case["id"], batch=batch, status=status, messages=sent[-1], chars=len(answer),
+                       within_target=result["total_s"] <= case["max_s"] if "max_s" in case else None,
                        missing=missing, unexpected_cjk=cjk, **result)
             output(row, answer)
     except Exception as exc:
         if gate and not arrived:
             await gate.abort()
-        output(dict(id=case["id"], batch=batch, error=type(exc).__name__, sent=len(sent), rejected=rejected), "")
+        output(dict(id=case["id"], batch=batch, line=exc.__traceback__.tb_lineno, error=type(exc).__name__, sent=len(sent), rejected=rejected), "")
         raise
     finally:
-        await page.unroute("**/api/**", guard)
+        page.remove_listener("request", observe)
+        page.remove_listener("response", record_status)
 
 
 async def main():
@@ -177,6 +223,8 @@ async def main():
     if not 1 <= args.workers <= 10 or (args.batch and len(groups) > args.workers):
         parser.error("Use 1–10 workers and at most one group per worker for synchronized batches")
     def output(row, answer):
+        if row.get("error") == "TransportError":
+            failed.append(row["id"])
         if args.answers and answer:
             with args.answers.open("a") as stream:
                 print(json.dumps(dict(id=row["id"], answer=answer), ensure_ascii=False), file=stream)
@@ -204,6 +252,7 @@ async def main():
                                 break
                             page = await ref.context.new_page()
                             await asyncio.sleep(7)
+                            await page.add_init_script(GUARD)
                     try:
                         await exercise(page, origin, group, len(groups) if gate else 0, gate, output)
                     except (BrowserTimeout, asyncio.TimeoutError):

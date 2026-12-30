@@ -1,5 +1,7 @@
 # Kiến trúc & Lộ trình Trợ lý ERP/MES AI (HTMP AI Stack)
 
+> 29/12/2026 · [Đối chiếu ITG2 và 200 màn hình](evidence/ITG2-20261229/README.md). Phân biệt số LSX, số WO, SL NG và SL đăng ký lỗi. 13 báo cáo tra cứu đã có diễn giải từ dữ liệu xác minh qua `answer_summary`. Golden giả lập đạt 221/221. Kết quả live cũ dùng bộ 219 ca.
+
 > **Cập nhật:** 15/12/2026
 > **Nguyên tắc cốt lõi:** *AI linh hoạt ở ngôn ngữ, backend cứng ở nghiệp vụ, quyền và dữ liệu.*
 

@@ -9,7 +9,7 @@ path = Path(sys.argv[1])
 source = path.read_text()
 changes = (
     ("{$i18n.t('Email')}</label", "{mode === 'signin' ? 'Mã nhân viên hoặc Email' : $i18n.t('Email')}</label"),
-    ('type="email"', "type={mode === 'signin' ? 'text' : 'email'}"),
+    ('inputmode="email"', "inputmode={mode === 'signin' ? 'text' : 'email'}"),
     ('autocomplete="email"', "autocomplete={mode === 'signin' ? 'username' : 'email'}"),
     ("placeholder={$i18n.t('Enter Your Email')}", "placeholder={mode === 'signin' ? 'Nhập mã nhân viên (VD: HP0001) hoặc Email' : $i18n.t('Enter Your Email')}"),
 )

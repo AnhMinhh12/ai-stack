@@ -6,6 +6,20 @@ class DocsTest(unittest.IsolatedAsyncioTestCase):
     async def test_missing_identity(self):
         self.assertEqual(await Pipe().pipe({}, {}, None), DENIED)
 
+    async def test_help_without_document_search(self):
+        from unittest.mock import AsyncMock, patch
+        from functions.htmp_docs_pipe import HELP
+
+        with patch("functions.htmp_docs_pipe.lookup", new_callable=AsyncMock, return_value="ok") as lookup:
+            async def ask(text):
+                return await Pipe().pipe({"messages": [{"role": "user", "content": text}]}, {"id": "demo"}, None)
+
+            for text in ("Xin chào, bạn có thể hỗ trợ tra cứu tài liệu gì?", "Bạn giúp được gì?", "Chào bạn"):
+                self.assertEqual(await ask(text), HELP)
+            lookup.assert_not_awaited()
+            self.assertEqual(await ask("Chào bạn, tra cứu quy trình kiểm hàng"), "ok")
+            lookup.assert_awaited_once()
+
     def test_grounding(self):
         passages = [('SOP', 'Bước 1. Đọc hướng dẫn.')]
         for bad in ['text', '[]', '[{"id":0,"quote":"Sai"}]', '[{"id":-1,"quote":"Đọc"}]']:
@@ -121,7 +135,23 @@ class DocsTest(unittest.IsolatedAsyncioTestCase):
         src=src[src.index('async def process_chat_payload('):]
         route=src.index("if form_data.get('model') in ('htmp-docs'")
         self.assertLess(src.index('db_messages = await load_messages_from_db'),route)
-        self.assertLess(route,src.index('await compact_messages_for_request'))
+        self.assertLess(route,src.index('await compact_messages('))
+        # Execute the isolated early return with the v0.14.3 caller contract.
+        import ast
+        handler = ast.parse(src).body[0]
+        branch = next(node for node in handler.body if isinstance(node, ast.If)
+                      and 'htmp-docs' in ast.unparse(node.test))
+        probe = ast.parse("def route(form_data, metadata): pass")
+        probe.body[0].body = [branch]
+        scope = {}
+        exec(compile(probe, "<docs-route>", "exec"), scope)
+        for model in ("htmp-docs", "htmp_docs_pipe"):
+            metadata = {"chat_id": "saved", "files": ["private"], "tools": ["search_web"]}
+            body, meta, events, flag = scope["route"](
+                {"model": model, "messages": list(range(8)), "stream": True}, metadata)
+            self.assertEqual(body["messages"], list(range(2, 8)))
+            self.assertIs(body["metadata"], meta)
+            self.assertEqual((meta, events, flag), ({"chat_id": "saved"}, [], False))
 
     def test_fts_lru_avoids_rebuild_for_alternating_scopes(self):
         import sqlite3
@@ -178,6 +208,124 @@ class DocsTest(unittest.IsolatedAsyncioTestCase):
 
     def test_normalized_numbers_handles_thousand_separators(self):
         from functions.htmp_docs_pipe import _normalized_numbers
-        ev = _normalized_numbers('Định mức là 1.000 sản phẩm mỗi ca.')
+        ev = _normalized_numbers('Định mức là 1.000 sản phẩm; mức thưởng 20000 và 5000000 VND (7790000.0).')
         self.assertTrue(_normalized_numbers('Định mức 1000 sản phẩm.') <= ev)
+        self.assertTrue(_normalized_numbers('1. Mức thưởng 20.000 VND\n2. Giải nhất 5.000.000 VND và 7.790.000 VND', strip_list_markers=True) <= ev)
         self.assertFalse(_normalized_numbers('Định mức 500 sản phẩm.') <= ev)
+
+    def test_escape_preserves_document_codes_and_avoids_katex_delimiters(self):
+        from functions.htmp_docs_pipe import escape
+        text = 'Bảo trì máy ép nhựa (MQT-ME.01.08) và khuôn (HQT-PE.01.03 - HQT-PE.01.09).'
+        escaped = escape(text)
+        self.assertIn('(MQT-ME.01.08)', escaped)
+        self.assertNotIn(r'\(', escaped)
+        self.assertNotIn(r'\)', escaped)
+        self.assertNotIn(r'\.', escaped)
+        self.assertNotIn(r'\-', escaped)
+
+    def test_blocks_snaps_to_word_boundaries(self):
+        from functions.htmp_docs_pipe import blocks
+        body = ' '.join(f'tài_liệu_{i:03d}' for i in range(120))
+        chunks = list(blocks(body))
+        self.assertGreater(len(chunks), 1)
+        for chunk in chunks:
+            self.assertIn(chunk, body)
+            first_word = chunk.split()[0]
+            last_word = chunk.split()[-1]
+            self.assertTrue(first_word.startswith('tài_liệu_'), f'Cut start: {first_word}')
+            self.assertEqual(len(last_word), len('tài_liệu_000'), f'Cut end: {last_word}')
+
+    def test_sanitize_answer_preserves_bullets_bold_and_blocks_injection(self):
+        from functions.htmp_docs_pipe import sanitize_answer
+        raw = "**Bảo trì thiết bị:**\n- Máy ép nhựa (MQT-ME.01.08)\n- Xem ![img](x) <script>alert(1)</script> $x$"
+        clean = sanitize_answer(raw)
+        self.assertIn("**Bảo trì thiết bị:**\n- Máy ép nhựa (MQT-ME.01.08)", clean)
+        self.assertNotIn("![img](x)", clean)
+        self.assertNotIn("<script>", clean)
+        self.assertNotIn(" $x$", clean)
+
+    async def test_select_answer_renders_structured_summary_and_collapsible_evidence(self):
+        from unittest.mock import AsyncMock, patch
+        from functions import htmp_docs_pipe as pipe
+
+        passages = [('QT-ME.01.docx', 'Bảo dưỡng máy ép nhựa theo biểu mẫu MQT-ME.01.08.', 'fid-1', 2)]
+        fake_json = '{"ids":[0],"answer":"**Bảo trì máy ép nhựa:**\\n- Thực hiện theo biểu mẫu (MQT-ME.01.08)."}'
+        with patch.object(pipe, 'generate', new=AsyncMock(return_value=fake_json)):
+            out = await pipe.select_answer('Bảo trì máy ép nhựa?', passages, ['bảo trì'], 'u1', None, [])
+        self.assertIn('**Bảo trì máy ép nhựa:**\n- Thực hiện theo biểu mẫu (MQT-ME.01.08).', out)
+        self.assertIn('**Nguồn tham khảo**\n- [QT-ME.01.docx · trang 3](/api/v1/files/fid-1/content)', out)
+        self.assertIn('<details>\n<summary>Xem dẫn chứng gốc (1 đoạn)</summary>', out)
+        self.assertIn('**Dẫn chứng**', out)
+        self.assertIn('> Bảo dưỡng máy ép nhựa theo biểu mẫu MQT-ME.01.08.\n\n**Nguồn** · [QT-ME.01.docx · trang 3](/api/v1/files/fid-1/content)', out)
+
+
+class DocsScopeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_catalog_only_reads_granted_collections(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+        from functions.htmp_docs_pipe import authorized_catalog
+
+        knowledge = SimpleNamespace(get_knowledge_bases=AsyncMock(return_value=[
+            SimpleNamespace(id="own", user_id="u"), SimpleNamespace(id="shared", user_id="v"),
+            SimpleNamespace(id="other", user_id="v")]))
+        grants = SimpleNamespace(has_access=AsyncMock(side_effect=[True, False]))
+        with patch("functions.htmp_docs_pipe.scoped_metadata", return_value=[
+            ("a", "h", 7, "Report.pdf", None), ("b", "g", 8, "old.docx", "Name.docx")
+        ]) as read:
+            ids, scope, names = await authorized_catalog("u", "Report.pdf và name.docx", knowledge, grants)
+            read.assert_called_once_with(["own", "shared"])
+            self.assertEqual(ids, ["own", "shared"])
+            self.assertEqual(scope, {"a": ("h", 7), "b": ("g", 8)})
+            self.assertEqual(names, {"a": "Report.pdf", "b": "Name.docx"})
+            grants.has_access = AsyncMock(return_value=False)
+            self.assertEqual(await authorized_catalog("x", "Report.pdf", knowledge, grants), ([], {}, {}))
+            read.assert_called_once()
+
+    def test_projection_scoped_and_no_body(self):
+        import sqlite3
+        from unittest.mock import patch
+        from functions.htmp_docs_pipe import scoped_metadata
+
+        db = sqlite3.connect(":memory:")
+        db.executescript("""
+            create table knowledge_file(knowledge_id, file_id);
+            create table file(id,hash,updated_at,filename,meta);
+            insert into knowledge_file values ('one','a'),('two','b');
+            insert into file values ('a','h',1,'a.pdf','{"name":"foo"}'),('b','h',1,'b.pdf',null);
+        """)
+        with patch("sqlite3.connect", return_value=db):
+            self.assertEqual(scoped_metadata(["one"]), [("a", "h", 1, "a.pdf", "foo")])
+
+    async def test_display_numbers_do_not_support_claims_or_partial_comparison(self):
+        from unittest.mock import AsyncMock, patch
+        from functions.htmp_docs_pipe import select_answer
+        rows = [("a.pdf", "Cần phê duyệt", "a", 6), ("b.pdf", "Có đánh giá", "b", 3)]
+        with patch("functions.htmp_docs_pipe.generate", new=AsyncMock(
+                return_value='{"ids":[0],"answer":"Cần 7 lần phê duyệt."}')):
+            result = await select_answer("?", rows, [], "u", None, [])
+            self.assertNotIn("7 lần", result)
+            self.assertIn("trang 7", result)
+            result = await select_answer("?", rows, [], "u", None, [], compared=["a", "b"])
+            self.assertIn("Chưa đủ", result)
+
+    def test_normalized_numbers_handles_leading_zeros_decimals_and_bold_lists(self):
+        from functions.htmp_docs_pipe import _normalized_numbers
+        ev = _normalized_numbers("Ban hành 01/05/2025, hệ số 1.50, định mức 05 ngày.")
+        self.assertTrue(_normalized_numbers("**1.** Hiệu lực 1/5/2025\n- 2. Hệ số 1,5 trong 5 ngày.", strip_list_markers=True) <= ev)
+        self.assertFalse(_normalized_numbers("Hệ số 1,55 trong 5 ngày.", strip_list_markers=True) <= ev)
+
+    async def test_filename_code_supports_summary_while_page_number_does_not(self):
+        from unittest.mock import AsyncMock, patch
+        from functions.htmp_docs_pipe import select_answer
+        rows = [("MQT-ME.01.08.docx", "Kiểm tra định kỳ máy ép nhựa.", "fid-99", 8)]
+        with patch("functions.htmp_docs_pipe.generate", new=AsyncMock(
+                return_value='{"ids":[0],"answer":"Áp dụng theo biểu mẫu MQT-ME.01.08 để kiểm tra máy ép nhựa."}')):
+            result = await select_answer("Biểu mẫu nào?", rows, [], "u", None, [])
+            self.assertIn("Áp dụng theo biểu mẫu MQT-ME.01.08", result)
+            self.assertIn("<details>", result)
+
+    def test_previous_ids_handles_short_drilldown_without_hijacking_new_topic(self):
+        from functions.htmp_docs_pipe import previous_ids
+        msgs = [dict(role="assistant", content="[x](/api/v1/files/x/content)"), {}]
+        self.assertEqual(previous_ids(msgs, "Chi tiết biểu mẫu áp dụng là gì?", {"x"}), ["x"])
+        self.assertEqual(previous_ids(msgs, "Quy trình nhập kho có gì?", {"x"}), [])

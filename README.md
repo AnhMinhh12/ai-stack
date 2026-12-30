@@ -1,10 +1,18 @@
 # LOCAL AI STACK TRÊN NVIDIA GB10
 
+> 30/12/2026 — [Bàn giao Qwen và Docs](docs/QWEN-DOCS-HANDOFF-20261230.md). Docs chỉ lấy metadata sau kiểm tra quyền. Qwen từ chối lô tệp không đầy đủ. Lớp HTTP yêu cầu identity trên đĩa chưa nạp khi bàn giao.
+
+> 30/12/2026 — Chrome 159 trên WebUI 0.14.3 đã kiểm tra chọn và bỏ chọn lịch sử, Docs, Qwen Web, sandbox, Excel v1/v2 và cuộn ERP. [Chi tiết và giới hạn](docs/PLAN.md).
+
+> 30/12/2026 — Open WebUI 0.14.3 dùng [image theo digest](release-image.env) và mã bind mount. Image đã bổ sung thư viện tạo Office/PDF và xem trước slide. [Kiểm tra image](scripts/check_webui_image.sh) chạy 156 ca cô lập trước khi ghi manifest. [Phạm vi kiểm chứng](docs/PLAN.md).
+
 > 29/12/2026 — Qwen Office có 4 mẫu executive, industrial, minimal, htmp, kiểm tra bố cục bằng Qwen nội bộ và chỉnh theo phiên bản. [Mẫu trước/sau, cách dùng và phạm vi](docs/evidence/QWEN-OFFICE-V2-20261229/README.md).
 
 > 29/12/2026 — Qwen tự chọn [skill Office](qwen_chat/office/NOTICE.md) cho PowerPoint, Word, Excel. [Mẫu và giới hạn](docs/evidence/QWEN-OFFICE-20261229/README.md).
 
 > 29/12/2026 — Qwen có thẻ tải Excel, Word và PowerPoint. Với PPTX do công cụ báo cáo tạo, nút xem trước mở [trình chiếu có ảnh thu nhỏ](docs/evidence/QWEN-SLIDES-20261229/preview.png), chuyển trang bằng phím mũi tên và thoát bằng Esc. [Mẫu 15 trang](docs/evidence/QWEN-SLIDES-20261229/Ke-hoach-Q1.pdf).
+
+> 29/12/2026 · [Đối chiếu ITG2 và 200 màn hình](docs/evidence/ITG2-20261229/README.md). Phân biệt số LSX, số WO, SL NG và SL đăng ký lỗi. 13 báo cáo tra cứu đã có diễn giải từ dữ liệu xác minh qua `answer_summary`. Golden giả lập đạt 221/221. Kết quả live cũ dùng bộ 219 ca.
 
 > Cập nhật: **2026-12-28**
 >

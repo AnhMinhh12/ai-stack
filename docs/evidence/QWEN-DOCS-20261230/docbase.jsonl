@@ -1,0 +1,11 @@
+{"i": 0, "kind": "named", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 1, "passed": true, "sec": 7.3}
+{"i": 1, "kind": "named", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 2, "passed": true, "sec": 8.9}
+{"i": 2, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "sec": 32}
+{"i": 3, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 3, "passed": true, "sec": 18.1}
+{"i": 4, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "sec": 16.1}
+{"i": 5, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "sec": 19.6}
+{"i": 6, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 5, "passed": true, "sec": 21.9}
+{"i": 7, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "refs": 4, "passed": true, "sec": 18.8}
+{"i": 8, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "refs": 0, "passed": true, "sec": 2.5}
+{"i": 9, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "refs": 0, "passed": true, "sec": 2.6}
+{"i": 10, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "refs": 0, "passed": true, "sec": 4.4}

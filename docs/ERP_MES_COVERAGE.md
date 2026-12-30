@@ -1,5 +1,7 @@
 # Ma trận độ phủ và Bản đồ dữ liệu trợ lý ERP/MES
 
+> 29/12/2026 · [Đối chiếu ITG2 và 200 màn hình](evidence/ITG2-20261229/README.md). Phân biệt số LSX, số WO, SL NG và SL đăng ký lỗi. 13 báo cáo tra cứu đã có diễn giải từ dữ liệu xác minh qua `answer_summary`. Golden giả lập đạt 221/221. Kết quả live cũ dùng bộ 219 ca.
+
 ## 15/12/2026 — Phiếu yêu cầu mua hàng theo người đề nghị và ngày lập
 
 Ca PR-01 dùng câu gốc ngày 11/12 trong lịch sử admin của profile `htmp-erp-agent-staging`. Chạy lại trực tiếp qua agent_runtime với lịch sử rỗng trên HEAD e1b04a7 kèm diff chưa commit. API vLLM phục vụ qwen2.5-14b. Runtime không có grants riêng, dùng quyền chung. Không suy ra người dùng thực có cùng quyền.

@@ -94,6 +94,27 @@ class TestQwenLanguageGuard(unittest.TestCase):
         self.assertEqual(msgs[0]["role"], "system")
         self.assertIn("[1]", msgs[1]["content"])
 
+    def test_should_block_cjk_in_vllm_respects_user_intent_and_flag(self):
+        from qwen_chat.language import should_block_cjk_in_vllm
+
+        self.assertTrue(should_block_cjk_in_vllm([
+            {"role": "system", "content": "Bạn là trợ lý tiếng Việt."},
+            {"role": "user", "content": "Những điều cần chuẩn bị khi triệt sản mèo cái"},
+        ]))
+        self.assertTrue(should_block_cjk_in_vllm([
+            {"role": "user", "content": [{"type": "text", "text": "Tóm tắt báo cáo tài chính"}]},
+        ]))
+        self.assertFalse(should_block_cjk_in_vllm([
+            {"role": "user", "content": "Dịch sang tiếng Trung: Xin chào"},
+        ]))
+        self.assertFalse(should_block_cjk_in_vllm([
+            {"role": "user", "content": "Giải thích từ 人工智能"},
+        ]))
+        with patch.dict(os.environ, {"QWEN_CJK_GUARD_ENABLED": "0"}):
+            self.assertFalse(should_block_cjk_in_vllm([
+                {"role": "user", "content": "Chuẩn bị triệt sản mèo cái"},
+            ]))
+
 
 if __name__ == "__main__":
     unittest.main()

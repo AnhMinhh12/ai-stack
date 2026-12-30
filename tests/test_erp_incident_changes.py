@@ -59,7 +59,7 @@ class IncidentChangesTests(unittest.IsolatedAsyncioTestCase):
         )
         for path in obsolete:
             self.assertFalse(path.exists(), f"obsolete path still present: {path}")
-        self.assertEqual(sorted(p.name for p in (ROOT / "functions").glob("*.py")), ["htmp_erp_agent_pipe.py"])
+        self.assertEqual(sorted(p.name for p in (ROOT / "functions").glob("*.py")), ["htmp_docs_pipe.py", "htmp_erp_agent_pipe.py"])
 
     async def test_unmatched_adhoc_question_fails_closed_without_sql_generation(self):
         cfg = json.loads((ROOT / "config/erp-agent.json").read_text())
@@ -153,8 +153,8 @@ class IncidentChangesTests(unittest.IsolatedAsyncioTestCase):
                 "answered",
                 config=cfg,
             )
-            self.assertEqual(blocks_report[0]["title"], "Tra cứu mở rộng tùy biến")
-            self.assertEqual([c["label"] for c in blocks_report[0]["columns"]], ["Mã tùy biến", "Giá trị tùy biến"])
+            self.assertEqual(blocks_report[1]["title"], "Tra cứu mở rộng tùy biến")
+            self.assertEqual([c["label"] for c in blocks_report[1]["columns"]], ["Mã tùy biến", "Giá trị tùy biến"])
 
             res_sem = await backend.execute(
                 "query_semantic_plan",
@@ -423,6 +423,92 @@ class _PatchEnv:
 
 def patch_env(path):
     return _PatchEnv(path)
+
+
+
+class Itg2MesTests(unittest.TestCase):
+    def test_separate_production_order_and_schedule(self):
+        from erp_ai.export_files import blocks_from_rows
+        fields = json.loads((ROOT / "config/erp-agent.json").read_text())["field_catalog"]
+        table = blocks_from_rows({"rows": [{"work_order": "L1", "schedule_code": "W2"}]})[0]
+        self.assertEqual([c["label"] for c in table["columns"]], ["Lệnh sản xuất (LSX)", "Mã lịch SX (WO)"])
+        for column in table["columns"]:
+            self.assertEqual(fields[column["key"]]["label"], column["label"])
+
+    def test_ng_registration_labels_and_period(self):
+        reports = {r["id"]: r for r in json.loads((ROOT / "config/erp-agent.json").read_text())["reports"]}
+        for name in ("mes_ng_session_detail_period", "mes_ng_by_session_period"):
+            report = reports[name]
+            view = report["presentation"]
+            from erp_ai.presentation import _configured_table_blocks
+            item = {"arguments": {"machine": "M1", "date_from": "2026-12-08", "date_to": "2026-12-08"},
+                    "result": {"rows": [{"machine": "M1", "ng_quantity": 12}]}}
+            summary, table = _configured_table_blocks("", item, view, report)
+            self.assertIn("bắt đầu và kết thúc", summary["text"])
+            self.assertIn("SL NG trên xác nhận", summary["text"])
+            self.assertEqual(table["columns"], view["columns"])
+            labels = {c["key"]: c["label"] for c in view["columns"]}
+            self.assertEqual(labels["ng_quantity"], "SL đăng ký lỗi")
+            manifest = json.loads((ROOT / report["manifest"]).read_text())
+            self.assertEqual(labels, {c["field"]: c["label"] for c in manifest["columns"]})
+
+    def test_ng_same_totals_wrong_keys_fail(self):
+        from scripts.eval_erp_golden import build_holdout_cases
+        case = next(c for c in build_holdout_cases() if c.case_id == "holdout_mes_ng_registrations_wo")
+        row = dict(machine="M", session_id="S", product="P", work_order="W", registrations=1, ng_quantity=12)
+        result = {"verified_results": [{"tool": case.expected_tools[0], "result": {"rows": [row]}}]}
+        self.assertTrue(case.reconcile_check(result, [row])[0])
+        for field in ("machine", "session_id", "product", "work_order"):
+            self.assertFalse(case.reconcile_check(result, [{**row, field: "other"}])[0])
+
+
+class LookupSummaryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg = json.loads((ROOT / "config/erp-agent.json").read_text())
+
+    def blocks(self, tool, rows, *, question="Tra cứu", extra=(), more=False):
+        item = {"tool": tool, "result": {"rows": rows, "has_more": more, "sources": [{"id": "r"}]}}
+        return receipt_blocks(question, [item, *extra], "answered", config=self.cfg)
+
+    def test_all_lookup_recipes_keep_table_and_source(self):
+        for report in self.cfg["reports"]:
+            if report.get("presentation"):
+                continue
+            with self.subTest(report=report["id"]):
+                self.assertTrue(report["answer_summary"]["sentences"])
+                row = {key: "ABC" for key in report["fields"]}
+                summary, table = self.blocks(report["tool_name"], [row])
+                self.assertEqual(summary["source_ids"], ["r"])
+                self.assertIn("ABC", summary["text"])
+                self.assertEqual(table["rows"], [row])
+
+    def test_bom_mass_and_linked_alternatives(self):
+        row = dict(ma_sp_me="P1", material_code="N1", ten_vt="HIPS", sl_dinh_muc="0.0134",
+                   dvt="KG", bom_code="B1")
+        q = "Bao nhiêu gam? Có nhựa thay thế không?"
+        summary, table = self.blocks("query_bom_structure", [row], question=q)
+        self.assertIn("13,4 g", summary["text"])
+        self.assertIn("HIPS", summary["text"])
+        self.assertTrue(summary["incomplete"])
+        self.assertEqual(table["rows"][0]["dvt"], "KG")
+        other = {"tool": "query_semantic_plan", "result": {"contract_id": "planning_bom_and_alternatives",
+                 "sources": [{"id": "a"}], "rows": [dict(product_code="P1", material="N1", bom_version="B1", alt_material="N2"),
+                                                     dict(product_code="P1", material="N1", bom_version="B2", alt_material="N3")]}}
+        summary = self.blocks("query_bom_structure", [row], question=q, extra=[other])[0]
+        self.assertIn("N2", summary["text"])
+        self.assertNotIn("N3", summary["text"])
+        self.assertFalse(summary["incomplete"])
+        self.assertEqual(summary["source_ids"], ["r", "a"])
+
+    def test_prices_distinguish_null_zero_and_truncation(self):
+        row = dict(ma_vt="P1", ma_kh="C1", ten_kh="C", sl_min=1, dvt="PCS", gia0=0,
+                   gia="0.08051", ma_nt="USD", ngay_bd="2026-12-23", ngay_kt="2027-12-31")
+        summary, table = self.blocks("query_price_list", [row, dict(row, gia=None, sl_min=100)], more=True)
+        for token in ("MOQ là 1 PCS", "MOQ là 100 PCS", "0 USD/PCS", "0.08051 USD/PCS",
+                      "23/12/2026", "Chưa có", "2 dòng đầu"):
+            self.assertIn(token, summary["text"])
+        self.assertTrue(table["has_more"])
 
 
 if __name__ == "__main__":

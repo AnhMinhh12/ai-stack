@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from .context_hints import extract_prior_result_entities, select_active_history
-from .presentation import receipt_blocks, render_markdown
+from .presentation import lookup_followup, receipt_blocks, render_markdown
 from .semantic_normalizer import normalize_joined_plan, normalize_semantic_plan, parse_plan_arguments
 from .semantic_query import PlanError
 from .semantic_request import (
@@ -522,6 +522,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
     verified, sources, seen = [], {}, set()
     counts = {"rounds": 0, "tools": 0, "db_queries": 0, "tool_errors": 0}
     backend_config = getattr(backend, "config", None)
+    reports_by_tool = {r["tool_name"]: r for r in (backend_config or {}).get("reports", ()) if r.get("tool_name")}
     completeness_nudged = False
     empty_retry_nudged = False
     has_cross_module_guard = False
@@ -619,6 +620,8 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
         ):
             status = "empty"
         blocks = receipt_blocks(question if isinstance(question, str) else "", result_items, status, config=backend_config)
+        if status == "answered" and any(b.get("incomplete") for b in blocks):
+            status = "partial"
         if note:
             blocks.append({"type": "warning", "text": note, "source_ids": []})
         block_ids = [source_id for block in blocks for source_id in block.get("source_ids", [])]
@@ -1023,10 +1026,17 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                     result = {"error": "invalid_tool_or_arguments"}
                     if hint:
                         result["hint"] = hint
+                report = reports_by_tool.get(name, {})
+                follow = lookup_followup(report, question) if result.get("rows") else {}
+                payload = _compact_tool_result_for_llm(result)
+                if follow and follow["dataset"] in backend.grant(user).get("semantic_datasets", ()) and not payload.get("hint") and any(
+                    spec["function"]["name"] == "query_semantic_plan" for spec in specs
+                ):
+                    payload = dict(payload, hint=follow["hint"])
                 messages.append({
                     "role": "tool",
                     "tool_call_id": call["id"],
-                    "content": encode(_compact_tool_result_for_llm(result)),
+                    "content": encode(payload),
                 })
                 LOG.info("erp_tool %s", encode(dict(request_id=request_id,
                          tool=name if name in backend.names else "invalid", error=result.get("error"),
@@ -1090,6 +1100,7 @@ async def run_agent(question, *, user, model, backend, limits=None, history=(), 
                 if (
                     is_direct
                     and can_render_direct
+                    and not lookup_followup(reports_by_tool.get(tool_name, {}), question)
                     and not tool_res.get("hint")
                     and not multi_part_question
                     and not has_cross_module_guard

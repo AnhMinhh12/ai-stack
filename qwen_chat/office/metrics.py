@@ -111,6 +111,17 @@ def chart_links(plan):
                     by_label = {str(row[col]): ri for ri, row in enumerate(rows)}
                     if set(by_label) == set(labels):
                         matches.append((ti, [[(by_label[label], headers.index(n)) for label in labels] for n in names]))
+            elif len(rows) == len(labels) and len(series) == 1:
+                for lcol in range(len(headers)):
+                    by_label = {str(row[lcol]): ri for ri, row in enumerate(rows)}
+                    if set(by_label) != set(labels):
+                        continue
+                    for vcol in range(len(headers)):
+                        if vcol == lcol:
+                            continue
+                        coords = [(by_label[label], vcol) for label in labels]
+                        if [number(rows[r][c]) for r, c in coords] == expected[0]:
+                            matches.append((ti, [coords]))
             if len(series) < 2 or len(labels) < 2 or len(rows) != len(labels)*len(series):
                 continue
             columns = list(zip(*rows))

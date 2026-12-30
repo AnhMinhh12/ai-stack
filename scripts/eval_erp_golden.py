@@ -46,6 +46,7 @@ class GoldenCase:
     expected_dataset: str = ""
     expected_report: str = ""
     must_contain_any: tuple[str, ...] = ()
+    dry_answer_tokens: tuple[str, ...] = ()
     must_not_contain: tuple[str, ...] = ()
     reconcile_sql: str = ""
     reconcile_check: Callable[[dict[str, Any], list[dict[str, Any]]], tuple[bool, str]] | None = None
@@ -617,6 +618,7 @@ def build_golden_cases() -> list[GoldenCase]:
         ),
         GoldenCase(
             case_id="bom_qc7",
+            dry_answer_tokens=("ABS", "NHUA-1", "1200 g"),
             question="Cấu trúc BOM và loại nhựa của mã QC7-5146-000 tính đến ngày 20/10/2026",
             history=(),
             user=user_ok,
@@ -639,6 +641,26 @@ def build_golden_cases() -> list[GoldenCase]:
             history=(),
             user=user_ok,
             expected_statuses=("answered", "empty"),
+            expected_tools=("query_price_list",),
+            reconcile_sql=(
+                "SELECT d.ma_kh, d.ma_vt, coalesce(d.ma_nt, '') AS ma_nt, coalesce(d.sl_min, 0) AS sl_min, coalesce(d.gia, 0) AS gia "
+                "FROM public.dmbanggiact d JOIN public.dmbanggia h USING (ma_bang_gia) "
+                "JOIN public.userinfo u ON u.user_id = %(erp_user_id)s "
+                "WHERE upper(trim(d.ma_vt)) = 'QC7-5146-000' AND DATE '2026-10-20' BETWEEN d.ngay_bd AND d.ngay_kt "
+                "AND (coalesce(u.is_super, 0) = 1 OR h.ma_dvcs = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))) "
+                "ORDER BY d.ma_kh, d.sl_min, d.ngay_bd DESC LIMIT 50"
+            ),
+            reconcile_check=_check_report_rows("query_price_list", ("ma_kh", "ma_vt", "ma_nt"), ("sl_min", "gia")),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="price_moq_narrative",
+            question="Mã QC7-5146-000 có MOQ bao nhiêu và đơn giá nào áp dụng ngày 20/10/2026?",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered", "empty"),
+            must_not_contain=("Dữ liệu tra cứu chi tiết được hiển thị",),
+            dry_answer_tokens=("MOQ", "100 PCS", "1000 VND/PCS", "01/01/2026", "31/12/2026"),
             expected_tools=("query_price_list",),
             reconcile_sql=(
                 "SELECT d.ma_kh, d.ma_vt, coalesce(d.ma_nt, '') AS ma_nt, coalesce(d.sl_min, 0) AS sl_min, coalesce(d.gia, 0) AS gia "
@@ -1531,6 +1553,40 @@ def build_random_cases() -> list[GoldenCase]:
     ]
 
 
+def _ng_registration_reference(*, detail: bool) -> str:
+    """Independent holdout oracle. Aggregate registrations before joining eligible sessions."""
+    period = ("2026-12-08", "2026-12-08") if detail else ("2026-12-01", "2026-12-14")
+    projection = (
+        "machine, session_id, work_order, product, registrations, ng_quantity"
+        if detail else
+        "machine, count(*) AS session_groups_with_ng, sum(registrations) AS registration_count, "
+        "sum(ng_quantity) AS ng_quantity"
+    )
+    return f"""
+        WITH eligible AS (
+            SELECT DISTINCT c.machine_code AS machine, c.id_oi AS session_id,
+                   c.product_code AS product, c.mes_scheduling_code AS work_order
+            FROM public.mes_oi_confirm c
+            WHERE c.machine_code='DUC-0002'
+              AND c.create_date BETWEEN DATE '{period[0]}' AND DATE '{period[1]}'
+              AND c.end_date <= DATE '{period[1]}'
+              AND EXISTS (
+                  SELECT 1 FROM public.mflist_line l CROSS JOIN public.userinfo u
+                  WHERE l.line_code=c.machine_code AND u.user_id=%(erp_user_id)s
+                    AND (u.is_super=1 OR l.branch_code=ANY(string_to_array(u.ds_branchs, ',')))
+              )
+        ), registered AS (
+            SELECT n.id_oi AS session_id, n.product_code AS product,
+                   count(*) AS registrations, sum(n.ng_qty) AS ng_quantity
+            FROM public.mes_oi_ng_confirm n
+            WHERE n.machine_code='DUC-0002'
+            GROUP BY n.id_oi, n.product_code
+        )
+        SELECT {projection} FROM eligible JOIN registered USING(session_id, product)
+        {"" if detail else "GROUP BY machine"}
+    """
+
+
 def build_holdout_cases() -> list[GoldenCase]:
     """Reconciled ad-hoc & cross-module holdout suite verifying real DB answers."""
     user_ok = {"id": "golden-eval"}
@@ -2091,8 +2147,7 @@ def build_holdout_cases() -> list[GoldenCase]:
             expected_tools=("query_mes_ng_by_session_period",),
             expected_report="mes_ng_by_session_period",
             dry_report_args=(("machine", "DUC-0002"), ("date_from", "2026-12-01"), ("date_to", "2026-12-14")),
-            # Frozen read-only comparison for the bounded sample, pending 3SERP grid acceptance.
-            reconcile_sql="SELECT 'DUC-0002' AS machine, 8 AS session_groups_with_ng, 20 AS registration_count, 158 AS ng_quantity WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
+            reconcile_sql=_ng_registration_reference(detail=False),
             reconcile_check=_check_report_rows(
                 "query_mes_ng_by_session_period", ("machine",), ('session_groups_with_ng', 'registration_count', 'ng_quantity'), tol=0.01,
             ),
@@ -2482,8 +2537,21 @@ def build_holdout_cases() -> list[GoldenCase]:
             expected_tools=("query_mes_ng_session_detail_period",),
             expected_report="mes_ng_session_detail_period",
             dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-08'), ('date_to', '2026-12-08')),
-            reconcile_sql="SELECT * FROM (VALUES ('DUC-0002', 1, 12.00000000000000000000)) AS r(machine, registrations, ng_quantity) WHERE EXISTS (SELECT 1 FROM public.userinfo u WHERE u.user_id = %(erp_user_id)s AND (coalesce(u.is_super, 0) = 1 OR '001' = ANY(string_to_array(coalesce(u.ds_branchs, ''), ','))))",
-            reconcile_check=_check_report_rows("query_mes_ng_session_detail_period", ('machine',), ('registrations', 'ng_quantity'), tol=0.0001),
+            reconcile_sql=_ng_registration_reference(detail=True),
+            reconcile_check=_check_report_rows("query_mes_ng_session_detail_period", ("machine", "session_id", "product", "work_order"), ('registrations', 'ng_quantity'), tol=0.0001),
+            reconcile_scoped=True,
+        ),
+        GoldenCase(
+            case_id="holdout_mes_ng_registrations_wo",
+            question="Cho xem số lượng đăng ký lỗi NG theo từng phiên, sản phẩm và số WO của dây chuyền DUC-0002 từ 2026-12-08 đến 2026-12-08.",
+            history=(),
+            user=user_ok,
+            expected_statuses=("answered",),
+            expected_tools=("query_mes_ng_session_detail_period",),
+            expected_report="mes_ng_session_detail_period",
+            dry_report_args=(('machine', 'DUC-0002'), ('date_from', '2026-12-08'), ('date_to', '2026-12-08')),
+            reconcile_sql=_ng_registration_reference(detail=True),
+            reconcile_check=_check_report_rows("query_mes_ng_session_detail_period", ("machine", "session_id", "product", "work_order"), ('registrations', 'ng_quantity'), tol=0.0001),
             reconcile_scoped=True,
         ),
         GoldenCase(
@@ -4241,14 +4309,14 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
                 else:
                     row[col] = f"SYNTH-{col}"
             return [row]
+        if "dmbanggia" in sql:
+            return [{"ma_kh": "KH0015", "ten_kh": "Khách test", "ma_vt": "QC7-5146-000", "ten_vt": "SP test", "sl_min": 100, "dvt": "PCS", "gia0": 1000, "gia": 1000, "ma_nt": "VND", "ngay_bd": "2026-01-01", "ngay_kt": "2026-12-31", "status": "1", "total_lines": 1}]
         if "dmkh" in sql and "userinfo" in sql:
             return [{"loai_ho_so": "Nhân viên (DMKH)", "ma_nv": "HP2843", "ten_nv": "Nguyễn Bá Thành", "ma_bp": "NHOM-IT", "chuc_vu": "", "trang_thai": "1", "total_lines": 1}]
         if "ph81" in sql or "ct81" in sql:
             return [{"stt_rec": "R1", "ln": 1, "ma_vt": "QC7-5146-000", "so_luong": 89100, "tien2": 170992972, "total_lines": 322, "total_quantity": 89100, "total_revenue": 170992972}]
         if "mfbom" in sql:
             return [{"ma_sp_me": "QC7-5146-000", "bom_code": "BOM-1", "bom_version": "1", "status": "1", "material_code": "NHUA-1", "ten_vt": "ABS", "sl_dinh_muc": 1.2, "dvt": "KG", "total_lines": 1}]
-        if "dmbanggia" in sql:
-            return [{"ma_kh": "KH0015", "ten_kh": "Khách test", "ma_vt": "QC7-5146-000", "ten_vt": "SP test", "sl_min": 100, "dvt": "PCS", "gia0": 1000, "gia": 1000, "ma_nt": "VND", "ngay_bd": "2026-01-01", "ngay_kt": "2026-12-31", "status": "1", "total_lines": 1}]
         return [{"ma_vt": "QC7-5146-000", "ma_kho": "KHOTP01", "so_luong_ton": 100, "total_lines": 1}]
 
     backend = ReportBackend(ROOT, cfg, grants, dry_db)
@@ -4336,6 +4404,7 @@ async def _run_dry_eval(cases: list[GoldenCase]) -> list[dict[str, Any]]:
 
         res = await run_agent(case.question, user=case.user, model=mock_model, backend=backend, limits=Limits(**cfg["limits"]), history=list(case.history))
         passed = res["status"] in case.expected_statuses
+        passed = passed and all(token in res.get("answer", "") for token in case.dry_answer_tokens)
         if case.expected_report:
             passed = passed and _has_report_result(case, res, reports[case.expected_report])
         results.append({"case": case.case_id, "status": res["status"], "passed": passed, "latency_ms": round((time.monotonic() - t0) * 1000)})

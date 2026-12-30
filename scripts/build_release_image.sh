@@ -23,5 +23,6 @@ if [[ -z "${digest}" ]]; then
   digest="$(docker inspect --format='{{index .RepoDigests 0}}' "${image}:${tag}" | cut -d'@' -f2)"
 fi
 test -n "${digest}"
+bash scripts/check_webui_image.sh "${image}@${digest}"
 printf 'HTMP_OPEN_WEBUI_IMAGE=%s@%s\nNODE_IMAGE=%s\n' "${image}" "${digest}" "${NODE_IMAGE}" > release-image.env
 echo "Published ${image}@${digest}"

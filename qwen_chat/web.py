@@ -16,6 +16,7 @@ import re
 from datetime import date
 import weakref
 
+from qwen_chat.page_fetch import page_session
 from qwen_chat.privacy import blocked_query_payload, inspect_web_query
 
 log = logging.getLogger(__name__)
@@ -389,24 +390,36 @@ async def validated_rows(rows, check, minimum, *, grace=0.6, timeout=6):
 
 async def qwen_web_search(query, count=None, *, news=None, user_id=None, validated_links=None):
     """Use the installed WebUI provider and domain policy for native Qwen chat."""
+    import importlib
     from open_webui.retrieval.web.utils import validate_url
-    from open_webui.routers.retrieval import get_retrieval_config, search_duckduckgo
+
+    retrieval_router = importlib.import_module("open_webui.routers.retrieval")
+    search_duckduckgo = retrieval_router.search_duckduckgo
 
     verdict = inspect_web_query(query)
     if not verdict["allowed"]:
         log.warning("Qwen web search blocked by privacy guard (%s)", ",".join(verdict["reasons"]))
         return blocked_query_payload(verdict["reasons"])
 
-    config = await get_retrieval_config()
-    if config.WEB_SEARCH_ENGINE != "duckduckgo":
+    from open_webui.models.config import Config
+
+    config = await Config.get_many(
+        "web.search.engine",
+        "web.search.ddgs_backend",
+        "web.search.domain.filter_list",
+        "web.search.concurrent_requests",
+    )
+    domains = config["web.search.domain.filter_list"] or []
+    concurrency = config["web.search.concurrent_requests"] or 10
+    if config["web.search.engine"] != "duckduckgo":
         return None
     limit = min(10, max(1, int(count if count is not None else 8)))
-    backend = config.DDGS_BACKEND or "auto"
+    backend = config["web.search.ddgs_backend"] or "auto"
     providers = [backend, DEFAULT_DDGS_FALLBACK] if backend == "auto" else [backend]
     found = {}
     if news is not None and backend == "auto":
         try:
-            dated = await news.search(query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST)
+            dated = await news.search(query, limit, domains)
             if dated:
                 if validated_links is not None:
                     validated_links.update(row["link"] for row in dated)
@@ -429,7 +442,7 @@ async def qwen_web_search(query, count=None, *, news=None, user_id=None, validat
 
     from qwen_chat.cache import SEARCH_CACHE, SEARCH_TTL_SECONDS
 
-    key = search_cache_key(user_id, query, limit, backend, config.WEB_SEARCH_DOMAIN_FILTER_LIST)
+    key = search_cache_key(user_id, query, limit, backend, domains)
     cached = SEARCH_CACHE.get(key) if key else None
     if cached:
         valid = await validated_rows(cached, usable_url, min(5, len(cached)))
@@ -459,19 +472,19 @@ async def qwen_web_search(query, count=None, *, news=None, user_id=None, validat
         try:
             if provider == _SERPER_PROVIDER:
                 rows = await asyncio.wait_for(
-                    asyncio.to_thread(_search_serper_sync, query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST),
+                    asyncio.to_thread(_search_serper_sync, query, limit, domains),
                     timeout=6,
                 )
             elif provider is None:
                 rows = await asyncio.wait_for(
-                    asyncio.to_thread(_search_searxng_sync, query, limit, config.WEB_SEARCH_DOMAIN_FILTER_LIST),
+                    asyncio.to_thread(_search_searxng_sync, query, limit, domains),
                     timeout=6,
                 )
             else:
                 hits = await asyncio.wait_for(
                     asyncio.to_thread(
-                        search_duckduckgo, query, max(limit, 8), config.WEB_SEARCH_DOMAIN_FILTER_LIST,
-                        concurrent_requests=config.WEB_SEARCH_CONCURRENT_REQUESTS, backend=provider,
+                        search_duckduckgo, query, max(limit, 8), domains,
+                        concurrent_requests=concurrency, backend=provider,
                     ),
                     timeout=12,
                 )
@@ -576,7 +589,7 @@ def page_timeout_error(exc: Exception) -> str | None:
 async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> str | None:
     """Fetch an HTML page once with SSRF checks, preserving table/block separators.
 
-    Timeouts return a tool error to avoid a second HTTP attempt.
+    Timeouts and rejected responses return a tool error to avoid a second HTTP attempt.
     Returns None for non-HTML responses (e.g. PDF/JSON) or errors so callers can
     fall back to Open WebUI's default fetch_url without duplicating HTML downloads.
     """
@@ -591,16 +604,17 @@ async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> s
         return cached
     try:
         from open_webui.models.config import Config
-        from open_webui.retrieval.web.utils import get_ssrf_safe_requests_session, validate_url
+        from open_webui.retrieval.web.utils import validate_url
 
         max_chars = await Config.get("web.fetch.max_content_length")
 
         def _load() -> str | None:
             validate_url_cached(url, validate_url)
-            with get_ssrf_safe_requests_session(store_cookies=False) as session:
+            with page_session() as session:
                 with session.get(url, timeout=(2, 5), stream=True, allow_redirects=True) as resp:
                     if resp.status_code != 200:
-                        return None
+                        log.info("Qwen page HTTP %s without retry", resp.status_code)
+                        return json.dumps({"error": f"Page returned HTTP {resp.status_code}. Use a different source."})
                     ctype = (resp.headers.get("content-type") or "").lower()
                     if ctype and "html" not in ctype and "xml" not in ctype:
                         return None
@@ -611,19 +625,27 @@ async def fetch_readable_page(url: str | None, *, maximum: int = 3_000_000) -> s
                             break
                     text = html_to_readable_text(bytes(data))
                     if len(text) < 200:
-                        return None
+                        log.info("Qwen page too short (%d chars) without retry", len(text))
+                        return json.dumps({"error": "Page had no readable text. Use a different source."})
                     if max_chars and max_chars > 0 and len(text) > max_chars:
                         text = text[:max_chars] + "\n\n[Content truncated...]"
                     return text
 
         text = await asyncio.wait_for(asyncio.to_thread(_load), timeout=6)
-        if text:
+        if text and not text.lstrip().startswith('{"error":'):
             ARTICLE_CACHE.set(cache_key, text, ARTICLE_TTL_SECONDS)
         return text
     except Exception as exc:
         timeout = page_timeout_error(exc)
         if timeout:
             return timeout
+        from requests.exceptions import RequestException
+        if isinstance(exc, (ValueError, RequestException)):
+            # WebUI rejects malformed URLs/compressed bodies and requests flags
+            # network/SSL/redirect failures here. Retrying via the default loader
+            # would repeat the same doomed HTTP request.
+            log.info("Qwen page rejected (%s)", type(exc).__name__)
+            return json.dumps({"error": "Page could not be read safely. Use a different source."})
         log.warning("Readable page fetch skipped (%s)", type(exc).__name__)
         return None
 
@@ -792,3 +814,31 @@ def plan_prefetch_backfill(
         exclude_urls=exclude_urls,
         exclude_hosts=exclude_hosts,
     )
+
+
+async def prefetch_pages(calls, results, tools, *, approval_mode, make_id, query, stage, execute):
+    """Stage each batch before execution and preserve call order across one backfill."""
+    options = dict(approval_mode=approval_mode, make_id=make_id, query=query)
+    reads = plan_web_reads(calls, results, tools, **options)
+    if not reads:
+        return [], []
+
+    try:
+        seconds = float(os.getenv("QWEN_PREFETCH_TIMEOUT", "4"))
+    except ValueError:
+        seconds = 4.0
+    timeout = max(1.0, min(15.0, seconds)) if seconds > 0 else None
+
+    async def fetch(batch, early_query=""):
+        await stage(batch)
+        return await run_qwen_chat_tools(
+            QWEN_MODEL_ID, batch, tools, execute,
+            prefetch_timeout=timeout, prefetch_query=early_query,
+        )
+
+    fetched = await fetch(reads, query if len(calls) == 1 else "")
+    extra = plan_prefetch_backfill(calls, results, tools, reads, fetched, **options)
+    if extra:
+        more = await fetch(extra)
+        return reads + extra, fetched + more
+    return reads, fetched

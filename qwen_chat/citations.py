@@ -195,3 +195,30 @@ def strip_missing_citations(answer: str, evidence_map: dict[int, dict[str, Any]]
         start = code.end()
     parts.append(_CITATION_GROUP_RE.sub(_replace, answer[start:]))
     return "".join(parts), report
+
+
+def search_sources(content: str, validated_links) -> list[dict]:
+    """Only validated snippets can supply evidence before a successful page read."""
+    try:
+        rows = json.loads(content)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(rows, list):
+        return []
+    documents, metadata = [], []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("evidence") == "rss":
+            continue
+        link = row.get("link")
+        snippet = row.get("snippet")
+        if not isinstance(link, str) or not link or link not in validated_links:
+            continue
+        if not isinstance(snippet, str) or not snippet.strip():
+            continue
+        title = str(row.get("title") or link)
+        documents.append(f"{title}\n{snippet}")
+        metadata.append({"source": link, "name": title, "url": link})
+    if not documents:
+        return []
+    return [{"source": {"name": "search_web", "id": "search_web"},
+             "document": documents, "metadata": metadata}]

@@ -67,20 +67,31 @@ class ChatLatencyTests(unittest.IsolatedAsyncioTestCase):
         parts = [n for n in stream.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and
                  n.name in ("queue_pending_delta_data", "flush_pending_delta_data",
                             "get_response_delta_key", "get_response_data_with_full_output_index")]
+        if not any(n.name == "get_response_delta_key" for n in parts):
+            top_fn = next(
+                (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "get_response_delta_key"),
+                None,
+            )
+            if top_fn is not None:
+                parts.insert(0, top_fn)
         self.assertFalse(any(isinstance(n, ast.Name) and n.id == "model_id" and
                              isinstance(n.ctx, ast.Store) for n in ast.walk(stream)))
         module = ast.parse("""
 async def run(model_id, event_emitter, save_current_response_stream):
     first_text_ms = last_delta_data = last_delta_type = last_delta_key = None
     turn_start_time = time.time()
-    delta_count, delta_chunk_size, prior_output = 0, 3, []
+    delta_count, delta_chunk_size, prior_output, stream_sequence = 0, 3, [], 0
+    save_response_events = save_current_response_stream
     async def send():
         await queue_pending_delta_data(dict(type='response.output_text.delta', delta='A'), 'response.output_text.delta')
         return first_text_ms
     return await send()
 """)
         module.body[0].body[-2].body[:0] = parts
-        scope = {"time": time}
+        scope = {
+            "time": time,
+            "get_response_delta_key": lambda d: (d.get("type"), d.get("item_id"), d.get("output_index")),
+        }
         exec(compile(module, "stream", "exec"), scope)
         for model, expected in [("qwen4-35b-a3b", 1), ("other", 0)]:
             sink = AsyncMock()
@@ -174,14 +185,15 @@ async def run(model_id, event_emitter, save_current_response_stream):
         from qwen_chat.cache import TTLCache
         from qwen_chat.web import qwen_web_search
 
-        cfg = SimpleNamespace(WEB_SEARCH_ENGINE="duckduckgo", DDGS_BACKEND="provider",
-                              WEB_SEARCH_DOMAIN_FILTER_LIST=[], WEB_SEARCH_CONCURRENT_REQUESTS=1)
+        cfg = {"web.search.engine": "duckduckgo", "web.search.ddgs_backend": "provider",
+                              "web.search.domain.filter_list": [], "web.search.concurrent_requests": 1}
         page = SimpleNamespace(link="https://example.org/page", title="Example", snippet="public")
         provider = Mock(return_value=[page])
         validate = Mock()
         modules = {
+            "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get_many=AsyncMock(return_value=cfg))),
             "open_webui.routers.retrieval": SimpleNamespace(
-                get_retrieval_config=AsyncMock(return_value=cfg), search_duckduckgo=provider),
+                search_duckduckgo=provider),
             "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=validate),
         }
         with patch.dict(sys.modules, modules), patch("qwen_chat.cache.SEARCH_CACHE", TTLCache()), \
@@ -207,13 +219,14 @@ async def run(model_id, event_emitter, save_current_response_stream):
         from types import SimpleNamespace
         from unittest.mock import Mock
         from qwen_chat.web import qwen_web_search
-        cfg = SimpleNamespace(WEB_SEARCH_ENGINE="duckduckgo", DDGS_BACKEND="auto",
-                              WEB_SEARCH_DOMAIN_FILTER_LIST=["example.org"], WEB_SEARCH_CONCURRENT_REQUESTS=1)
+        cfg = {"web.search.engine": "duckduckgo", "web.search.ddgs_backend": "auto",
+                              "web.search.domain.filter_list": ["example.org"], "web.search.concurrent_requests": 1}
         provider = Mock(return_value=[SimpleNamespace(link="https://example.org/b", title="other", snippet="")])
         row = {"link": "https://example.org/a", "title": "local", "snippet": ""}
         modules = {
+            "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get_many=AsyncMock(return_value=cfg))),
             "open_webui.routers.retrieval": SimpleNamespace(
-                get_retrieval_config=AsyncMock(return_value=cfg), search_duckduckgo=provider),
+                search_duckduckgo=provider),
             "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=Mock()),
         }
         with patch.dict(sys.modules, modules), patch.dict("os.environ", {"HTMP_SEARXNG_URL": "http://test"}), \

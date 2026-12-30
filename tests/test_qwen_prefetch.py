@@ -12,19 +12,57 @@ from qwen_chat.web import fetch_readable_page, run_qwen_chat_tools, QWEN_MODEL_I
 
 
 class PrefetchTests(unittest.IsolatedAsyncioTestCase):
-    async def test_timeout_is_terminal_but_non_timeout_can_fall_back(self):
+    async def test_rejected_or_timed_out_pages_are_terminal(self):
         modules = {
             "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get=AsyncMock(return_value=0))),
             "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=None, get_ssrf_safe_requests_session=None),
         }
         with patch.dict(sys.modules, modules):
-            for exc in (TimeoutError(), ReadTimeout(), ValueError()):
+            for exc in (TimeoutError(), ReadTimeout(), ValueError(), UnicodeError(), RuntimeError()):
                 with patch("asyncio.to_thread", side_effect=exc):
                     result = await fetch_readable_page("https://example.org/slow")
-                    if isinstance(exc, ValueError):
+                    if isinstance(exc, RuntimeError):
                         self.assertIsNone(result)
                     else:
                         self.assertIn("error", json.loads(result))
+
+    async def test_fetch_readable_page_does_not_retry_http_errors_or_short_html_but_falls_back_on_pdf(self):
+        from unittest.mock import MagicMock
+        from requests.exceptions import ConnectionError as RequestsConnectionError
+        from qwen_chat.cache import ARTICLE_CACHE
+
+        ARTICLE_CACHE.clear()
+        session = MagicMock()
+        session.__enter__.return_value = session
+        resp = session.get.return_value.__enter__.return_value
+        modules = {
+            "open_webui.models.config": SimpleNamespace(Config=SimpleNamespace(get=AsyncMock(return_value=0))),
+            "open_webui.retrieval.web.utils": SimpleNamespace(
+                validate_url=MagicMock(),
+                get_ssrf_safe_requests_session=MagicMock(return_value=session),
+            ),
+        }
+        with patch.dict(sys.modules, modules):
+            resp.status_code = 403
+            resp.headers = {"content-type": "text/html"}
+            out = await fetch_readable_page("https://example.org/403")
+            self.assertIn("HTTP 403", json.loads(out)["error"])
+            self.assertIsNone(ARTICLE_CACHE.get("readable:https://example.org/403"))
+
+            resp.status_code = 200
+            resp.headers = {"content-type": "text/html"}
+            resp.iter_content.return_value = [b"<html><body>Enable JS</body></html>"]
+            with patch("qwen_chat.web.html_to_readable_text", return_value="Enable JS"):
+                out = await fetch_readable_page("https://example.org/short")
+            self.assertIn("no readable text", json.loads(out)["error"])
+
+            resp.status_code = 200
+            resp.headers = {"content-type": "application/pdf"}
+            self.assertIsNone(await fetch_readable_page("https://example.org/doc.pdf"))
+
+            session.get.side_effect = RequestsConnectionError("reset")
+            out = await fetch_readable_page("https://example.org/down")
+            self.assertIn("error", json.loads(out))
 
     async def test_rss_stream_timeout_is_terminal(self):
         from qwen_chat.news import News

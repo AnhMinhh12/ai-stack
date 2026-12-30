@@ -1,4 +1,5 @@
 import io
+import shutil
 import json
 import unittest
 from importlib.util import find_spec
@@ -54,6 +55,20 @@ class OfficeSkills(unittest.TestCase):
         self.assertEqual(book["Dữ liệu"]["A3"].value,"001")
         self.assertEqual(len(book["Bieu_do"]._charts),1)
         self.assertEqual(json.loads(workbook_preview(data))["count"],3)
+
+    @unittest.skipUnless(find_spec("pptx") and find_spec("pypdfium2") and shutil.which("soffice"),
+                         "requires PowerPoint, PDFium and LibreOffice")
+    def test_preview_renders_every_slide(self):
+        from qwen_chat.reports import _docx_bytes_to_pdf_via_libreoffice, _preview_payload, verified_slide_count
+
+        deck = self.report("pptx")
+        pdf = _docx_bytes_to_pdf_via_libreoffice(deck, "pptx")
+        self.assertTrue(pdf and pdf.startswith(b"%PDF"))
+        payload, kind = _preview_payload(pdf)
+        self.assertEqual(kind, "json")
+        pages = json.loads(payload)
+        self.assertEqual(len(pages), verified_slide_count(deck))
+        self.assertTrue(pages and all(page.startswith("/9j/") for page in pages))
 
     @unittest.skipUnless(find_spec("pptx"), "pptx")
     def test_pptx(self):

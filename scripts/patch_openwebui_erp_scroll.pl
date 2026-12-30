@@ -20,16 +20,18 @@ sub replace_once {
 
 replace_once(
     <<'OLD',
-		history.currentId = userMessageId;
+		if (!queued) history.currentId = userMessageId;
+		else history = history;
 
 		// focus on chat input (skip during voice call to avoid triggering mobile keyboard)
 OLD
     <<'NEW',
-		history.currentId = userMessageId;
+		if (!queued) history.currentId = userMessageId;
+		else history = history;
 
 		// ERP reports can be taller than the viewport. Keep the question as the
 		// reading anchor; the user can scroll through the full report normally.
-		if (selectedModels.includes('htmp-erp-agent-staging')) {
+		if (!queued && selectedModels.includes('htmp-erp-agent-staging')) {
 			autoScroll = false;
 			await tick();
 			requestAnimationFrame(() => {
@@ -49,12 +51,12 @@ replace_once(
     <<'OLD',
 			try {
 				scrollToBottom();
-				await sendMessageSocket(
+				const completion = await sendMessageSocket(
 OLD
     <<'NEW',
 			try {
 				if (primaryModelId !== 'htmp-erp-agent-staging') scrollToBottom();
-				await sendMessageSocket(
+				const completion = await sendMessageSocket(
 NEW
     'pre-response scroll'
 );
@@ -119,15 +121,13 @@ NEW
 
 replace_once(
     <<'OLD',
-								on:scroll={(e) => {
-									autoScroll =
-										messagesContainerElement.scrollHeight - messagesContainerElement.scrollTop <=
+												(scrollHeight > lastScrollHeight && !userScrolled)));
+									lastScrollTop = scrollTop;
 OLD
     <<'NEW',
-								on:scroll={(e) => {
-									autoScroll =
-										!selectedModels.includes('htmp-erp-agent-staging') &&
-										messagesContainerElement.scrollHeight - messagesContainerElement.scrollTop <=
+												(scrollHeight > lastScrollHeight && !userScrolled)));
+									if (selectedModels.includes('htmp-erp-agent-staging')) autoScroll = false;
+									lastScrollTop = scrollTop;
 NEW
     'scroll tracking'
 );

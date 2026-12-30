@@ -9,6 +9,8 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from qwen_chat.page_fetch import page_session
+
 VN = timezone(timedelta(hours=7))
 log = logging.getLogger(__name__)
 
@@ -58,10 +60,10 @@ def dated_rows(root, feed, today):
 
 
 def download(url, maximum):
-    from open_webui.retrieval.web.utils import validate_url, get_ssrf_safe_requests_session
+    from open_webui.retrieval.web.utils import validate_url
 
     validate_url(url)
-    with get_ssrf_safe_requests_session(store_cookies=False) as session:
+    with page_session() as session:
         with session.get(url, timeout=(2, 4), stream=True, allow_redirects=False) as response:
             if response.status_code != 200:
                 raise ValueError('non-200')

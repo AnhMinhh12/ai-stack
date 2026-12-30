@@ -37,8 +37,9 @@ class Checks(unittest.TestCase):
         self.assertFalse(diagnose("@wrap\ndef f(db): pass\nf()"))
 
     def test_scope(self):
-        self.assertTrue(enabled("viết chương trình python"))
-        self.assertFalse(enabled("Phiên bản Python mới nhất"))
+        with patch.dict("os.environ", QWEN_PYTHON_REVIEW="1"):
+            self.assertTrue(enabled("viết chương trình python"))
+            self.assertFalse(enabled("Phiên bản Python mới nhất"))
         with patch.dict("os.environ", QWEN_PYTHON_REVIEW="0"):
             self.assertFalse(enabled("write python code"))
 
