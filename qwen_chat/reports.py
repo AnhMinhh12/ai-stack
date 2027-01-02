@@ -7,6 +7,7 @@ import csv
 import datetime as _dt
 import hashlib
 import io
+import json
 import logging
 import os
 import re
@@ -18,6 +19,11 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from qwen_chat.office.handoff import MAX_KPIS, normalize_kpis as _normalize_kpis
+from qwen_chat.office.artifacts import RESPONSE_MODE
+from qwen_chat.office.tables import (
+    _parse_numeric_cell, chart_from_table_ref as _chart_from_table_ref, is_total_row, sum_columns,
+)
 from qwen_chat.office.themes import LOGO, THEMES, palette
 
 log = logging.getLogger(__name__)
@@ -30,6 +36,7 @@ _MIME_BY_FORMAT = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "csv": "text/csv; charset=utf-8",
     "png": "image/png",
+    "webp": "image/webp",
 }
 
 _FONT_REGULAR_CANDIDATES = (
@@ -132,21 +139,25 @@ def _normalize_tables(tables: Any) -> list[dict[str, Any]]:
         return []
     out: list[dict[str, Any]] = []
     for idx, tbl in enumerate(tables):
-        if not isinstance(tbl, dict):
-            continue
+        if not isinstance(tbl, dict) or not isinstance(tbl.get("rows"), list):
+            raise ValueError(f"Bảng {idx+1} cần danh sách rows.")
+        if not isinstance(tbl.get("headers", []), list) or any(not isinstance(row, list) for row in tbl["rows"]):
+            raise ValueError(f"Bảng {idx+1} sai định dạng cột hoặc dòng.")
         headers = [str(h) for h in (tbl.get("headers") or [])]
         rows = [
             [("" if cell is None else cell) for cell in row]
-            for row in (tbl.get("rows") or [])
-            if isinstance(row, list)
+            for row in tbl["rows"]
         ]
         if not headers and rows:
             headers = [f"Cột {i + 1}" for i in range(len(rows[0]))]
+        if any(len(row) != len(headers) for row in rows):
+            raise ValueError(f"Bảng {idx+1} có dòng không khớp số cột.")
         if headers or rows:
             out.append(
                 {
                     "title": str(tbl.get("title") or f"Bảng {idx + 1}").strip(),
                     "headers": headers,
+                    "sum_cols": tbl.get("sum_cols", []),
                     "rows": rows,
                 }
             )
@@ -168,35 +179,25 @@ def _normalize_sections(sections: Any) -> list[dict[str, Any]]:
     return out
 
 
-def _normalize_kpis(kpis: Any) -> list[dict[str, str]]:
-    if not isinstance(kpis, list):
-        return []
-    out: list[dict[str, str]] = []
-    for item in kpis[:6]:
-        if not isinstance(item, dict):
-            continue
-        label = str(item.get("label") or "").strip()
-        value = str(item.get("value") or "").strip()
-        delta = str(item.get("delta") or "").strip()
-        if label and value:
-            out.append({"label": label, "value": value, "delta": delta})
-    return out
-
-
-def _normalize_charts(charts: Any) -> list[dict[str, Any]]:
+def _normalize_charts(charts: Any, tables: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     if not isinstance(charts, list):
         return []
     out: list[dict[str, Any]] = []
-    for item in charts[:6]:
+    if len(charts) > 6:
+        raise ValueError("Tối đa 6 biểu đồ mỗi báo cáo.")
+    for item in charts:
         if not isinstance(item, dict):
             continue
         labels = item.get("labels")
         values = item.get("values")
         series = item.get("series")
-        if not isinstance(labels, list) or not labels:
-            continue
-        if not (isinstance(values, list) and values) and not (isinstance(series, list) and series):
-            continue
+        if "table_index" in item:
+            if labels or values or series:
+                raise ValueError("Dùng table_index hoặc dữ liệu biểu đồ trực tiếp, không truyền cả hai.")
+            labels, values, series = _chart_from_table_ref(item, tables)
+        if values and series:
+            raise ValueError("Chỉ sử dụng values hoặc series cho một biểu đồ.")
+        _normalize_chart_series(labels, values, series)
         out.append(
             {
                 "after_section": item.get("after_section"),
@@ -211,38 +212,6 @@ def _normalize_charts(charts: Any) -> list[dict[str, Any]]:
     return out
 
 
-def _parse_numeric_cell(val: Any) -> tuple[Any, str | None]:
-    """Parse numeric or percentage strings into typed values with Excel format hint."""
-    if isinstance(val, bool):
-        return val, None
-    if isinstance(val, int):
-        return val, "#,##0"
-    if isinstance(val, float):
-        return val, "#,##0" if abs(val - round(val)) < 1e-9 else "#,##0.00"
-    if not isinstance(val, str):
-        return val, None
-    s = val.strip()
-    if not s:
-        return "", None
-    is_pct = s.endswith("%")
-    raw = s[:-1].strip() if is_pct else s
-    # Avoid turning IDs like 00123 or dates/codes into numbers
-    if re.match(r"^0\d+$", raw):
-        return s, None
-    # Handle standard US/international thousands "1,234.56" or plain "1234.5"
-    if re.match(r"^-?\d{1,3}(,\d{3})+(\.\d+)?$", raw):
-        num = float(raw.replace(",", ""))
-    elif re.match(r"^-?\d+(\.\d+)?$", raw):
-        num = float(raw)
-    else:
-        return s, None
-    if is_pct:
-        return num / 100.0, "0.0%"
-    if abs(num - round(num)) < 1e-9 and abs(num) < 1e15:
-        return int(round(num)), "#,##0"
-    return num, "#,##0.00"
-
-
 def _is_numeric_like_text(val: Any) -> bool:
     if isinstance(val, (int, float)) and not isinstance(val, bool):
         return True
@@ -250,14 +219,6 @@ def _is_numeric_like_text(val: Any) -> bool:
         s = val.strip()
         return bool(re.match(r"^-?[\d.,]+\s*(%|đ|VND|USD|SP|kg|tấn|giờ|h)?$", s, re.IGNORECASE))
     return False
-
-
-def _should_auto_sum_column(header: str, col_vals: list[tuple[Any, str | None]]) -> bool:
-    h = header.lower()
-    if any(tok in h for tok in ("stt", "năm", "year", "tháng", "mã", "code", "id", "tỷ lệ", "ty le", "%", "oee", "đơn giá", "gia")):
-        return False
-    typed = [v for v, fmt in col_vals if isinstance(v, (int, float)) and not isinstance(v, bool) and fmt != "0.0%"]
-    return len(typed) >= 2 and len(typed) >= len(col_vals) * 0.7
 
 
 def _fmt_num(v: float) -> str:
@@ -280,7 +241,7 @@ def _render_embedded_charts(charts: list[dict[str, Any]]) -> list[tuple[str, byt
             )
             rendered.append((ch["title"], png))
         except Exception as exc:
-            log.warning("Failed to render embedded chart '%s': %s", ch.get("title"), exc)
+            raise ValueError(f"Không dựng được biểu đồ {ch.get('title')}: {exc}") from exc
     return rendered
 
 
@@ -300,7 +261,6 @@ def _build_xlsx(
     charts: list[dict[str, Any]] | None = None,
 ) -> bytes:
     import openpyxl
-    from openpyxl.chart import BarChart, LineChart, Reference
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
 
@@ -340,7 +300,7 @@ def _build_xlsx(
     generated_formulas = set()
     table_locations = []
 
-    def _write_styled_table(ws, start_row: int, tbl: dict[str, Any], *, add_chart: bool = True) -> int:
+    def _write_styled_table(ws, start_row: int, tbl: dict[str, Any]) -> int:
         r = start_row
         if tbl["title"]:
             ws.cell(row=r, column=1, value=tbl["title"]).font = sub_font
@@ -367,20 +327,18 @@ def _build_xlsx(
         col_parsed: list[list[tuple[Any, str | None]]] = [[] for _ in range(col_count)]
         has_existing_total = False
         for row_idx, row_vals in enumerate(tbl["rows"]):
-            first_str = str(row_vals[0]).strip().lower() if row_vals else ""
-            is_total_row = first_str.startswith(("tổng", "tong", "total"))
-            if is_total_row:
-                has_existing_total = True
+            total_row = is_total_row(row_vals)
+            has_existing_total |= total_row
             ws.row_dimensions[r].height = 21
             for c_idx in range(1, col_count + 1):
                 raw_val = row_vals[c_idx - 1] if c_idx <= len(row_vals) else ""
                 typed_val, num_fmt = _parse_numeric_cell(raw_val)
-                if not is_total_row:
+                if not total_row:
                     col_parsed[c_idx - 1].append((typed_val, num_fmt))
                 cell = ws.cell(row=r, column=c_idx, value=typed_val)
-                cell.font = bold_font if is_total_row else body_font
-                cell.border = total_border if is_total_row else cell_border
-                if is_total_row:
+                cell.font = bold_font if total_row else body_font
+                cell.border = total_border if total_row else cell_border
+                if total_row:
                     cell.fill = total_fill
                 elif row_idx % 2 == 1:
                     cell.fill = zebra_fill
@@ -392,69 +350,40 @@ def _build_xlsx(
             r += 1
         data_end = r - 1
 
-        # Auto-append a real Excel =SUM(...) row when appropriate
-        if not has_existing_total and len(tbl["rows"]) >= 2:
-            sum_cols = [
-                c_idx
-                for c_idx in range(2, col_count + 1)
-                if _should_auto_sum_column(
-                    tbl["headers"][c_idx - 1] if c_idx <= len(tbl["headers"]) else "",
-                    col_parsed[c_idx - 1],
-                )
-            ]
-            if sum_cols:
-                ws.row_dimensions[r].height = 23
-                for c_idx in range(1, col_count + 1):
-                    cell = ws.cell(row=r, column=c_idx)
-                    cell.fill = total_fill
-                    cell.font = bold_font
-                    cell.border = total_border
-                    if c_idx == 1:
-                        cell.value = "Tổng cộng"
-                        cell.alignment = Alignment(horizontal="left", vertical="center")
-                    elif c_idx in sum_cols:
-                        col_ltr = get_column_letter(c_idx)
-                        cell.value = f"=SUM({col_ltr}{data_start}:{col_ltr}{data_end})"
-                        generated_formulas.add(cell)
-                        sample_fmt = next((f for _, f in col_parsed[c_idx - 1] if f), "#,##0")
-                        cell.number_format = sample_fmt
-                        cell.alignment = Alignment(horizontal="right", vertical="center")
-                r += 1
+        if has_existing_total and tbl.get("sum_cols"):
+            raise ValueError("Bảng đã có dòng tổng. Hãy bỏ dòng tổng trước khi yêu cầu sum_cols.")
+        sum_cols = sum_columns(tbl["headers"], tbl.get("sum_cols", []), col_parsed)
+        if sum_cols:
+            ws.row_dimensions[r].height = 23
+            for c_idx in range(1, col_count + 1):
+                cell = ws.cell(row=r, column=c_idx)
+                cell.fill = total_fill
+                cell.font = bold_font
+                cell.border = total_border
+                if c_idx == 1:
+                    cell.value = "Tổng cộng"
+                    cell.alignment = Alignment(horizontal="left", vertical="center")
+                elif c_idx in sum_cols:
+                    col_ltr = get_column_letter(c_idx)
+                    cell.value = f"=SUM({col_ltr}{data_start}:{col_ltr}{data_end})"
+                    generated_formulas.add(cell)
+                    sample_fmt = next((f for _, f in col_parsed[c_idx - 1] if f), "#,##0")
+                    cell.number_format = sample_fmt
+                    cell.alignment = Alignment(horizontal="right", vertical="center")
+            r += 1
 
         # Enable AutoFilter & freeze panes
         last_col_ltr = get_column_letter(col_count)
         ws.auto_filter.ref = f"A{header_row}:{last_col_ltr}{data_end}"
         ws.freeze_panes = f"A{header_row + 1}"
 
-        # Add native Excel chart next to table if table has label + numeric columns
-        if add_chart and 2 <= len(tbl["rows"]) <= 20 and col_count >= 2:
-            num_cols = [
-                c_idx
-                for c_idx in range(2, min(col_count + 1, 5))
-                if any(isinstance(v, (int, float)) and not isinstance(v, bool) for v, _ in col_parsed[c_idx - 1])
-            ]
-            if num_cols:
-                chart_end_row = data_end - (1 if has_existing_total else 0)
-                if chart_end_row >= data_start:
-                    ex_chart = BarChart() if len(num_cols) <= 2 else LineChart()
-                    ex_chart.title = tbl["title"] or title
-                    ex_chart.style = 10
-                    ex_chart.width = 16
-                    ex_chart.height = 9.5
-                    cats = Reference(ws, min_col=1, min_row=data_start, max_row=chart_end_row)
-                    for nc in num_cols:
-                        data_ref = Reference(ws, min_col=nc, min_row=header_row, max_row=chart_end_row)
-                        ex_chart.add_data(data_ref, titles_from_data=True)
-                    ex_chart.set_categories(cats)
-                    anchor_col = get_column_letter(col_count + 2)
-                    ws.add_chart(ex_chart, f"{anchor_col}{header_row}")
         return r + 1
 
     ws_main = wb.active
     ws_main.title = "Tong_quan"
     ws_main.views.sheetView[0].showGridLines = False
 
-    banner_span = max(4, max((len(t["headers"]) for t in tables), default=4))
+    banner_span = max(4, len(kpis or []), max((len(t["headers"]) for t in tables), default=4))
     banner_span = min(banner_span, 10)
     ws_main.merge_cells(start_row=1, start_column=1, end_row=1, end_column=banner_span)
     ws_main.row_dimensions[1].height = 32
@@ -476,11 +405,12 @@ def _build_xlsx(
         ws_main.row_dimensions[r].height = 18
         ws_main.row_dimensions[r + 1].height = 26
         ws_main.row_dimensions[r + 2].height = 18
-        for idx, kpi in enumerate(kpis[:5], start=1):
+        for idx, kpi in enumerate(kpis, start=1):
             c_lbl = ws_main.cell(row=r, column=idx, value=kpi["label"])
             c_val = ws_main.cell(row=r + 1, column=idx, value=kpi["value"])
             c_del = ws_main.cell(row=r + 2, column=idx, value=kpi.get("delta", ""))
             for c in (c_lbl, c_val, c_del):
+                c.data_type = "s"  # KPI cards are display text, never formulas.
                 c.fill = callout_fill
                 c.border = kpi_border
                 c.alignment = Alignment(horizontal="left", vertical="center")
@@ -514,7 +444,7 @@ def _build_xlsx(
 
     if len(tables) == 1 and not sections:
         ws_main.views.sheetView[0].showGridLines = True
-        r = _write_styled_table(ws_main, r, tables[0], add_chart=True)
+        r = _write_styled_table(ws_main, r, tables[0])
         _auto_fit(ws_main)
     else:
         _auto_fit(ws_main)
@@ -528,7 +458,7 @@ def _build_xlsx(
                 suffix += 1
             used_names.add(sname)
             ws = wb.create_sheet(title=sname)
-            _write_styled_table(ws, 1, tbl, add_chart=True)
+            _write_styled_table(ws, 1, tbl)
             _auto_fit(ws)
 
     if theme == "htmp":
@@ -647,6 +577,7 @@ def _build_docx(
     subtitle: str = "",
     kpis: list[dict[str, str]] | None = None,
     charts: list[dict[str, Any]] | None = None,
+    expected_pages: int | None = None,
 ) -> bytes:
     import docx
     from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -779,6 +710,9 @@ def _build_docx(
         p_b.paragraph_format.space_after = Pt(0)
         doc.add_paragraph().paragraph_format.space_after = Pt(4)
 
+    if expected_pages and expected_pages >= 4 and len(sections) >= 2 and (summary or kpis):
+        doc.add_page_break()
+
     for sec in sections:
         if sec["heading"]:
             p_sec = doc.add_paragraph(style="Heading 1")
@@ -835,8 +769,7 @@ def _build_docx(
 
         for r_idx, row_vals in enumerate(tbl["rows"]):
             row_cells = dtbl.add_row().cells
-            first_str = str(row_vals[0]).strip().lower() if row_vals else ""
-            is_total = first_str.startswith(("tổng", "tong", "total"))
+            is_total = is_total_row(row_vals)
             for idx in range(col_count):
                 cell = row_cells[idx]
                 if is_total:
@@ -869,30 +802,33 @@ def _docx_bytes_to_pdf_via_libreoffice(docx_bytes: bytes, extension="docx") -> b
     if os.environ.get("QWEN_PDF_LIBREOFFICE", "1").strip().lower() in ("0", "false", "off", "no"):
         return None
     try:
-        with tempfile.TemporaryDirectory(prefix="qwen_pdf_") as tmpdir:
-            tmp = Path(tmpdir)
-            in_path = tmp / f"report.{extension}"
-            profile_dir = tmp / "lo_profile"
-            in_path.write_bytes(docx_bytes)
-            proc = subprocess.run(
-                [
-                    soffice,
-                    "--headless",
-                    "--nologo",
-                    "--nofirststartwizard",
-                    f"-env:UserInstallation=file://{profile_dir}",
-                    "--convert-to",
-                    "pdf",
-                    "--outdir",
-                    str(tmp),
-                    str(in_path),
-                ],
-                capture_output=True,
-                timeout=25,
-            )
-            out_path = tmp / "report.pdf"
-            if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 200:
-                return out_path.read_bytes()
+        from qwen_chat.office.concurrency import get_libreoffice_thread_semaphore
+
+        with get_libreoffice_thread_semaphore():
+            with tempfile.TemporaryDirectory(prefix="qwen_pdf_") as tmpdir:
+                tmp = Path(tmpdir)
+                in_path = tmp / f"report.{extension}"
+                profile_dir = tmp / "lo_profile"
+                in_path.write_bytes(docx_bytes)
+                proc = subprocess.run(
+                    [
+                        soffice,
+                        "--headless",
+                        "--nologo",
+                        "--nofirststartwizard",
+                        f"-env:UserInstallation=file://{profile_dir}",
+                        "--convert-to",
+                        "pdf",
+                        "--outdir",
+                        str(tmp),
+                        str(in_path),
+                    ],
+                    capture_output=True,
+                    timeout=25,
+                )
+                out_path = tmp / "report.pdf"
+                if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 200:
+                    return out_path.read_bytes()
     except Exception as exc:
         log.warning("LibreOffice PDF conversion fallback to fpdf2: %s", exc)
     return None
@@ -1036,6 +972,7 @@ def _build_pptx(
     subtitle: str = "",
     kpis: list[dict[str, str]] | None = None,
     expected_slides: int | None = None,
+    expected_pages: int | None = None,
     charts: list[dict[str, Any]] | None = None,
 ) -> bytes:
     from pptx import Presentation
@@ -1383,6 +1320,7 @@ def build_report_bytes(
     subtitle: str = "",
     kpis: list[dict[str, Any]] | None = None,
     expected_slides: int | None = None,
+    expected_pages: int | None = None,
     charts: list[dict[str, Any]] | None = None,
 ) -> tuple[bytes, str, str]:
     """Build report file bytes in memory. Returns (data, clean_filename, format)."""
@@ -1391,7 +1329,7 @@ def build_report_bytes(
     norm_sections = _normalize_sections(sections)
     norm_tables = _normalize_tables(tables)
     norm_kpis = _normalize_kpis(kpis)
-    norm_charts = _normalize_charts(charts)
+    norm_charts = _normalize_charts(charts, tables=norm_tables)
     clean_title = (title or "Báo cáo tổng hợp").strip()
     clean_summary = (summary or "").strip()
     clean_subtitle = (subtitle or "").strip()
@@ -1418,6 +1356,7 @@ def build_report_bytes(
             subtitle=clean_subtitle,
             kpis=norm_kpis,
             charts=norm_charts,
+            expected_pages=expected_pages,
         )
     elif resolved_fmt == "pdf":
         data = _build_pdf(
@@ -1455,17 +1394,19 @@ def _normalize_chart_series(
     values: list[Any] | None,
     series: list[dict[str, Any]] | None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
-    clean_labels = [str(x).strip() for x in (labels or [])[:24]]
+    if len(labels or []) > 24 or len(series or []) > 6:
+        raise ValueError("Mỗi biểu đồ tối đa 24 nhãn và 6 chuỗi. Hãy chia thành nhiều biểu đồ.")
+    clean_labels = [str(x).strip() for x in (labels or [])]
     if not clean_labels:
         raise ValueError("labels phải có ít nhất 1 phần tử.")
     norm_series: list[dict[str, Any]] = []
     if isinstance(series, list) and series:
-        for idx, s in enumerate(series[:6]):
+        for idx, s in enumerate(series):
             if not isinstance(s, dict):
-                continue
+                raise ValueError("Chuỗi biểu đồ không hợp lệ.")
             s_vals = s.get("values")
             if not isinstance(s_vals, list) or len(s_vals) != len(clean_labels):
-                continue
+                raise ValueError("Số điểm trong chuỗi khác số nhãn.")
             norm_series.append(
                 {
                     "name": str(s.get("name") or f"Chuỗi {idx + 1}").strip(),
@@ -1700,11 +1641,13 @@ def _build_chart_pillow_fallback(
     """Clean Pillow fallback when matplotlib is unavailable (e.g. minimal host env)."""
     from PIL import Image, ImageDraw, ImageFont
 
-    clean_labels = labels[:20]
-    clean_vals = series[0]["values"][:20]
-    ctype = chart_type if chart_type in ("bar", "barh", "line", "pie", "donut") else "bar"
-
-    width, height = 1100, 640
+    if chart_type in {"pie", "donut", "barh"} and len(series) > 1:
+        raise ValueError("Trình vẽ dự phòng không hỗ trợ nhiều chuỗi cho kiểu biểu đồ này.")
+    clean_labels = labels
+    clean_vals = series[0]["values"]
+    ctype = chart_type
+    width = max(1100, 160 + 100 * len(labels))
+    height = max(640, 190 + 34 * len(labels)) if ctype in {"pie", "donut", "barh"} else 640
     img = Image.new("RGB", (width, height), (255, 255, 255))
     draw = ImageDraw.Draw(img)
 
@@ -1759,34 +1702,48 @@ def _build_chart_pillow_fallback(
             draw.text((left + bw + 8, cy - 9), _fmt_num(val), fill=(30, 58, 138), font=font_small)
     else:
         left, top, right, bottom = 95, 110, width - 55, height - 110
-        max_v = max(max(clean_vals), 1e-9) * 1.12
+        stacked = ctype == "stacked_bar"
+        rows = list(zip(*(group["values"] for group in series)))
+        low = min(0, min(min(row) for row in rows))
+        if stacked and low < 0:
+            raise ValueError("Trình vẽ dự phòng không hỗ trợ cột chồng âm.")
+        high = max(0, max((sum if stacked else max)(row) for row in rows))
+        span = high - low or 1
+        def ordinate(value):
+            return bottom - round((value - low) * (bottom - top) / span)
+
         for step in range(5):
-            y = bottom - int((bottom - top) * step / 4)
+            tick = low + span * step / 4
+            y = ordinate(tick)
             draw.line([left, y, right, y], fill=(226, 232, 240), width=1)
-            draw.text((18, y - 8), _fmt_num(max_v * step / 4), fill=(100, 116, 139), font=font_small)
-        draw.line([left, bottom, right, bottom], fill=(148, 163, 184), width=2)
-        draw.line([left, top, left, bottom], fill=(148, 163, 184), width=2)
-
-        n = len(clean_vals)
-        slot_w = (right - left) / max(n, 1)
-        points = []
-        for idx, (lbl, val) in enumerate(zip(clean_labels, clean_vals)):
-            cx = left + idx * slot_w + slot_w / 2
-            y = bottom - int((max(0.0, val) / max_v) * (bottom - top))
-            points.append((cx, y))
-            if ctype == "bar":
-                bw = min(68, slot_w * 0.6)
-                color = _CHART_PALETTE[idx % len(_CHART_PALETTE)]
-                draw.rectangle([cx - bw / 2, y, cx + bw / 2, bottom], fill=color)
-            draw.text((cx - 24, max(top - 22, y - 22)), _fmt_num(val), fill=(30, 58, 138), font=font_small)
-            short_lbl = lbl[:14] + ("…" if len(lbl) > 14 else "")
-            draw.text((cx - min(42, len(short_lbl) * 3.5), bottom + 14), short_lbl, fill=(30, 41, 59), font=font_small)
-
-        if ctype == "line":
-            if len(points) >= 2:
-                draw.line(points, fill=_CHART_PALETTE[0], width=4)
-            for cx, y in points:
-                draw.ellipse([cx - 6, y - 6, cx + 6, y + 6], fill=_CHART_PALETTE[1], outline=(255, 255, 255), width=2)
+            draw.text((18, y - 8), _fmt_num(tick), fill=(100, 116, 139), font=font_small)
+        draw.line([left, ordinate(0), right, ordinate(0)], fill=(148, 163, 184), width=2)
+        slot = (right - left) / len(labels)
+        centers = [left + (i + .5) * slot for i in range(len(labels))]
+        for cx, label in zip(centers, labels):
+            draw.text((cx, bottom + 12), label[:14], anchor="mt", fill="#1e293b", font=font_small)
+        columns = 1 if stacked or ctype == "combo" else len(series)
+        bw = min(68, slot * .75 / columns)
+        for j, group in enumerate(series):
+            color = _CHART_PALETTE[j % len(_CHART_PALETTE)]
+            if len(series) > 1:
+                x = left + j * (right - left) / len(series)
+                draw.rectangle([x, bottom + 55, x + 16, bottom + 71], fill=color)
+                draw.text((x + 22, bottom + 55), group["name"], fill="#1e293b", font=font_small)
+            if ctype == "line" or (ctype == "combo" and j == 1):
+                points = [(cx, ordinate(row[j])) for cx, row in zip(centers, rows)]
+                if len(points) > 1:
+                    draw.line(points, fill=color, width=4)
+                for x, y in points:
+                    draw.ellipse([x-5, y-5, x+5, y+5], fill=color)
+                continue
+            for cx, row in zip(centers, rows):
+                base = sum(row[:j]) if stacked else 0
+                y1, y2 = sorted((ordinate(base), ordinate(base + row[j])))
+                x = cx - bw * columns / 2 + (0 if stacked else j * bw)
+                draw.rectangle([x, y1, x+bw-1, y2], fill=color)
+                if len(series) == 1:
+                    draw.text((cx, y1 - 6), _fmt_num(row[j]), anchor="mb", fill="#1e3a8a", font=font_small)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -1805,6 +1762,8 @@ def build_chart_png_bytes(
     """Render a crisp Unicode PNG chart via Matplotlib (200 DPI) with Pillow fallback."""
     clean_labels, norm_series = _normalize_chart_series(labels, values, series)
     ctype = (chart_type or "bar").strip().lower()
+    if ctype == "combo" and len(norm_series) != 2:
+        raise ValueError("Biểu đồ combo cần đúng hai chuỗi dữ liệu.")
     if ctype not in _SUPPORTED_CHART_TYPES:
         ctype = "bar"
     try:
@@ -1837,11 +1796,34 @@ def _preview_payload(pdf: bytes):
         return pdf, "pdf"
 
 
+def _preview_webp_pages(pdf: bytes):
+    try:
+        result = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).with_name("deck_preview.py")), "--webp"],
+            input=pdf, capture_output=True, timeout=20, check=True,
+        )
+        parsed = json.loads(result.stdout)
+        pages = parsed.get("pages") if isinstance(parsed, dict) else None
+        if isinstance(pages, list) and pages:
+            return pages
+    except (OSError, subprocess.SubprocessError, ValueError):
+        log.warning("WebP per-page preview unavailable, falling back")
+    return None
+
+
+def _pdf_page_count(pdf):
+    result = subprocess.run(
+        [sys.executable, "-B", str(Path(__file__).with_name("deck_preview.py")), "--count"],
+        input=pdf, capture_output=True, timeout=10, check=True,
+    )
+    return int(result.stdout)
+
+
 def verified_slide_count(data, target=None):
     import zipfile
     with zipfile.ZipFile(io.BytesIO(data)) as deck:
         count = sum(bool(re.fullmatch(r"ppt/slides/slide[0-9]+.xml", n)) for n in deck.namelist())
-    if target and count != target:
+    if target and target >= 2 and count != target:
         action = "giảm" if count > target else "tăng"
         raise ValueError(
             f"Đã dựng {count} slide, yêu cầu {target}. Chưa lưu file. "
@@ -1872,9 +1854,15 @@ async def save_generated_file_for_user(
         extra.update(version=revision["version"], parent_id=revision["parent_id"],
                      theme=revision["plan"]["theme"], metric_checks=len(revision["checks"]))
     # Only the report writer may request conversion, never sandbox outputs or uploads.
+    review_images = None
     if preview_office and fmt in {"pptx", "docx", "xlsx"}:
         if fmt == "pptx":
-            extra["slide_count"] = verified_slide_count(data, expected_slides)
+            actual_slides = verified_slide_count(data)
+            extra["slide_count"] = actual_slides
+            if expected_slides and expected_slides >= 2 and actual_slides != expected_slides:
+                extra["slide_count_warning"] = (
+                    f"Tệp đã lưu có {actual_slides} slide (mục tiêu {expected_slides} slide)."
+                )
         try:
             if fmt == "xlsx":
                 from qwen_chat.office.preview import workbook_preview
@@ -1885,30 +1873,95 @@ async def save_generated_file_for_user(
                 if not payload or not payload.startswith(b"%PDF"):
                     raise ValueError("Office conversion unavailable")
                 kind = "pdf"
+                if fmt == "docx":
+                    try:
+                        from qwen_chat.office.pagination import fit_pages
+                        data, payload, extra["page_count"] = await asyncio.to_thread(
+                            fit_pages, data, payload, revision["plan"].get("expected_pages") if revision else None,
+                            count=_pdf_page_count, render=_docx_bytes_to_pdf_via_libreoffice,
+                        )
+                    except (OSError, ValueError, subprocess.SubprocessError):
+                        log.warning("Không xác minh được số trang trong bản xem trước Word.")
                 if fmt == "pptx":
-                    payload, kind = await asyncio.to_thread(_preview_payload, payload)
-            suffix = "pdf" if kind == "pdf" else "json"
-            preview = await save_generated_file_for_user(
-                user_id=user_id, filename=Path(filename).stem + ".preview." + suffix, fmt=suffix, data=payload
-            )
-            extra.update(preview_format=kind, preview_id=preview["file_id"])
+                    webp_pages = await asyncio.to_thread(_preview_webp_pages, payload)
+                    if webp_pages:
+                        import base64
+                        stem = Path(filename).stem
+                        review_images = [page["full"] for page in webp_pages]
+                        run_vision = bool(
+                            revision and os.getenv("QWEN_OFFICE_VISION", "1").lower() not in {"0", "off", "false"}
+                        )
+                        save_coro = asyncio.gather(
+                            *(
+                                save_generated_file_for_user(
+                                    user_id=user_id,
+                                    filename=f"{stem}.slide-{idx:02d}.webp",
+                                    fmt="webp",
+                                    data=base64.b64decode(page["full"]),
+                                )
+                                for idx, page in enumerate(webp_pages, 1)
+                            )
+                        )
+                        if run_vision:
+                            from qwen_chat.office.review import review_pages
+                            saved_pages, vr_res = await asyncio.gather(
+                                save_coro, review_pages(review_images), return_exceptions=True
+                            )
+                            if isinstance(saved_pages, Exception):
+                                raise saved_pages
+                            if not isinstance(vr_res, Exception):
+                                extra["visual_review"] = vr_res
+                        else:
+                            saved_pages = await save_coro
+                        page_ids = [p["file_id"] for p in saved_pages]
+                        manifest = json.dumps(
+                            {"version": 2, "thumbs": [page["thumb"] for page in webp_pages]}
+                        ).encode("utf-8")
+                        preview = await save_generated_file_for_user(
+                            user_id=user_id,
+                            filename=f"{stem}.preview.json",
+                            fmt="json",
+                            data=manifest,
+                        )
+                        extra.update(
+                            preview_format="webp_pages",
+                            preview_id=preview["file_id"],
+                            preview_pages=page_ids,
+                        )
+                    else:
+                        payload, kind = await asyncio.to_thread(_preview_payload, payload)
+            if "preview_id" not in extra:
+                suffix = "pdf" if kind == "pdf" else "json"
+                preview = await save_generated_file_for_user(
+                    user_id=user_id, filename=Path(filename).stem + ".preview." + suffix, fmt=suffix, data=payload
+                )
+                extra.update(preview_format=kind, preview_id=preview["file_id"])
+                if kind == "json":
+                    review_images = payload
         except Exception as exc:
             log.warning("Office preview unavailable fmt=%s error=%s", fmt, type(exc).__name__)
-    if revision and extra.get("preview_id") and os.getenv("QWEN_OFFICE_VISION", "1").lower() not in {"0", "off", "false"}:
+    if revision and fmt == "docx":
+        expected = revision["plan"].get("expected_pages")
+        actual = extra.get("page_count")
+        if expected and actual != expected:
+            observed = f"có {actual} trang" if actual else "chưa xác minh được số trang"
+            extra["page_count_warning"] = f"Bản xem trước Word {observed}. Yêu cầu là {expected} trang."
+    if revision and extra.get("preview_id") and "visual_review" not in extra and os.getenv("QWEN_OFFICE_VISION", "1").lower() not in {"0", "off", "false"}:
         try:
             from qwen_chat.office.review import review_pages
-            if fmt == "xlsx":
-                pdf = await asyncio.to_thread(_docx_bytes_to_pdf_via_libreoffice, data, fmt)
-            elif fmt == "docx":
-                pdf = payload
+            if review_images is not None:
+                extra["visual_review"] = await review_pages(review_images)
             else:
-                pdf = None
-            if pdf:
-                images, image_type = await asyncio.to_thread(_preview_payload, pdf)
-            else:
-                images, image_type = payload, kind
-            if image_type == "json":
-                extra["visual_review"] = await review_pages(images)
+                if fmt == "xlsx":
+                    pdf = await asyncio.to_thread(_docx_bytes_to_pdf_via_libreoffice, data, fmt)
+                elif fmt == "docx":
+                    pdf = payload
+                else:
+                    pdf = None
+                if pdf:
+                    images, image_type = await asyncio.to_thread(_preview_payload, pdf)
+                    if image_type == "json":
+                        extra["visual_review"] = await review_pages(images)
         except Exception as exc:
             log.warning("Office review unavailable: %s", type(exc).__name__)
     file_id = str(uuid.uuid4())
@@ -1948,8 +2001,10 @@ async def save_generated_file_for_user(
         "filename": filename,
         "format": fmt,
         "size_bytes": len(data),
-        **{k:extra[k] for k in ("theme","version","metric_checks","visual_review") if k in extra},
+        **{k:extra[k] for k in ("theme","version","metric_checks","visual_review","page_count") if k in extra},
         **({"slide_count": extra["slide_count"]} if "slide_count" in extra else {}),
+        **({"warning": extra["page_count_warning"]} if "page_count_warning" in extra else {}),
+        **({"warning": extra["slide_count_warning"]} if "slide_count_warning" in extra else {}),
         "download_url": url,
         "markdown_link": f"[Tải {filename}]({url})",
         "markdown_image": f"![{Path(filename).stem}]({url})" if fmt == "png" else None,
@@ -1967,6 +2022,10 @@ GENERATE_REPORT_TOOL_SPEC: dict[str, Any] = {
         "type": "object",
         "properties": {
             "theme": {"type": "string", "enum": list(THEMES), "description": "Mẫu Office: executive điều hành, industrial sản xuất, minimal tối giản, htmp có logo khi người dùng yêu cầu."},
+            "response_mode": RESPONSE_MODE,
+            "data_ref": {"type": "string", "description": "Tùy chọn: mã tham chiếu dữ liệu (vd 'rc_1') do run_code trả về từ report_data.json để nạp trực tiếp tables/kpis mà không truyền lại các trường đã có trong data_ref."},
+            "target_slides": {"type": "integer", "minimum": 2, "maximum": 60, "description": "Tùy chọn (PPTX): chỉ điền khi người dùng yêu cầu chính xác số slide cụ thể (từ 2 trở lên, vd 10, 15). Để trống nếu chỉ nói chung 'tạo 1 slide pp' / 'làm bài thuyết trình'."},
+            "target_pages": {"type": "integer", "minimum": 2, "maximum": 60, "description": "Tùy chọn (DOCX): chỉ điền khi người dùng yêu cầu chính xác số trang cụ thể (từ 2 trở lên, vd 5). Để trống nếu không ép cứng số trang."},
             "filename": {"type": "string", "description": "Tên file mong muốn, ví dụ 'bao-cao-thang-12.xlsx', '.docx', '.pdf', '.pptx', '.csv'."},
             "format": {"type": "string", "enum": ["xlsx", "docx", "pdf", "pptx", "csv"], "description": "Định dạng file đầu ra."},
             "title": {"type": "string", "description": "Tiêu đề chính của báo cáo."},
@@ -1974,7 +2033,8 @@ GENERATE_REPORT_TOOL_SPEC: dict[str, Any] = {
             "summary": {"type": "string", "description": "Đoạn tóm tắt điều hành ngắn gọn (tùy chọn)."},
             "kpis": {
                 "type": "array",
-                "description": "Các thẻ KPI nổi bật đầu báo cáo (tùy chọn, tối đa 4-5 thẻ).",
+                "description": "Các thẻ KPI nổi bật đầu báo cáo (tùy chọn, tối đa 6 thẻ).",
+                "maxItems": MAX_KPIS,
                 "items": {
                     "type": "object",
                     "properties": {
@@ -2005,6 +2065,7 @@ GENERATE_REPORT_TOOL_SPEC: dict[str, Any] = {
                     "properties": {
                         "title": {"type": "string"},
                         "headers": {"type": "array", "items": {"type": "string"}},
+                        "sum_cols": {"type": "array", "items": {"type": ["string", "integer"]}, "description": "Excel: chỉ rõ tên cột hoặc chỉ số đếm từ 0 (cột 0 dành cho nhãn) cần công thức SUM, chỉ dùng cho đại lượng cộng được. Bỏ trống nếu không cần tổng."},
                         "rows": {"type": "array", "items": {"type": "array"}},
                     },
                 },
@@ -2016,6 +2077,9 @@ GENERATE_REPORT_TOOL_SPEC: dict[str, Any] = {
                     "type": "object",
                     "properties": {
                         "after_section": {"type": "integer", "description": "PPTX: xen biểu đồ sau mục liên quan, tính từ 1."},
+                        "table_index": {"type": "integer", "description": "Tùy chọn: lấy trực tiếp dữ liệu từ bảng số N (tính từ 1) thay vì lặp lại labels/values."},
+                        "label_col": {"description": "Cột nhãn khi dùng table_index (chỉ số từ 0 hoặc tên tiêu đề cột, mặc định 0)."},
+                        "value_cols": {"type": "array", "description": "Bắt buộc chỉ rõ cột giá trị nếu bảng có hơn 2 cột khi dùng table_index (chỉ số từ 0 hoặc tên cột)."},
                         "chart_type": {"type": "string", "enum": ["bar", "barh", "line", "pie", "donut", "grouped_bar", "stacked_bar", "combo"]},
                         "title": {"type": "string"},
                         "labels": {"type": "array", "items": {"type": "string"}},
@@ -2032,7 +2096,7 @@ GENERATE_REPORT_TOOL_SPEC: dict[str, Any] = {
                         },
                         "unit": {"type": "string"},
                     },
-                    "required": ["title", "labels"],
+                    "required": ["title"],
                 },
             },
         },

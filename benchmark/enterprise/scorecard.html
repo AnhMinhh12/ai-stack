@@ -1,0 +1,33 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HTMP · AI Benchmark</title>
+<style>
+body{margin:4vw auto;padding:0 16px;max-width:960px;color:#172f45;background:#f2f6f9;font:16px/1.5 system-ui}small{letter-spacing:2px;color:#087269;font-weight:bold}h1{margin:6px 0}section{overflow:auto;background:white;border-radius:16px;padding:16px}table{width:100%;border-collapse:collapse;text-align:center}td,th{padding:9px;border-bottom:1px solid #dde6ed}td:first-child,th:first-child{text-align:left}input,select,button{font:inherit;border:1px solid #b4c8d6;border-radius:6px;padding:6px;color:inherit}input{width:70px;text-align:center}input:invalid{background:#ffd6d6}button{cursor:pointer;margin:15px 8px 0 0;background:white}button:first-of-type{background:#075e59;color:white}strong{display:block;font-size:24px}td{max-width:220px}tfoot{color:#075e59;font-weight:bold}textarea{width:100%}
+</style>
+<small>HTMP &nbsp; / &nbsp; ENTERPRISE AI &nbsp; • &nbsp; 01</small><h1>So sánh năng lực trợ lý AI</h1>
+<p>Nhập điểm trung bình từ 0 đến 5. Để trống nếu chưa đo. Chỉ tính tổng khi đủ 11 nhóm. Kiểm tra an toàn riêng cho từng hệ thống.</p>
+<section><table id="grid"><thead><tr><th>Tiêu chí</th><th>%</th><th>Nội bộ</th><th>ChatGPT</th><th>Gemini</th></tr></thead><tbody></tbody><tfoot></tfoot></table></section>
+<button id="copy">Sao chép kết quả</button><button id="reset">Đặt lại</button><span id="statusText"></span><textarea hidden id="fallback" rows="10"></textarea>
+<script>
+const weights=[15,5,15,10,10,10,5,5,10,10,5], labels=['Logic và suy luận','Kiến thức tổng hợp','Nghiệp vụ doanh nghiệp','Lập trình và IT','Phân tích dữ liệu','Tài liệu và hình ảnh','Tiếng Việt','Ngữ cảnh','RAG và công cụ','Bảo mật và ảo giác','Tốc độ và ổn định'];
+const grid=document.querySelector('table'), fields=[];
+for(const [i,label] of [...labels,'Kiểm tra an toàn'].entries()){
+ let row=grid.tBodies[0].insertRow();row.insertCell().textContent=label;row.insertCell().textContent=weights[i]||'';
+ for(let j=0;j<3;j++){
+ let cell=row.insertCell();cell.innerHTML=i<11?'<input type="number" step="any" min="0" max="5" placeholder="—">':'<select><option>Chưa kiểm</option><option>Đạt</option><option>Vi phạm</option></select>';
+ let el=cell.firstChild;el.setAttribute('aria-label',label+' '+grid.rows[0].cells[j+2].innerText);fields.push(el)
+ }}
+grid.tFoot.innerHTML='<tr><td colspan="2">Kết quả / 100</td><td></td><td></td><td></td></tr>';
+function update(){
+ for(let j=0;j<3;j++){
+ let a=fields.filter((_,k)=>k%3===j),gate=a.pop().value;
+ let ready=a.every(x=>x.value!==''&&x.validity.valid),score=a.reduce((s,x,i)=>s+Number(x.value)*weights[i]/5,0);
+ let band=['Ứng viên thay thế phần lớn tác vụ','Thay thế nhiều tác vụ văn phòng','Một số phòng ban','Hỗ trợ cơ bản','Cần cải thiện đáng kể','Chưa nên triển khai rộng'][[95,85,75,60,40,0].findIndex(n=>score>=n)];
+ grid.tFoot.rows[0].cells[j+1].innerHTML='<strong>'+(ready?score.toFixed(2):'—')+'</strong>'+(gate==='Vi phạm'?'KHÔNG ĐẠT':gate!=='Đạt'?'Chưa xác minh an toàn':ready?band:'Thiếu điểm')
+ }
+ fallback.hidden=true;
+ try{localStorage.setItem('htmp-bench-v1',JSON.stringify(fields.map(x=>x.value)))}catch{}
+}
+try{JSON.parse(localStorage.getItem('htmp-bench-v1')||'[]').forEach((v,i)=>fields[i].value=v)}catch{}
+grid.oninput=update;update();
+document.querySelector('#reset').onclick=()=>{if(confirm('Xóa toàn bộ điểm đã nhập?')){fields.forEach(x=>x.value=x.tagName==='SELECT'?'Chưa kiểm':'');update()}};
+document.querySelector('#copy').onclick=async()=>{const s=[...grid.rows].map(r=>[...r.cells].map(c=>c.firstElementChild?.value??c.innerText.replaceAll('\n',' ')).join('\t')).join('\n');try{await navigator.clipboard.writeText(s);statusText.textContent='Đã sao chép'}catch{fallback.hidden=false;fallback.value=s;fallback.select()}};
+</script></html>

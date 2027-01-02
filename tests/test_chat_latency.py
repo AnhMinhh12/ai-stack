@@ -319,8 +319,8 @@ async def run(model_id, event_emitter, save_current_response_stream):
                 {"role": "user", "content": "cảm ơn bạn"},
             ]
         }
-        self.assertTrue(configure_text_latency(casual_followup, has_files=False, has_knowledge=False))
-        self.assertEqual(casual_followup["chat_template_kwargs"]["reasoning_effort"], "none")
+        self.assertIsNone(configure_text_latency(casual_followup, has_files=False, has_knowledge=False))
+        self.assertNotIn("chat_template_kwargs", casual_followup)
 
         long_followup = {
             "messages": [
@@ -329,8 +329,8 @@ async def run(model_id, event_emitter, save_current_response_stream):
                 {"role": "user", "content": "Hãy phân tích chi tiết giúp tôi sự khác nhau giữa PostgreSQL và MySQL về mặt hiệu năng ghi, khóa giao dịch và sao lưu dữ liệu."},
             ]
         }
-        self.assertTrue(configure_text_latency(long_followup, has_files=False, has_knowledge=False))
-        self.assertEqual(long_followup["chat_template_kwargs"]["reasoning_effort"], "none")
+        self.assertIsNone(configure_text_latency(long_followup, has_files=False, has_knowledge=False))
+        self.assertNotIn("chat_template_kwargs", long_followup)
 
     def test_context_query_and_table_passage_grouping(self):
         from qwen_chat.context import build_context_query, select_relevant_excerpt

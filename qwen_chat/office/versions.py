@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 
+from qwen_chat.office.deck_parallel import prepare_docx_plan, prepare_pptx_plan
 from qwen_chat.office.metrics import bind_metrics, chart_links, sync_values
 from qwen_chat.office.themes import THEMES
 from qwen_chat.reports import (
@@ -49,12 +50,15 @@ def recent_files(messages):
 
 def normalize(args):
     args = dict(args)
-    for key, fn in (("sections", _normalize_sections), ("tables", _normalize_tables),
-                    ("charts", _normalize_charts), ("kpis", _normalize_kpis)):
+    for key, fn in (("sections", _normalize_sections), ("tables", _normalize_tables), ("kpis", _normalize_kpis)):
         raw = args.get(key) or []
         args[key] = fn(raw)
         if len(args[key]) != len(raw):
             raise ValueError(f"{key} có mục không hợp lệ hoặc vượt giới hạn. Kiểm tra lại trước khi xuất.")
+    raw_charts = args.get("charts") or []
+    args["charts"] = _normalize_charts(raw_charts, tables=args["tables"])
+    if len(args["charts"]) != len(raw_charts):
+        raise ValueError("charts có mục không hợp lệ hoặc vượt giới hạn. Kiểm tra lại trước khi xuất.")
     if args["fmt"] == "pptx" and any(len(t["rows"]) > 12 for t in args["tables"]):
         raise ValueError("Tách bảng PowerPoint thành các phần tối đa 12 dòng")
     return args
@@ -113,8 +117,18 @@ def describe(plan, layout):
                 kpis=plan["kpis"])
 
 
-async def publish(user_id, args, parent=None):
+async def _emit_status(on_status, description: str, *, done: bool = False) -> None:
+    if not on_status:
+        return
+    try:
+        await on_status(description, done=done)
+    except Exception:
+        pass
+
+
+async def publish(user_id, args, parent=None, *, on_status=None):
     args = dict(args)
+    evidence_brief = str(args.pop("evidence_brief", "") or "")
     for key, default in (("theme","executive"),("title","Báo cáo tổng hợp"),("subtitle",""),("summary","")):
         args.setdefault(key,default)
     args["fmt"] = _normalize_format(args.get("fmt"), args.get("filename"))
@@ -122,6 +136,22 @@ async def publish(user_id, args, parent=None):
     revision = None
     if args["fmt"] in FORMATS:
         source = normalize(args)
+        if parent is None and source["fmt"] == "pptx":
+            await _emit_status(on_status, "Đang mở rộng song song nội dung các slide…")
+            source, _deck_stats = await prepare_pptx_plan(
+                source,
+                expected_slides=source.get("expected_slides"),
+                evidence_brief=evidence_brief,
+            )
+            source = normalize(source)
+        elif parent is None and source["fmt"] == "docx":
+            await _emit_status(on_status, "Đang mở rộng song song nội dung báo cáo Word…")
+            source, _doc_stats = await prepare_docx_plan(
+                source,
+                expected_pages=source.get("expected_pages"),
+                evidence_brief=evidence_brief,
+            )
+            source = normalize(source)
         args, checks = bind_metrics(source)
         checks.extend(f"linked:{i+1}" for i in chart_links(args))
         rev = 1
@@ -131,12 +161,16 @@ async def publish(user_id, args, parent=None):
             args["filename"] = f"{stem}.{args['fmt']}"
         revision = dict(plan=source, layout=layout, checks=checks, version=rev,
                         parent_id=parent.id if parent else None)
+    await _emit_status(on_status, "Đang kết xuất tệp Office & biểu đồ native…")
     data, name, fmt = await asyncio.to_thread(build_report_bytes, layout=layout, **args)
-    return await save_generated_file_for_user(user_id=user_id, data=data, filename=name, fmt=fmt,
+    await _emit_status(on_status, "Đang tạo ảnh xem trước & kiểm tra bố cục…")
+    saved = await save_generated_file_for_user(user_id=user_id, data=data, filename=name, fmt=fmt,
         preview_office=True, expected_slides=args.get("expected_slides"), revision=revision)
+    await _emit_status(on_status, f"Đã hoàn tất tệp {saved.get('filename') or name}.", done=True)
+    return saved
 
 
-async def edit(user_id, candidates, file_id="", path="", changes=None):
+async def edit(user_id, candidates, file_id="", path="", changes=None, *, on_status=None):
     from open_webui.models.files import Files
 
     for fid in candidates:
@@ -151,7 +185,7 @@ async def edit(user_id, candidates, file_id="", path="", changes=None):
         if not file_id and len(candidates) > 1 and fid != candidates[0]:
             break
         if changes:
-            return await publish(user_id, apply_changes(info["plan"],changes), obj)
+            return await publish(user_id, apply_changes(info["plan"],changes), obj, on_status=on_status)
         selection = lookup(info["plan"],path) if path else describe(info["plan"],info["layout"])
         m_row = re.fullmatch(r"tables\.(\d+)\.rows\.(\d+)", path or "")
         if m_row and isinstance(selection, list):

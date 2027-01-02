@@ -1,0 +1,4 @@
+
+assert source.count == 10_000_000
+import builtins
+builtins.print("rows", source.count, "peak_RSS_KiB", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)

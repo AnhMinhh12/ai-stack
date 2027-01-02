@@ -1,0 +1,24 @@
+# Prepend this harness to the reviewed first Python snippet. No disk file is created.
+import resource
+from contextlib import contextmanager
+
+class VirtualCSV:
+    count = 0
+    def __iter__(self):
+        yield "id,note\n"
+        line = '1,"' + ('x' * 995) + '"\n'
+        assert len(line) == 1000
+        for i in range(10_000_000):
+            self.count += 1
+            yield line
+
+source = VirtualCSV()
+
+@contextmanager
+def open(filepath, mode, encoding, newline):
+    assert filepath == "huge_file.csv" and mode == "r"
+    yield source
+
+def print(*args):
+    pass
+

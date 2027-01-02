@@ -156,14 +156,17 @@ class FocusTests(unittest.TestCase):
         self.assertGreater(len(select_relevant_excerpt(table_body, 22000, 'Alpha Beta')), 10000)
 
     def test_output_tools_scoped_and_followup(self):
-        from qwen_chat.tool_selection import offer_output_tools
-        messages = [{"role": "user", "content": "Giải thích cấu tạo CPU"}]
-        self.assertFalse(offer_output_tools(messages))
-        self.assertTrue(offer_output_tools(messages, has_files=True))
-        for text in ("Cho tôi biểu đồ", "Xuất Excel", "Create a chart", "Báo cáo PDF"):
-            self.assertTrue(offer_output_tools([{"role": "user", "content": text},
-                                                {"role": "assistant", "content": "Dùng dữ liệu nào?"},
-                                                {"role": "user", "content": "Tháng trước"}]))
+        from qwen_chat.turn import prepare_turn
+        for text in ("Cho tôi biểu đồ", "Xuất Excel", "Create a chart", "Báo cáo PDF", "Đóng gói để gửi sếp"):
+            messages = [{"role": "user", "content": text},
+                        {"role": "assistant", "content": "Dùng dữ liệu nào?"},
+                        {"role": "user", "content": "Tháng trước"}]
+            turn = prepare_turn({"messages": messages}, {}, {}, user_id="u", features={},
+                                has_knowledge=False, is_note_chat=False, event_emitter=None)
+            self.assertIn("generate_report_file", turn.tools)
+            self.assertIn("create_chart_image", turn.tools)
+            self.assertNotIn("edit_office_file", turn.tools)
+            self.assertNotIn("search_web", turn.tools)
 
     def test_plan_web_reads_skips_social_login_walls_and_google_redirects(self):
         from qwen_chat.web import plan_web_reads, _is_google_redirect_url

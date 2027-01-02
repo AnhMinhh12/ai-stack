@@ -45,7 +45,42 @@ def max_tool_iterations() -> int:
     return max(1, min(12, int(raw))) if raw.isdecimal() and len(raw) <= 2 else 6
 
 
-def stop_tools(body: dict[str, Any], iteration: int, limit: int | None, web_rounds: int, repeated: bool) -> str | None:
+_OUTPUT_TOOL_NAMES = frozenset({"generate_report_file", "create_chart_image", "edit_office_file"})
+_WEB_TOOL_NAMES = frozenset({"search_web", "fetch_url"})
+
+
+def _tool_name(spec: Any) -> str:
+    if not isinstance(spec, dict):
+        return ""
+    fn = spec.get("function")
+    if isinstance(fn, dict) and fn.get("name"):
+        return str(fn["name"])
+    return str(spec.get("name") or "")
+
+
+def prune_web_tools_keep_outputs(body: dict[str, Any]) -> bool:
+    """Drop web-search tools while keeping report/chart/office output tools when present."""
+    tools = body.get("tools")
+    if not isinstance(tools, list) or not tools:
+        return False
+    kept = [t for t in tools if _tool_name(t) in _OUTPUT_TOOL_NAMES]
+    if not kept:
+        return False
+    body["tools"] = kept
+    if isinstance(body.get("tool_choice"), dict):
+        body["tool_choice"] = "auto"
+    return True
+
+
+def stop_tools(
+    body: dict[str, Any],
+    iteration: int,
+    limit: int | None,
+    web_rounds: int,
+    repeated: bool,
+    *,
+    preserve_output_tools: bool = False,
+) -> str | None:
     reason = None
     if repeated:
         reason = "repeat"
@@ -54,6 +89,8 @@ def stop_tools(body: dict[str, Any], iteration: int, limit: int | None, web_roun
     elif web_rounds >= 3:
         reason = "web"
     if reason:
+        if preserve_output_tools and reason in ("web", "repeat") and prune_web_tools_keep_outputs(body):
+            return f"{reason}_web_only"
         body.pop("tools", None)
         body.pop("tool_choice", None)
     return reason
@@ -76,13 +113,14 @@ class ToolGuard:
         }
     )
 
-    def __init__(self, *, expect_deck=False) -> None:
-        self.expect_deck = expect_deck
+    def __init__(self) -> None:
         self.seen: set[tuple[str, str]] = set()
         self.repeated: bool = False
         self.failures: set[tuple[str, str]] = set()
         self.error_counts: dict[str, int] = {}
         self.code_runs: int = 0
+        self.data_ready = False
+        self.output_failed: bool = False
 
     def observe(self, name: str, result: Any, params: Any = None) -> None:
         parsed = result
@@ -93,11 +131,11 @@ class ToolGuard:
                 return
         if name in ("run_code", "analyze_attached_files"):
             self.code_runs += 1
-            if isinstance(parsed, dict) and parsed.get("ok") and parsed.get("outputs") and (
-                not self.expect_deck or any(
-                    isinstance(f, dict) and str(f.get("filename")).lower().endswith(".pptx")
-                    for f in parsed["outputs"]
-                )
+            if isinstance(parsed, dict) and parsed.get("ok") is True and parsed.get("data_refs"):
+                self.data_ready = True
+            if isinstance(parsed, dict) and parsed.get("ok") and not parsed.get("data_refs") and any(
+                isinstance(f, dict) and str(f.get("filename")).lower().endswith((".pptx", ".docx", ".xlsx", ".pdf", ".csv"))
+                for f in parsed.get("outputs") or []
             ):
                 # File already generated & saved successfully; present download link instead of rewriting.
                 self.repeated = True
@@ -118,6 +156,8 @@ class ToolGuard:
                 key = (name, err_text)
                 if key in self.failures or self.error_counts[name] >= 3:
                     self.repeated = True
+                    if name in _OUTPUT_TOOL_NAMES:
+                        self.output_failed = True
                 self.failures.add(key)
 
     def duplicate(self, name: str, params: Any) -> bool:
@@ -234,6 +274,43 @@ def default_thinking_budget() -> int:
     if raw == "0":
         return 0
     return max(64, min(4096, int(raw))) if raw.isdecimal() and len(raw) <= 4 else 768
+
+
+def output_tool_thinking_budget() -> int:
+    raw = os.getenv("QWEN_OUTPUT_TOOL_THINKING_BUDGET", "128").strip()
+    if raw == "0":
+        return 0
+    return max(64, min(1024, int(raw))) if raw.isdecimal() and len(raw) <= 4 else 128
+
+
+def apply_output_tool_thinking_budget(
+    body: dict[str, Any],
+    *,
+    after_tool_round: bool = False,
+    last_round_ok: bool = True,
+) -> bool:
+    """Lower silent thinking budget when verified data is ready and only report/office generation remains."""
+    if not after_tool_round or not last_round_ok:
+        return False
+    tools = body.get("tools")
+    if not isinstance(tools, list) or not tools:
+        return False
+    names = {_tool_name(t) for t in tools}
+    if not (names & _OUTPUT_TOOL_NAMES):
+        return False
+    # Respect explicit caller reasoning_effort="none".
+    opts = dict(body.get("chat_template_kwargs") or {})
+    if opts.get("reasoning_effort") == "none":
+        return False
+    budget = output_tool_thinking_budget()
+    if budget <= 0:
+        opts["reasoning_effort"] = "none"
+        body["chat_template_kwargs"] = opts
+        body.pop("thinking_token_budget", None)
+    else:
+        existing = body.get("thinking_token_budget")
+        body["thinking_token_budget"] = min(existing, budget) if isinstance(existing, int) and existing > 0 else budget
+    return True
 
 
 def apply_default_thinking_budget(body: dict[str, Any]) -> None:

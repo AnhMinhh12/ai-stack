@@ -1,5 +1,7 @@
 # LOCAL AI STACK TRÊN NVIDIA GB10
 
+> 01/01/2027 — Qwen giữ suy luận mặc định khi hỏi tiếp. Với Office, chế độ trả lời ngắn tự động chỉ dùng khi công cụ xác nhận chỉ cần tệp và các điều kiện kiểm tra cho phép. Dữ liệu vượt giới hạn chuyển tiếp sẽ báo lỗi thay vì xuất một phần âm thầm. [Kết quả](docs/PLAN.md).
+
 > 30/12/2026 — [Bàn giao Qwen và Docs](docs/QWEN-DOCS-HANDOFF-20261230.md). Docs chỉ lấy metadata sau kiểm tra quyền. Qwen từ chối lô tệp không đầy đủ. Lớp HTTP yêu cầu identity trên đĩa chưa nạp khi bàn giao.
 
 > 30/12/2026 — Chrome 159 trên WebUI 0.14.3 đã kiểm tra chọn và bỏ chọn lịch sử, Docs, Qwen Web, sandbox, Excel v1/v2 và cuộn ERP. [Chi tiết và giới hạn](docs/PLAN.md).

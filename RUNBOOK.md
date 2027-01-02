@@ -1,5 +1,7 @@
 # RUNBOOK TRIỂN KHAI VÀ VẬN HÀNH LOCAL AI STACK
 
+> 01/01/2027 — Qwen Office nhận report_data.json theo người dùng và hội thoại, TTL 15 phút, tối đa 8 MiB, 20 bảng, 10.000 dòng/bảng, 40 cột và 6 KPI. Khi vượt ngưỡng, xuất tệp đầy đủ trực tiếp từ run_code. Sau restart cần tạo lại data_ref. Kiểm tra tests.test_qwen_file_tools, số dòng và KPI 0 khi mở tệp. [Kết quả](docs/PLAN.md).
+
 > 30/12/2026 — [Bàn giao Qwen và Docs](docs/QWEN-DOCS-HANDOFF-20261230.md). Docs chỉ lấy metadata sau kiểm tra quyền. Qwen từ chối lô tệp không đầy đủ. Lớp HTTP yêu cầu identity trên đĩa chưa nạp khi bàn giao.
 
 > 30/12/2026 — Chrome 159 trên WebUI 0.14.3 đã kiểm tra chọn và bỏ chọn lịch sử, Docs, Qwen Web, sandbox, Excel v1/v2 và cuộn ERP. [Chi tiết và giới hạn](docs/PLAN.md).

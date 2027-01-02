@@ -173,7 +173,7 @@ class TestQwenReportsAndCharts(unittest.TestCase):
                 {"label": "Tỷ lệ OK", "value": "98,5%", "delta": "+0,8%"},
             ],
             sections=[{"heading": "Điểm nổi bật", "paragraphs": ["Duy trì ổn định 3 ca."], "bullets": ["Giảm phế phẩm 0,8%"]}],
-            tables=[{"title": "Sản lượng theo máy", "headers": ["Máy", "Sản lượng", "NG"], "rows": [["M01", 700, 10], ["M02", 550, 9]]}],
+            tables=[{"title": "Sản lượng theo máy", "sum_cols": ["Sản lượng","NG"], "headers": ["Máy", "Sản lượng", "NG"], "rows": [["M01", 700, 10], ["M02", 550, 9]]}],
             charts=[{"chart_type": "bar", "title": "Sản lượng theo máy", "labels": ["M01", "M02"], "values": [700, 550], "unit": "PCS"}],
         )
         if importlib.util.find_spec("openpyxl"):

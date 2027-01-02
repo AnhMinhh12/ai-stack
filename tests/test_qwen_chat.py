@@ -40,19 +40,10 @@ class QwenChatTests(unittest.TestCase):
 
 class WebResultsTests(unittest.IsolatedAsyncioTestCase):
     async def test_retry_relative_urls_and_respect_provider_policy(self):
-        import ast
-        import asyncio
-        import logging
         import sys
-        from pathlib import Path
         from types import SimpleNamespace
-        from unittest.mock import AsyncMock, patch
-
-        source = Path(__file__).resolve().parents[1] / "backend-patches/middleware.py"
-        tree = ast.parse(source.read_text())
-        fn = next(f for f in tree.body if getattr(f, "name", "") == "qwen_web_search")
-        scope = dict(asyncio=asyncio, json=json, log=logging.getLogger(__name__))
-        exec(compile(ast.Module([fn], []), str(source), "exec"), scope)
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from qwen_chat.web import qwen_web_search
         cfg = {"web.search.engine": "duckduckgo", "web.search.ddgs_backend": "auto",
                               "web.search.domain.filter_list": ["example.org"], "web.search.concurrent_requests": 2}
         calls = []
@@ -74,7 +65,7 @@ class WebResultsTests(unittest.IsolatedAsyncioTestCase):
                 search_duckduckgo=provider),
             "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=validate),
         }):
-            search = scope["qwen_web_search"]
+            search = qwen_web_search
             rows = json.loads(await search("public", 100))
             self.assertEqual(len(rows), 10)
             self.assertEqual(len({r["link"].split("#")[0] for r in rows}), 10)

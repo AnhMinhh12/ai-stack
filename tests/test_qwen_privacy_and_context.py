@@ -93,18 +93,10 @@ class QwenContextEvidenceTests(unittest.TestCase):
 
 class QwenMiddlewareP0IntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_qwen_web_search_blocks_before_calling_provider(self):
-        import ast
-        import asyncio
-        import logging
         import sys
-        from pathlib import Path
         from types import SimpleNamespace
         from unittest.mock import AsyncMock, MagicMock, patch
-
-        source = Path(__file__).resolve().parents[1] / "backend-patches/middleware.py"
-        fn = next(f for f in ast.parse(source.read_text()).body if getattr(f, "name", "") == "qwen_web_search")
-        scope = dict(asyncio=asyncio, json=json, log=logging.getLogger(__name__))
-        exec(compile(ast.Module([fn], []), str(source), "exec"), scope)
+        from qwen_chat.web import qwen_web_search
 
         provider = MagicMock(side_effect=AssertionError("Provider must not be called for blocked query"))
         news = SimpleNamespace(search=AsyncMock(side_effect=AssertionError("News must not be called")))
@@ -117,7 +109,7 @@ class QwenMiddlewareP0IntegrationTests(unittest.IsolatedAsyncioTestCase):
                 search_duckduckgo=provider),
             "open_webui.retrieval.web.utils": SimpleNamespace(validate_url=lambda u: None),
         }):
-            raw = await scope["qwen_web_search"]("lỗi server 192.168.31.10 phiếu 001-2612-000095", news=news)
+            raw = await qwen_web_search("lỗi server 192.168.31.10 phiếu 001-2612-000095", news=news)
             payload = json.loads(raw)
             self.assertIn("error", payload)
             self.assertIn("private_ip", payload["error"])

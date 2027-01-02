@@ -1,0 +1,12 @@
+
+for values, expected in [
+    ([], []),
+    ([1, 1, 1], [1]),
+    ([4, 1, 4, 2, 1], [4, 1, 2]),
+    (["b", "a", "b"], ["b", "a"]),
+    ([None, "a", None, 0], [None, "a", 0]),
+]:
+    original = values.copy()
+    assert remove_duplicates(values) == expected
+    assert original == values
+print("5/5")

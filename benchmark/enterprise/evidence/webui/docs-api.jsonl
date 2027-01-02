@@ -1,0 +1,14 @@
+{"i": 0, "kind": "named", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 2, "passed": true, "latency_s": 5.51}
+{"i": 1, "kind": "named", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 2, "passed": true, "latency_s": 8.48}
+{"i": 2, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": false, "refs": 5, "passed": true, "latency_s": 25.15}
+{"i": 3, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 5, "passed": true, "latency_s": 16.85}
+{"i": 4, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 5, "passed": true, "latency_s": 16.24}
+{"i": 5, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 5, "passed": true, "latency_s": 17.43}
+{"i": 6, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 5, "passed": true, "latency_s": 14.66}
+{"i": 7, "kind": "topic", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": false, "refs": 5, "passed": true, "latency_s": 14.8}
+{"i": 8, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "has_summary": false, "refs": 0, "passed": true, "latency_s": 2.08}
+{"i": 9, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "has_summary": false, "refs": 0, "passed": true, "latency_s": 1.63}
+{"i": 10, "kind": "absent", "valid": false, "hit": false, "targets": true, "empty": true, "has_summary": false, "refs": 0, "passed": true, "latency_s": 1.65}
+{"i": 11, "kind": "follow", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 1, "passed": true, "latency_s": 3.44}
+{"i": 12, "kind": "follow", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": false, "refs": 2, "passed": true, "latency_s": 6.03}
+{"i": 13, "kind": "compare", "valid": true, "hit": true, "targets": true, "empty": false, "has_summary": true, "refs": 5, "passed": true, "latency_s": 15.83}

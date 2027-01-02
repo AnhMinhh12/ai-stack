@@ -15,12 +15,11 @@ import os
 import re
 from typing import Any
 
-from qwen_chat.context import extract_latest_user_query
 
 TOOL_GROUPS: dict[str, frozenset[str]] = {
     "web": frozenset({"search_web", "fetch_url"}),
     "time": frozenset({"get_current_timestamp", "calculate_timestamp"}),
-    "files": frozenset({"list_chat_files", "grep_chat_files", "query_chat_files", "view_file"}),
+    "files": frozenset({"list_chat_files", "grep_chat_files", "query_chat_files", "view_file", "display_file"}),
     "knowledge": frozenset(
         {
             "list_knowledge",
@@ -31,7 +30,14 @@ TOOL_GROUPS: dict[str, frozenset[str]] = {
             "view_knowledge_file",
             "query_knowledge_files",
             "query_knowledge_bases",
+            "kb_exec",
             "view_skill",
+            "read_skill_file",
+            "grep_skill_files",
+            "update_skill_files",
+            "create_skill",
+            "skill_overview",
+            "skill_content_page",
         }
     ),
     "chats": frozenset({"search_chats", "view_chat"}),
@@ -42,27 +48,55 @@ TOOL_GROUPS: dict[str, frozenset[str]] = {
             "search_memories",
             "add_memory",
             "update_memory",
+            "apply_memory_updates",
             "replace_memory_content",
             "delete_memory",
             "list_memories",
         }
     ),
-    "code": frozenset({"execute_code"}),
-    "image": frozenset({"generate_image", "edit_image"}),
-    "notes": frozenset({"search_notes", "view_note", "write_note", "replace_note_content"}),
+    "code": frozenset({"execute_code", "run_program", "get_machine_file", "upload_files_to_machine"}),
+    "image": frozenset(
+        {"generate_image", "edit_image", "generate_video", "image_generations", "image_edits", "video_generations"}
+    ),
+    "notes": frozenset({"search_notes", "view_note", "write_note", "replace_note_content", "manage_note"}),
     "channels": frozenset(
-        {"search_channels", "search_channel_messages", "view_channel_message", "view_channel_thread"}
+        {
+            "search_channels",
+            "search_channel_messages",
+            "view_channel_message",
+            "view_channel_thread",
+            "search_users",
+            "send_message",
+        }
     ),
     "calendar": frozenset(
-        {"search_calendar_events", "create_calendar_event", "update_calendar_event", "delete_calendar_event"}
+        {
+            "list_calendars",
+            "search_calendar_events",
+            "create_calendar_event",
+            "update_calendar_event",
+            "delete_calendar_event",
+            "manage_calendar_event",
+        }
     ),
-    "tasks": frozenset({"create_tasks", "update_task"}),
+    "tasks": frozenset({"create_tasks", "update_task", "search_tasks", "manage_task", "write_todos"}),
     "automations": frozenset(
-        {"create_automation", "update_automation", "list_automations", "toggle_automation", "delete_automation"}
+        {
+            "create_automation",
+            "update_automation",
+            "list_automations",
+            "toggle_automation",
+            "delete_automation",
+            "manage_automation",
+        }
+    ),
+    "canvas": frozenset(
+        {"search_canvases", "manage_canvas", "search_artifacts", "manage_artifact", "render_visualization"}
     ),
     "subagents": frozenset({"delegate_task", "timer"}),
-    "notifications": frozenset({"notify"}),
+    "notifications": frozenset({"notify", "notify_target", "publish_event"}),
     "user_input": frozenset({"ask_user"}),
+    "admin": frozenset({"manage_tool", "search_tools", "manage_model", "play_animation"}),
 }
 
 _KNOWN_BUILTIN_TOOLS = frozenset().union(*TOOL_GROUPS.values())
@@ -91,6 +125,8 @@ _MEMORY_INTENT_RE = re.compile(
 _NOTE_INTENT_RE = re.compile(r"\b(?:ghi chú|note|notes)\b", re.IGNORECASE)
 _CALENDAR_INTENT_RE = re.compile(r"\b(?:lịch họp|lịch trình|calendar|sự kiện lịch)\b", re.IGNORECASE)
 _CHANNEL_INTENT_RE = re.compile(r"\b(?:kênh chat|channel|tin nhắn kênh)\b", re.IGNORECASE)
+_TASK_INTENT_RE = re.compile(r"\b(?:tạo task|công việc cần làm|todo list|danh sách việc|nhắc việc)\b", re.IGNORECASE)
+_CANVAS_INTENT_RE = re.compile(r"\b(?:canvas|artifact|bảng vẽ tương tác)\b", re.IGNORECASE)
 
 
 _IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".heic", ".heif", ".tiff", ".tif"})
@@ -186,6 +222,10 @@ def select_qwen_builtin_tools(
         allowed_groups.add("calendar")
     if _CHANNEL_INTENT_RE.search(text):
         allowed_groups.add("channels")
+    if _TASK_INTENT_RE.search(text):
+        allowed_groups.add("tasks")
+    if _CANVAS_INTENT_RE.search(text):
+        allowed_groups.add("canvas")
 
     allowed_names = set().union(*(TOOL_GROUPS[g] for g in allowed_groups))
 
@@ -209,23 +249,9 @@ def configure_text_latency(body, *, has_files, has_knowledge):
     options = body.get("chat_template_kwargs") or {}
     if not isinstance(options, dict) or "enable_thinking" in options or "reasoning_effort" in options:
         return
-    # Keep default reasoning on short multi-turn follow-ups that actually depend
-    # on prior lookup/clarification (citations, tool turns, or an open question),
-    # leaving casual short replies (e.g. "cảm ơn") on direct decoding.
-    prev_assistant = next(
-        (m for m in reversed(messages) if m.get("role") == "assistant"), None
-    )
-    if prev_assistant is not None:
-        latest_user = ""
-        for m in reversed(messages):
-            if m.get("role") == "user" and isinstance(m.get("content"), str):
-                latest_user = m["content"].strip()
-                break
-        if latest_user and (len(latest_user) <= 80 or len(latest_user.split()) <= 10):
-            prev_text = (prev_assistant.get("content") or "").strip() if isinstance(prev_assistant.get("content"), str) else ""
-            has_tool_history = any(m.get("role") == "tool" or m.get("tool_calls") for m in messages)
-            if has_tool_history or bool(re.search(r"\[\d+\]", prev_text)) or prev_text.endswith("?") or latest_user.endswith("?"):
-                return
+    # Preserve reasoning for conversational turns regardless of length or punctuation.
+    if any(m.get("role") in {"assistant", "tool"} or m.get("tool_calls") for m in messages):
+        return
     body["chat_template_kwargs"] = {"reasoning_effort": "none", **options}
     return True
 
@@ -239,71 +265,3 @@ def restore_tool_reasoning(body):
             body["chat_template_kwargs"] = options
         else:
             body.pop("chat_template_kwargs", None)
-
-
-_OUTPUT_INTENT_RE = re.compile(
-    r"\b(?:(?<!đề )xuất|(?<!de )xuat|kết xuất|tải về|tải xuống|lưu (?:thành|ra|file|tệp)|"
-    r"file\s+(?:word|excel|pdf|ppt|pptx|docx|xlsx|csv|python|py|zip)|"
-    r"tệp\s+(?:word|excel|pdf|ppt|pptx|docx|xlsx|csv|python|py|zip)|"
-    r"báo cáo|bao cao|bảng tính|(?:tạo|lập|soạn|viết)\s+(?:bản |bảng )?(?:excel|word)|"
-    r"biểu đồ|bieu do|đồ thị|vẽ|trình chiếu|thuyết trình|slide[s]?|powerpoint|"
-    r"pptx?|docx?|xlsx?|chart|graph|plot|report|export|download|spreadsheet|workbook)\b",
-    re.IGNORECASE,
-)
-
-
-def offer_output_tools(messages, *, has_files=False):
-    """Keep both output tools available for attachments and contextual requests."""
-    if has_files or os.getenv("QWEN_TOOL_SELECTION_ENABLED", "1").lower() in ("0", "false", "off", "no"):
-        return True
-    recent = [m for m in messages if m.get("role") == "user"][-3:]
-    for message in recent:
-        text = extract_latest_user_query([message])
-        if _OUTPUT_INTENT_RE.search(text):
-            return True
-    return False
-
-
-def presentation_requested(messages):
-    """Carry deck intent across short revision turns until another format wins."""
-    recent = [m for m in messages if m.get("role") == "user"][-3:]
-    for message in reversed(recent):
-        query = extract_latest_user_query([message])
-        if re.search(r"\b(slides?|pptx?|powerpoint|trình chiếu|thuyết trình)\b", query, re.I):
-            return True
-        if len(query) > 100 or re.search(r"\b(excel|xlsx|word|docx|pdf|csv|png)\b", query, re.I):
-            break
-    return False
-
-
-def requested_slide_count(messages):
-    """Look for an exact page count in a deck request or a short revision."""
-    recent = [m for m in messages if m.get("role") == "user"][-3:]
-    for message in reversed(recent):
-        query = extract_latest_user_query([message])
-        match = re.search(r"\b([1-9]\d{0,2})\s*(?:slides?|trang chiếu)\b", query, re.I)
-        if match:
-            if re.search(r"(?:[-–~]|khoảng|tầm|đến|tối đa|ít nhất|tối thiểu|từ)\s*$", query[:match.start()], re.I):
-                return None
-            return int(match[1])
-        if not presentation_requested([message]) and (
-            len(query) > 100 or re.search(r"\b(excel|xlsx|word|docx|pdf|csv|png)\b", query, re.I)
-        ):
-            break
-        if presentation_requested([message]) and re.search(r"\b(tạo|lập|viết)\b", query, re.I):
-            break
-    return None
-
-
-def deck_layout_hint(count):
-    if not count:
-        return ""
-    charts = min(5, count // 4)
-    kpi = int(count >= 5)
-    sections = count - 1 - charts - kpi
-    return (
-        f" Tổng cộng đúng {count} slide KỂ CẢ bìa. Nếu phù hợp dữ liệu, dùng 1 bìa, "
-        f"{kpi} trang KPI, chính xác {sections} phần tử sections, {charts} charts và 0 tables. "
-        "Mỗi chart ghi after_section để xen giữa các mục liên quan. Nếu thêm bảng, bớt số mục tương ứng. "
-        "Kế hoạch chưa nêu kỳ thì ưu tiên kỳ sắp tới. Tiêu đề ngắn, cụ thể, tránh khẩu hiệu. Đừng bịa dữ liệu thật."
-    )

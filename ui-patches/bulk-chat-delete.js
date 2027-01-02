@@ -424,6 +424,8 @@
 			btn.setAttribute('aria-label', 'Slide ' + (i+1));
 			const img = new Image();
 			img.alt = '';
+			img.loading = i < 4 ? 'eager' : 'lazy';
+			img.decoding = 'async';
 			img.src = 'data:image/jpeg;base64,' + src;
 			btn.append(img);
 			btn.onclick = () => select(i);
@@ -549,6 +551,112 @@
 			review.setAttribute('aria-expanded', String(!box.hidden));
 		};
 	}
+	const previewCache = new Map();
+	const pageUrlCache = new Map();
+	function loadPreviewBlob(previewId) {
+		if (!previewCache.has(previewId)) {
+			const pending = readFile(previewId, true).catch(err => {
+				previewCache.delete(previewId);
+				throw err;
+			});
+			previewCache.set(previewId, pending);
+		}
+		return previewCache.get(previewId);
+	}
+	function loadPageUrl(pageId) {
+		if (!pageUrlCache.has(pageId)) {
+			const pending = readFile(pageId, true)
+				.then(blob => URL.createObjectURL(blob))
+				.catch(err => {
+					pageUrlCache.delete(pageId);
+					throw err;
+				});
+			pageUrlCache.set(pageId, pending);
+		}
+		return pageUrlCache.get(pageId);
+	}
+	function showWebpSlides(panel, pageIds, previewId) {
+		if (!Array.isArray(pageIds) || !pageIds.length || pageIds.length > 50 ||
+			pageIds.some(id => !uuid.test(id))) throw Error();
+		const body = document.createElement('section');
+		body.innerHTML = `<nav aria-label="Danh sách slide"></nav>
+			<main><img alt=""><footer><button aria-label="Trang trước">‹</button>
+			<output aria-live="polite"></output><button aria-label="Trang sau">›</button>
+			<button class="present">▷ Trình chiếu</button></footer></main>`;
+		const nav = body.querySelector('nav'), stage = body.querySelector('main img');
+		const [prev, next, present] = body.querySelectorAll('footer button');
+		let current = 0;
+		const thumbs = pageIds.map((id, i) => {
+			const btn = document.createElement('button');
+			btn.textContent = String(i+1);
+			btn.setAttribute('aria-label', 'Slide ' + (i+1));
+			const img = new Image();
+			img.alt = '';
+			img.decoding = 'async';
+			btn.append(img);
+			btn.onclick = () => select(i);
+			nav.append(btn);
+			return btn;
+		});
+		let seq = 0;
+		function select(index) {
+			if (index < 0 || index >= pageIds.length) return;
+			thumbs[current].removeAttribute('aria-current');
+			current = index;
+			thumbs[index].setAttribute('aria-current', 'page');
+			thumbs[index].scrollIntoView({block:'nearest', inline:'nearest'});
+			body.querySelector('output').textContent = (index+1) + ' / ' + pageIds.length;
+			prev.disabled = index === 0;
+			next.disabled = index === pageIds.length-1;
+			const reqSeq = ++seq;
+			loadPageUrl(pageIds[index]).then(objUrl => {
+				if (!panel.open || reqSeq !== seq) return;
+				stage.src = objUrl;
+				stage.alt = 'Slide ' + (index + 1);
+			}).catch(() => {});
+			if (index + 1 < pageIds.length) loadPageUrl(pageIds[index + 1]).catch(() => {});
+			if (index - 1 >= 0) loadPageUrl(pageIds[index - 1]).catch(() => {});
+		}
+		function toggle() {
+			const active = panel.classList.toggle('presenting');
+			present.textContent = active ? 'Thu nhỏ' : '▷ Trình chiếu';
+			select(current);
+		}
+		prev.onclick = () => select(current-1);
+		next.onclick = stage.onclick = () => select(current+1);
+		present.onclick = toggle;
+		panel.onkeydown = e => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				if (panel.classList.contains('presenting')) toggle();
+				else panel.close();
+				return;
+			}
+			const move = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1,PageUp:-1,PageDown:1}[e.key];
+			if (move) {
+				e.preventDefault();
+				e.stopPropagation();
+				select(current + move);
+			}
+		};
+		panel.querySelector('p').replaceWith(body);
+		select(0);
+		if (uuid.test(previewId)) {
+			loadPreviewBlob(previewId)
+				.then(blob => blob.text())
+				.then(text => {
+					if (!panel.open) return;
+					const manifest = JSON.parse(text);
+					const list = Array.isArray(manifest?.thumbs) ? manifest.thumbs : [];
+					list.forEach((b64, i) => {
+						if (thumbs[i] && typeof b64 === 'string' && b64.startsWith('UklGR')) {
+							thumbs[i].querySelector('img').src = 'data:image/webp;base64,' + b64;
+						}
+					});
+				})
+				.catch(() => {});
+		}
+	}
 	async function preview(meta, link) {
 		const panel = document.createElement('dialog');
 		panel.className = 'htmp-deck';
@@ -567,7 +675,11 @@
 		panel.showModal();
 		panel.onkeydown = e => { if (e.key === 'Escape') panel.close(); };
 		try {
-			const blob = await readFile(meta.preview_id, true);
+			if (meta.preview_format === 'webp_pages' && Array.isArray(meta.preview_pages) && meta.preview_pages.length) {
+				showWebpSlides(panel, meta.preview_pages, meta.preview_id);
+				return;
+			}
+			const blob = await loadPreviewBlob(meta.preview_id);
 			if (!panel.open) return;
 			if (meta.preview_format === 'workbook') {
 				const workbook = JSON.parse(await blob.text());
@@ -603,6 +715,12 @@
 				button.className = 'htmp-view';
 				button.textContent = meta.slide_count ? 'Xem trước · ' + meta.slide_count + ' slide' : 'Xem trước';
 				if (meta.version) button.textContent += ' · v' + meta.version;
+				button.onmouseenter = button.onfocus = () => {
+					if (meta.preview_format === 'webp_pages' && Array.isArray(meta.preview_pages) && meta.preview_pages.length) {
+						loadPageUrl(meta.preview_pages[0]).catch(() => {});
+					}
+					loadPreviewBlob(meta.preview_id).catch(() => {});
+				};
 				button.onclick = () => preview(meta, link);
 				link.after(button);
 			}
@@ -615,4 +733,52 @@
 		timer = setTimeout(scan, 300);
 	}).observe(document.body, {childList:true, subtree:true});
 	scan();
+})();
+
+// Temporary Qwen spreadsheets. Open WebUI 0.14.3 otherwise decodes XLSX as UTF-8.
+// Keep original bytes in this tab only, bounded by time, count and per-file size.
+(() => {
+	const files = new Set();
+	const remember = (list) => {
+		for (const file of list || []) {
+			if (!/\.xlsx$/i.test(file.name) || file.size > 15 * 1024 * 1024) continue;
+			if (files.size >= 10) files.delete(files.values().next().value);
+			files.add(file);
+			setTimeout(() => files.delete(file), 10 * 60 * 1000);
+		}
+	};
+	document.addEventListener('change', e => {
+		if (e.target.matches?.('input[type=file][multiple]') && document.getElementById('chat-input')) {
+			remember(e.target.files);
+		}
+	}, true);
+	document.addEventListener('drop', e => {
+		if (document.getElementById('chat-input')) remember(e.dataTransfer?.files);
+	}, true);
+	window.addEventListener('pagehide', () => files.clear());
+	const send = window.fetch.bind(window);
+	window.fetch = async (url, init) => {
+		if (!files.size || typeof init?.body !== 'string' || init.method !== 'POST') return send(url, init);
+		const endpoint = new URL(url.url || url, location.href);
+		if (endpoint.origin !== location.origin || endpoint.pathname !== '/api/chat/completions') return send(url, init);
+		let body;
+		try { body = JSON.parse(init.body); } catch { return send(url, init); }
+		if (body?.model !== 'qwen4-35b-a3b' || !body.chat_id?.startsWith('temporary') ||
+			!Array.isArray(body.files)) return send(url, init);
+		let changed = false;
+		for (const item of body.files) {
+			if (item.type !== 'text' || !/\.xlsx$/i.test(item.name) || !item.content?.startsWith('PK')) continue;
+			const candidates = [...files].filter(file => file.name === item.name && file.size === item.size);
+			if (candidates.length !== 1 || (await candidates[0].text()) !== item.content) continue;
+			const encoded = await new Promise((resolve, reject) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve(reader.result.split(',')[1]);
+				reader.onerror = () => reject(reader.error);
+				reader.readAsDataURL(candidates[0]);
+			});
+			item.content = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + encoded;
+			changed = true;
+		}
+		return send(url, changed ? {...init, body: JSON.stringify(body)} : init);
+	};
 })();

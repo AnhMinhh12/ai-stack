@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import mimetypes
 import re
 import unicodedata
 from pathlib import Path
@@ -32,10 +33,16 @@ GUARD = r"""
                 const body = JSON.parse(init.body);
                 const expected = window.qaExpected;
                 if (!expected || !body.chat_id?.startsWith("temporary") ||
-                    body.model !== expected.model || !body.features?.web_search) reject("profile");
+                    body.model !== expected.model || (expected.model === "qwen4-35b-a3b" && !body.features?.web_search)) reject("profile");
                 const turns = body.messages.filter(m => m.role === "user");
-                if (turns.length !== expected.turn || typeof turns.at(-1)?.content !== "string" ||
-                    normalize(turns.at(-1).content) !== expected.prompt) reject("history");
+                const raw = turns.at(-1)?.content;
+                const text = expected.attachments && Array.isArray(raw)
+                    ? raw.filter(x=>x.type==="text").map(x=>x.text).join(" ") : raw;
+                if (expected.attachments && (body.files?.length || 0) +
+                    (Array.isArray(raw) ? raw.filter(x=>x.type==="image_url").length : 0)
+                    < expected.attachments) reject("attachment");
+                if (turns.length !== expected.turn || typeof text !== "string" ||
+                    normalize(text) !== expected.prompt) reject("history");
             }
         }
         return send(url, init);
@@ -117,6 +124,7 @@ async def exercise(page, origin, group, batch, gate, output):
     posted = asyncio.Event()
     rejected = []
     statuses = []
+    file_modes = []
 
     def record_status(response):
         if response.request.method == "POST" and urlsplit(response.url).path.endswith("/chat/completions"):
@@ -127,10 +135,17 @@ async def exercise(page, origin, group, batch, gate, output):
             return
         body = req.post_data_json
         messages = body.get("messages") or []
+        file_modes.append([
+            "inline_binary" if str(f.get("content", "")).startswith("data:application/") else f.get("type")
+            for f in body.get("files") or [] if isinstance(f, dict)
+        ])
         if (body.get("model") != MODEL or not str(body.get("chat_id")).startswith("temporary")
-                or not (body.get("features") or {}).get("web_search")):
+                or (MODEL == "qwen4-35b-a3b" and not (body.get("features") or {}).get("web_search"))):
             rejected.append("profile")
-        if (not messages or normalized_prompt(messages[-1].get("content")) != normalized_prompt(case["prompt"])
+        content = messages[-1].get("content") if messages else None
+        if case.get("attachments") and isinstance(content, list):
+            content = " ".join(x.get("text","") for x in content if x.get("type") == "text")
+        if (not messages or normalized_prompt(content) != normalized_prompt(case["prompt"])
                 or sum(m.get("role") == "user" for m in messages) != len(sent) + 1):
             rejected.append("history")
         sent.append(len(messages))
@@ -153,6 +168,14 @@ async def exercise(page, origin, group, batch, gate, output):
         page.on("request", observe)
         page.on("response", record_status)
         for i, case in enumerate(group):
+            files = case.get("attachments", [])
+            if files:
+                # CDP browser is remote. Pass bytes rather than local server paths.
+                await page.locator('input[type=file][multiple]').first.set_input_files([
+                    {"name": Path(f).name, "mimeType": mimetypes.guess_type(f)[0] or "application/octet-stream",
+                     "buffer": Path(f).read_bytes()} for f in files
+                ])
+                await page.wait_for_timeout(5000)
             await box.fill(case["prompt"], timeout=9000)
             if normalized_prompt(await box.inner_text()) != normalized_prompt(case["prompt"]):
                 await page.evaluate("""text => {
@@ -168,7 +191,7 @@ async def exercise(page, origin, group, batch, gate, output):
                 await asyncio.wait_for(gate.wait(), 120)
             posted.clear()
             await page.evaluate("e => {window.qaExpected = e; window.qaRejected = null}",
-                                dict(model=MODEL, prompt=normalized_prompt(case["prompt"]), turn=i+1))
+                                dict(model=MODEL, prompt=normalized_prompt(case["prompt"]), turn=i+1, attachments=len(files)))
             await page.evaluate(WATCH)
             await page.evaluate('document.querySelector("#send-message-button").click()')
             try:
@@ -180,7 +203,7 @@ async def exercise(page, origin, group, batch, gate, output):
                 raise
             if rejected:
                 raise ValueError("unexpected chat request")
-            await page.wait_for_function("!!window.qaResult", polling=250, timeout=120000)
+            await page.wait_for_function("!!window.qaResult", polling=250, timeout=case.get("timeout_ms", 120000))
             result = await page.evaluate("window.qaResult")
             if len(sent) != i + 1 or (i and sent[-1] < 3):
                 raise ValueError("unexpected request sequence")
@@ -197,6 +220,34 @@ async def exercise(page, origin, group, batch, gate, output):
             row = dict(id=case["id"], batch=batch, status=status, messages=sent[-1], chars=len(answer),
                        within_target=result["total_s"] <= case["max_s"] if "max_s" in case else None,
                        missing=missing, unexpected_cjk=cjk, **result)
+            if files:
+                row["file_modes"] = file_modes[-1]
+            if case.get("artifact_dir"):
+                # Fetch only same-origin generated test files from this assistant turn.
+                import base64
+                links = await page.locator(".chat-assistant").last.locator("a[href]").evaluate_all(
+                    r"""nodes => nodes.map(n=>n.href).filter(h=>{
+                        const u=new URL(h);
+                        return u.origin===location.origin && /^\/api\/v1\/files\/[a-f0-9-]+\/content$/.test(u.pathname);
+                    })"""
+                )
+                row["artifacts"] = 0
+                for link in dict.fromkeys(links):
+                    blob = await page.evaluate("""async href => {
+                        const response = await fetch(href,{redirect:"error"});
+                        if (!response.ok) return null;
+                        const file = await response.blob();
+                        if(file.size>12582912) return null;
+                        return await new Promise(resolve=>{
+                            const reader=new FileReader();
+                            reader.onload=()=>resolve(reader.result.split(",")[1]);
+                            reader.readAsDataURL(file);
+                        })
+                    }""",link)
+                    if blob:
+                        target = Path(case["artifact_dir"]) / f"{int(case['id'])}-{row['artifacts']}.bin"
+                        target.write_bytes(base64.b64decode(blob))
+                        row["artifacts"] += 1
             output(row, answer)
     except Exception as exc:
         if gate and not arrived:
@@ -275,7 +326,7 @@ async def main():
             if isinstance(result, Exception):
                 raise SystemExit(type(result).__name__)
         if failed:
-            raise SystemExit("Incomplete groups: " + ",".join(failed))
+            raise SystemExit("Incomplete groups: " + ",".join(map(str, failed)))
 
 
 if __name__ == "__main__":

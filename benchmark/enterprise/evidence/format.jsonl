@@ -1,0 +1,9 @@
+{"id": 1, "run": 1, "review_contradiction": true}
+{"id": 78, "run": 1, "valid": false, "words": [20, 16, 16]}
+{"id": 79, "run": 1, "valid": false, "reason": "invalid JSON"}
+{"id": 1, "run": 2, "review_contradiction": true}
+{"id": 78, "run": 2, "valid": false, "words": [24, 22, 21]}
+{"id": 79, "run": 2, "valid": false, "reason": "invalid JSON"}
+{"id": 1, "run": 3, "review_contradiction": false}
+{"id": 78, "run": 3, "valid": false, "words": [33, 26, 24]}
+{"id": 79, "run": 3, "valid": false, "reason": "invalid JSON"}

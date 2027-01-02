@@ -19,7 +19,7 @@ services:
       - ./vllm_plugins:/app/vllm_plugins:ro
     environment:
       - HF_HUB_OFFLINE=1
-      - OMP_NUM_THREADS=8
+      - OMP_NUM_THREADS=1
       - PYTHONPATH=/app/vllm_plugins
       - VLLM_CONFIGURE_LOGGING=0
       - VLLM_API_KEY=${VLLM_API_KEY:?VLLM_API_KEY must be set}
@@ -37,6 +37,7 @@ services:
         --gpu-memory-utilization 0.62
         --max-model-len 32768
         --max-num-seqs 12
+        --max-num-batched-tokens 4096
         --enable-prefix-caching
         --kv-cache-dtype fp8
         --speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'
@@ -103,6 +104,7 @@ services:
       - search
       - sandbox-net
     restart: always
+    mem_limit: 4g
     environment:
       - OPENAI_API_BASE_URLS=${OPENAI_API_BASE_URLS:-http://vllm:8000/v1}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-${VLLM_API_KEY}}
@@ -244,6 +246,7 @@ services:
     networks:
       - data
     restart: always
+    mem_limit: 4g
     environment:
       - QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY:?QDRANT_API_KEY must be set}
     volumes:
@@ -262,6 +265,7 @@ services:
     networks:
       - data
     restart: always
+    mem_limit: 1g
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
@@ -281,6 +285,7 @@ services:
     networks:
       - observability
     restart: always
+    mem_limit: 2g
     environment:
       - POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER must be set}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
@@ -304,6 +309,7 @@ services:
       - frontend
       - observability
     restart: always
+    mem_limit: 2g
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:?POSTGRES_USER must be set}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@langfuse-db:5432/${POSTGRES_DB:?POSTGRES_DB must be set}
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:?NEXTAUTH_SECRET must be set}
@@ -380,6 +386,7 @@ services:
     networks:
       - frontend
     restart: always
+    mem_limit: 512m
     ports:
       - "80:80"
       - "443:443"

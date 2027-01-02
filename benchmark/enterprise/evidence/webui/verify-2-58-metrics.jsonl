@@ -1,0 +1,2 @@
+{"id": 2, "batch": 0, "status": 200, "messages": 1, "chars": 381, "within_target": null, "missing": [], "unexpected_cjk": false, "first_s": 4.96, "total_s": 8.16, "tables": 0, "lists": 2, "links": 0, "details": 0, "inline_buttons": 0}
+{"id": 58, "batch": 0, "status": 200, "messages": 1, "chars": 744, "within_target": null, "missing": [], "unexpected_cjk": false, "first_s": 78.28, "total_s": 85.01, "tables": 0, "lists": 4, "links": 0, "details": 0, "inline_buttons": 0, "file_modes": ["text"], "artifacts": 1}

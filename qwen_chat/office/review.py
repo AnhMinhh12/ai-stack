@@ -34,13 +34,16 @@ def contact_sheet(pages):
     return base64.b64encode(output.getvalue()).decode()
 
 
+from qwen_chat.office.concurrency import get_office_vllm_semaphore
+
+
 async def review_pages(payload):
     if os.getenv("QWEN_OFFICE_VISION", "1").lower() in {"0", "off", "false"}:
         return {"status": "disabled"}
     import httpx
-    pages = json.loads(payload)
+    pages = payload if isinstance(payload, list) else json.loads(payload)
     labels = ["unknown"] * len(pages)
-    sem = asyncio.Semaphore(2)
+    sem = get_office_vllm_semaphore()
     headers = {"Authorization": "Bearer " + os.environ["VLLM_API_KEY"]}
     async with httpx.AsyncClient(headers=headers, trust_env=False, timeout=22) as client:
         async def check(start):

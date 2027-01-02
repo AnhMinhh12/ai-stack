@@ -14,6 +14,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from qwen_chat.office.artifacts import RESPONSE_MODE
+
 log = logging.getLogger(__name__)
 
 DEFAULT_SANDBOX_URL = "http://qwen-sandbox:8090"
@@ -41,18 +43,26 @@ def _encode_attached_files(files: list[dict[str, Any]]) -> list[dict[str, str]]:
     limit = 15 * 1024 * 1024
     for index, item in enumerate(files):
         raw_path = item.get("path")
-        if not isinstance(raw_path, str) or not raw_path or not Path(raw_path).is_file():
+        if "inline_text" in item:
+            data = item["inline_text"].encode("utf-8")
+        elif "inline_b64" in item:
+            if len(item["inline_b64"]) > 4 * ((limit + 2) // 3):
+                raise ValueError("Tệp vượt giới hạn 15 MiB của sandbox.")
+            data = base64.b64decode(item["inline_b64"], validate=True)
+            if not data.startswith(b"PK\x03\x04"):
+                raise ValueError("Dữ liệu Excel không hợp lệ.")
+        elif not isinstance(raw_path, str) or not raw_path or not Path(raw_path).is_file():
             raise ValueError(f"Không đọc được tệp thứ {index + 1}. Hãy đính kèm lại.")
-        path = Path(raw_path)
-        name = str(item.get("name") or path.name)
+        else:
+            with Path(raw_path).open("rb") as stream:
+                data = stream.read(limit + 1)
+        name = str(item.get("name") or Path(raw_path).name)
         # Match qwen_sandbox.server._safe_filename: two entries must never share a destination.
         safe = re.sub(r"[^a-zA-Z0-9._-]+", "-", Path(name).name).strip(".-")
         destination = (safe or f"file_{index}")[:120]
         if destination in names:
             raise ValueError("Tên tệp trùng sau chuẩn hóa. Hãy đặt tên khác nhau trước khi phân tích.")
         names.add(destination)
-        with path.open("rb") as stream:
-            data = stream.read(limit + 1)
         if len(data) > limit:
             raise ValueError(f"Tệp thứ {index + 1} vượt giới hạn 15 MiB của sandbox.")
         encoded.append({"name": name, "content_b64": base64.b64encode(data).decode("ascii")})
@@ -117,11 +127,11 @@ async def run_isolated_code(
                 {
                     "filename": item["filename"],
                     "fmt": item["fmt"],
-                    "data": base64.b64decode(item["data_b64"].encode("ascii")),
+                    "data": base64.b64decode(item["data_b64"].encode("ascii"), validate=True),
                 }
             )
-        except Exception:
-            continue
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return {"ok": False, "error": "Không nhận đủ tệp hợp lệ từ sandbox. Hãy tạo lại toàn bộ kết quả."}
     if generated:
         data["generated_files"] = generated
     static = data.get("static_check") or {}
@@ -148,11 +158,15 @@ RUN_CODE_TOOL_SPEC: dict[str, Any] = {
         "Dùng mode='analyze' để phân tích file đính kèm bằng read_excel(0), read_csv(0), read_docx(0), "
         "read_pdf(0) (tự động OCR tiếng Việt/Anh cho PDF scan ảnh), "
         "inspect_step(0) (đo kích thước/thể tích/diện tích CAD STEP bằng OpenCASCADE và dựng ảnh 4 góc chiếu), "
-        "inspect_all_files(), và xuất file bằng save_chart/save_excel/save_docx/save_pptx/save_file."
+        "inspect_all_files(), và xuất file bằng save_chart/save_excel/save_docx/save_pptx/save_file. "
+        "Khi cần chuyển bảng/KPI đã tính sang generate_report_file (nhất là báo cáo Excel nhiều dòng), "
+        "ghi JSON {\"tables\": [{\"title\": ..., \"headers\": [...], \"rows\": [...]}], \"kpis\": [...]} "
+        "vào os.path.join(os.environ['OUTPUT_DIR'], 'report_data.json') để nhận data_ref cho generate_report_file. Khi cần công thức tổng Excel, đặt sum_cols trong từng bảng theo tên cột. Tối đa 20 bảng, 10.000 dòng/bảng, 40 cột, 6 KPI, 8 MiB. Nếu vượt giới hạn, xuất trực tiếp tệp đầy đủ."
     ),
     "parameters": {
         "type": "object",
         "properties": {
+            "response_mode": RESPONSE_MODE,
             "code": {
                 "type": "string",
                 "description": "Mã nguồn Python cần chạy hoặc kiểm chứng (để rỗng '' ở mode='analyze' để xem cấu trúc file đính kèm).",

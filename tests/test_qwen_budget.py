@@ -9,7 +9,8 @@ from qwen_chat.budget import (
     fit_payload,
     stop_tools,
 )
-from qwen_chat.tool_selection import offer_output_tools, select_qwen_builtin_tools
+from qwen_chat.tool_selection import select_qwen_builtin_tools
+from qwen_chat.office import office_hint
 
 PROMPT = "em phân tích và đề xuất, viết giúp anh chương trình này, chương trình python, lưu dữ liệu ở sqlite"
 
@@ -19,7 +20,7 @@ class Routing(unittest.TestCase):
         tools = dict.fromkeys(["search_web", "fetch_url", "execute_code", "query_chat_files", "get_current_timestamp"])
         for q in [PROMPT, "Viết code Python theo ảnh đính kèm", "dịch sang tiếng Anh"]:
             for content in [q, [{"type": "text", "text": q}, {"type": "image_url"}]]:
-                self.assertFalse(offer_output_tools([{"role": "user", "content": content}]))
+                self.assertFalse(office_hint([{"role": "user", "content": content}]))
             selected = select_qwen_builtin_tools(
                 tools, query=q, has_files=True, has_data_files=False, features={"web_search": True}
             )
@@ -33,8 +34,17 @@ class Routing(unittest.TestCase):
     def test_external_and_output(self):
         for q in ["Viết code theo tài liệu API mới nhất", "phân tích ảnh và tìm giá", "Tin hôm nay", "Qwen"]:
             self.assertIn("search_web", select_qwen_builtin_tools({"search_web": {}}, query=q))
-        self.assertTrue(offer_output_tools([{"role": "user", "content": "lưu thành file Excel"}]))
-        self.assertTrue(offer_output_tools([{"role": "user", "content": "tạo giúp tôi file Word hợp đồng mẫu"}]))
+        self.assertTrue(office_hint([{"role": "user", "content": "lưu thành file Excel"}]))
+        self.assertTrue(office_hint([{"role": "user", "content": "tạo giúp tôi file Word hợp đồng mẫu"}]))
+        for non_output in [
+            "Một máy sản xuất 5 sản phẩm trong 5 phút. 100 máy sản xuất 100 sản phẩm trong bao lâu?",
+            "Kiểm tra tồn kho, ghi thời điểm truy xuất và tách nhận định",
+            "Dựa vào báo cáo sản xuất chưa được cung cấp, hãy cho biết lợi nhuận tháng trước",
+        ]:
+            self.assertFalse(office_hint([{"role": "user", "content": non_output}]), non_output)
+        from qwen_chat.office import requested_doc_page_count
+        self.assertEqual(requested_doc_page_count([{"role": "user", "content": "Tạo báo cáo Word 5 trang"}]), 5)
+        self.assertIsNone(requested_doc_page_count([{"role": "user", "content": "Tạo báo cáo Word khoảng 5 trang"}]))
 
     def test_loop(self):
         for i, web, repeat, reason in [
@@ -210,11 +220,7 @@ class Context(unittest.IsolatedAsyncioTestCase):
 
 class DeckProgressTests(unittest.TestCase):
     def test_intermediate_images_do_not_finish_deck(self):
-        from qwen_chat.tool_selection import presentation_requested
-        messages = [{"role": "user", "content": q} for q in ("tạo 15 slide", "sinh động hơn", "làm đi")]
-        self.assertTrue(presentation_requested(messages))
-        self.assertFalse(presentation_requested(messages + [{"role":"user", "content":"xuất Excel"}]))
-        guard = ToolGuard(expect_deck=True)
+        guard = ToolGuard()
         for filename in ("chart.png", "slides.pptx"):
             guard.observe("run_code", {"ok":True, "outputs":[{"filename":filename}]})
             self.assertEqual(guard.repeated, filename.endswith("pptx"))
@@ -223,10 +229,10 @@ class DeckProgressTests(unittest.TestCase):
         from io import BytesIO
         from zipfile import ZipFile
         from qwen_chat.reports import verified_slide_count
-        from qwen_chat.tool_selection import requested_slide_count, deck_layout_hint
+        from qwen_chat.office import requested_slide_count, deck_layout_hint
         def ask(*queries):
             return requested_slide_count([dict(role="user", content=q) for q in queries])
-        self.assertEqual(ask("tạo 15 slide", "sinh động hơn", "làm đi"), 15)
+        self.assertIsNone(ask("tạo 15 slide", "sinh động hơn", "làm đi"))
         self.assertEqual(ask("tạo 15 slide", "rút xuống 8 slides"), 8)
         self.assertIsNone(ask("tạo 10–15 slide"))
         self.assertIsNone(ask("tạo 15 slide", "xuất Excel"))

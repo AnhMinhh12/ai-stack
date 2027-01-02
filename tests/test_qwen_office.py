@@ -9,18 +9,16 @@ from qwen_chat.office import office_hint
 from qwen_chat.office.artifacts import collect, finalize
 from qwen_chat.office.preview import workbook_preview
 from qwen_chat.reports import build_report_bytes
-from qwen_chat.tool_selection import offer_output_tools
 
 
 class OfficeSkills(unittest.TestCase):
     def test_selection(self):
         for query, fmt in (("Tạo bảng Excel", "xlsx"), ("Soạn Word", "docx"), ("Tạo 15 slide", "pptx")):
             messages = [dict(role="user",content=query)]
-            self.assertTrue(offer_output_tools(messages))
             hint = office_hint(messages)
             self.assertIn("format=" + fmt, hint)
             self.assertEqual(hint.count("format="), 1)
-            self.assertEqual(office_hint(messages + [dict(role="user",content="làm đi")]), hint)
+            self.assertFalse(office_hint(messages + [dict(role="user",content="làm đi")]))
             self.assertFalse(office_hint(messages + [dict(role="user",content="tin mới")]))
         self.assertFalse(office_hint([dict(role="user",content="vẽ biểu đồ")]))
 
@@ -42,7 +40,7 @@ class OfficeSkills(unittest.TestCase):
 
     def report(self,fmt):
         return build_report_bytes(fmt=fmt,title="Kế hoạch",sections=[dict(heading="Kết quả", paragraphs=["Ca A"])],
-            tables=[dict(title="Dữ liệu",headers=["Mã","Sản lượng"],rows=[["001",10],["=1+2",20]])],
+            tables=[dict(title="Dữ liệu",sum_cols=["Sản lượng"],headers=["Mã","Sản lượng"],rows=[["001",10],["=1+2",20]])],
             charts=[dict(title="Kế hoạch",labels=["T1","T2"],values=[10,20],chart_type="bar")])[0]
 
     @unittest.skipUnless(find_spec("openpyxl"), "openpyxl")

@@ -1,0 +1,17 @@
+01/01/2027 • Qwen raw baseline • supplement.jsonl
+32 • Ba khối Python đầu, từng khối nối case32_test.txt qua stdin trong qwen-sandbox, python -IB -
+[3, 1, 4, 5, 9, 2, 6]
+5/5
+[3, 1, 4, 5, 9, 2, 6]
+5/5
+[3, 1, 4, 5, 9, 2, 6]
+5/5
+
+33 • Khối YAML đầu, docker compose --env-file /dev/null -p htmpbench -f bench33.yaml config --quiet
+exit 0, version obsolete. Chưa khởi động hoặc kiểm tra kết nối.
+
+34 • ast.parse các khối Python không báo lỗi. Chưa chạy API đăng nhập.
+
+35 • case35_test.txt + khối Python đầu + case35_assert.txt trong qwen-sandbox, timeout 150 python -IB -
+rows 10000000 peak_RSS_KiB 12684
+Trình lặp trả dòng ASCII 1.000 byte, không tính tiêu đề. Không đánh giá lưu lượng đĩa.

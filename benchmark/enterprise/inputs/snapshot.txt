@@ -1,0 +1,11 @@
+Dữ liệu giả lập tại 10/06/2026 17:00 UTC+7. Tuần 08–14/06. Sản lượng gồm NG.
+MES ngày 10/06 L1 400 L2 320. Ngày 09/06 L1 500 L2 320 cùng giờ.
+MES 04–10/06 tổng/NG M1 3000/30 M2 2000/60 M3 0/0.
+MES đến 17h ngày 10 tháng 6 L1 4200 L2 3100. Cùng kỳ tháng 5 L1 4000 L2 3500.
+CMMS 10/06 L1 bảo trì 08–10h. Log L1 lỗi cảm biến 11h dừng 15 phút.
+ERP đơn, hạn, dự kiến, ghi chú. Nguy cơ nếu dự kiến sau hạn và hạn trong tuần.
+SO1 11/06 13/06 thiếu phôi
+SO2 12/06 12/06 đủ
+SO3 14/06 16/06 chờ QC
+SO4 15/06 17/06 thiếu phôi
+WMS TP-08 K1 tồn 600 giữ chỗ 90. K2 tồn 40.

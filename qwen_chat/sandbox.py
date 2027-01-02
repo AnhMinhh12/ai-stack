@@ -491,7 +491,11 @@ async def resolve_user_attached_files(
     from open_webui.config import UPLOAD_DIR
     from open_webui.models.files import Files
 
+    from qwen_chat.temporary_inputs import temporary_files, inline_input
+
+    temporary = temporary_files(metadata or {})
     seen_ids: list[str] = []
+    inline = {}
     for container in (metadata or {}, form_data or {}):
         raw_files = container.get("files") if isinstance(container, dict) else None
         if not isinstance(raw_files, list):
@@ -505,9 +509,14 @@ async def resolve_user_attached_files(
             fid = item.get("id") or (nested.get("id") if isinstance(nested, dict) else None)
             if isinstance(fid, str) and fid and fid not in seen_ids:
                 seen_ids.append(fid)
+                if any(item is temporary_item for temporary_item in temporary):
+                    inline[fid] = inline_input(item)
 
     resolved: list[dict[str, Any]] = []
     for fid in seen_ids:
+        if fid in inline:
+            resolved.append(inline[fid])
+            continue
         fobj = await Files.get_file_by_id_and_user_id(fid, user_id)
         if fobj is None:
             # Also allow read if user has access (e.g. shared knowledge file)
